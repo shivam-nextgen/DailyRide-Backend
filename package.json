@@ -22,7 +22,10 @@
     "redis:setup": "docker compose up -d --wait redis",
     "test:watch": "node --experimental-vm-modules --use-system-ca node_modules/jest/bin/jest.js --watch",
     "test:e2e": "node --experimental-vm-modules --use-system-ca node_modules/jest/bin/jest.js -c jest.e2e.config.cjs",
-    "test:all": "npm test -- --runInBand && npm run test:integration -- --runInBand && npm run test:e2e -- --runInBand"
+    "test:all": "npm test -- --runInBand && npm run test:integration -- --runInBand && npm run test:e2e -- --runInBand",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test -- --runInBand && npm run build",
+    "start": "node dist/server.js",
+    "dev": "tsx watch src/server.ts"
   },
   "repository": {
     "type": "git",
@@ -43,6 +46,7 @@
     "prettier": "3.10.3",
     "supertest": "7.3.2",
     "ts-jest": "29.4.15",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0"
   },
