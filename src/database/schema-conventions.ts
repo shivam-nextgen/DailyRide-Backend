@@ -40,6 +40,9 @@ function baseOptions(collection: string): SchemaOptions {
     collection,
     strict: 'throw',
     strictQuery: true,
+    // Indexes come from database/indexes (versioned, applied by "npm run db:indexes"), never from
+    // Mongoose, so there is a single source of truth and no surprise builds at startup.
+    autoIndex: false,
     minimize: false,
     id: false,
     toJSON: {

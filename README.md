@@ -76,6 +76,18 @@ Every route must be registered in `src/modules/index.ts` (`createRouteRegistry`)
 - Integration and e2e runs always switch `MONGODB_DB_NAME` to a throwaway name, so tests cannot touch the application database even if `.env` points at it.
 - `createTestApp()` and the fixture helpers build apps, mobiles, emails and ids for tests.
 
+## Indexes
+
+Every index is defined in `src/database/indexes/definitions.ts` as a versioned migration. Mongoose never builds indexes on its own, and schemas do not declare them.
+
+| Command | Purpose |
+|---|---|
+| `npm run db:indexes` | Create the indexes of every migration not yet applied (idempotent) |
+| `npm run db:indexes:verify` | Read-only check. Exit code 1 if an index is missing, different, or a migration is unapplied |
+| `npm run db:indexes:status` | Same report, never fails |
+
+To change an index, add a new migration with the next version (drop the old name, create the new one). Never edit a released migration. Financial, booking and audit collections never get a TTL index. These commands act on the database in `MONGODB_DB_NAME`, so run them deliberately against the real database.
+
 ## Model conventions
 
 Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:
@@ -84,7 +96,7 @@ Build every collection schema with `createSchema()` (mutable) or `createAppendOn
 - Append-only schemas have no `updatedAt` and reject every update, delete, `bulkWrite` and re-save through Mongoose. This is an application guard. Production also limits the app user's permissions on those collections.
 - Field helpers: `paiseField` (integer paise), `enumField` (shared enums), `refField`, `countField` and `geoPointSchema` (`[longitude, latitude]`, add the `2dsphere` index on the parent schema).
 - Soft delete is opt-in (`softDeletePlugin`) and only for collections that must outlive a deletion request, which today is `users`. It never filters queries automatically: spread `NOT_DELETED` where needed.
-- Register models with `defineModel()`. Index definitions and verification arrive with B03.
+- Register models with `defineModel()`.
 
 ## Conventions
 

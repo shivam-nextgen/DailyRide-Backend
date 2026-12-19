@@ -27,7 +27,10 @@
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "openapi:lint": "tsx tools/openapi-lint.ts",
-    "openapi:coverage": "tsx tools/openapi-coverage.ts"
+    "openapi:coverage": "tsx tools/openapi-coverage.ts",
+    "db:indexes": "node --use-system-ca --import tsx tools/db-indexes.ts apply",
+    "db:indexes:verify": "node --use-system-ca --import tsx tools/db-indexes.ts verify",
+    "db:indexes:status": "node --use-system-ca --import tsx tools/db-indexes.ts status"
   },
   "repository": {
     "type": "git",

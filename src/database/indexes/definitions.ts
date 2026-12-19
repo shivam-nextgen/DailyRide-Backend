@@ -1,0 +1,191 @@
+/**
+ * Versioned MongoDB index definitions: the single source of truth for every index.
+ *
+ * Rules:
+ * - Indexes are NOT declared on Mongoose schemas and Mongoose never builds them on its own
+ *   (createSchema sets autoIndex: false). They are created by `npm run db:indexes`, so production
+ *   rollouts are deliberate and reviewable.
+ * - A released migration is never edited. To add, change or remove an index, append a new
+ *   migration with the next version number. Changing an index means dropping the old name and
+ *   creating a new one in the same migration.
+ * - Every index has an explicit, stable name.
+ * - Migration v1 mirrors section 5 of the architecture document, with the two deliberate
+ *   deviations noted below.
+ */
+
+export type IndexKeyDirection = 1 | -1 | '2dsphere';
+
+export interface IndexDefinition {
+  collection: string;
+  /** Stable explicit name, unique within the collection. */
+  name: string;
+  /** Field order matters for compound indexes. */
+  key: Readonly<Record<string, IndexKeyDirection>>;
+  unique?: boolean;
+  sparse?: boolean;
+  expireAfterSeconds?: number;
+  partialFilterExpression?: Readonly<Record<string, unknown>>;
+}
+
+export interface DroppedIndex {
+  collection: string;
+  name: string;
+}
+
+export interface IndexMigration {
+  /** Positive integer, strictly increasing, no gaps required. */
+  version: number;
+  description: string;
+  create: readonly IndexDefinition[];
+  drop?: readonly DroppedIndex[];
+}
+
+const asc = 1 as const;
+const desc = -1 as const;
+const geo = '2dsphere' as const;
+
+function index(
+  collection: string,
+  name: string,
+  key: IndexDefinition['key'],
+  options: Omit<IndexDefinition, 'collection' | 'name' | 'key'> = {},
+): IndexDefinition {
+  return { collection, name, key, ...options };
+}
+
+const unique = { unique: true } as const;
+const sparseUnique = { unique: true, sparse: true } as const;
+
+/**
+ * v1 deviations from the architecture document, on purpose:
+ *
+ * 1. `bookings.expiresAt` is a plain partial index for the expiry job, not a TTL index.
+ *    A TTL index would make MongoDB DELETE pending bookings at expiry, before the job has released
+ *    the wallet hold and the capacity reservation, leaving both orphaned. Financial and booking
+ *    records are never TTL-deleted (section 19.5).
+ * 2. `rideTrackingPoints.recordedAt` has no TTL. The tracking retention period is still an
+ *    open decision (section 16, item 13). A TTL is added by a later migration once it is decided.
+ */
+export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
+  {
+    version: 1,
+    description: 'Initial indexes from the architecture document (section 5)',
+    create: [
+      // Users and authentication
+      index('users', 'mobile_unique', { mobile: asc }, unique), // single-role rule: one mobile, one account
+      index('users', 'role_status_createdAt', { role: asc, status: asc, createdAt: desc }),
+      index('otpVerifications', 'expiresAt_ttl', { expiresAt: asc }, { expireAfterSeconds: 0 }),
+      index('userDevices', 'userId_deviceId_unique', { userId: asc, deviceId: asc }, unique),
+      index('refreshTokens', 'tokenHash_unique', { tokenHash: asc }, unique), // lookup and replay detection
+      index('refreshTokens', 'expiresAt_ttl', { expiresAt: asc }, { expireAfterSeconds: 0 }),
+      index('emergencyContacts', 'userId', { userId: asc }),
+      index('savedPlaces', 'location_2dsphere', { location: geo }),
+      index('savedPlaces', 'userId', { userId: asc }),
+
+      // Drivers, documents and vehicles
+      index('driverProfiles', 'userId_unique', { userId: asc }, unique),
+      index('driverProfiles', 'kycStatus', { kycStatus: asc }),
+      index('driverDocuments', 'driverId_status', { driverId: asc, status: asc }),
+      index('driverDocuments', 'expiryDate_status', { expiryDate: asc, status: asc }),
+      index('vehicles', 'plateNumber_unique', { plateNumber: asc }, unique),
+      index('vehicles', 'driverId_isActive', { driverId: asc, isActive: asc }),
+
+      // Service areas and settings
+      index('serviceAreas', 'boundary_2dsphere', { boundary: geo }),
+      index('appSettings', 'key_unique', { key: asc }, unique),
+
+      // Rides and segment capacity
+      index('recurringRides', 'driverId_isActive', { driverId: asc, isActive: asc }),
+      index('rides', 'routeGeometry_2dsphere', { 'route.geometry': geo }),
+      index('rides', 'originLocation_2dsphere', { 'origin.location': geo }),
+      index('rides', 'destinationLocation_2dsphere', { 'destination.location': geo }),
+      index('rides', 'status_departureAt', { status: asc, departureAt: asc }),
+      index('rides', 'driverId_departureAt_status', {
+        driverId: asc,
+        departureAt: asc,
+        status: asc,
+      }),
+      index(
+        'rideCapacitySegments',
+        'rideId_segmentIndex_unique',
+        { rideId: asc, segmentIndex: asc },
+        unique,
+      ),
+      index('capacityReservations', 'bookingId_unique', { bookingId: asc }, unique), // one reservation per booking
+      index('capacityReservations', 'rideId_status', { rideId: asc, status: asc }),
+
+      // Bookings
+      index('bookings', 'bookingCode_unique', { bookingCode: asc }, unique),
+      index('bookings', 'rideId_status', { rideId: asc, status: asc }),
+      index('bookings', 'passengerId_status_createdAt', {
+        passengerId: asc,
+        status: asc,
+        createdAt: desc,
+      }),
+      index('bookings', 'driverId_status_createdAt', {
+        driverId: asc,
+        status: asc,
+        createdAt: desc,
+      }),
+      index(
+        'bookings',
+        'expiry_pending_partial',
+        { status: asc, expiresAt: asc },
+        { partialFilterExpression: { status: { $in: ['pending', 'awaiting_driver'] } } },
+      ),
+
+      // Wallets and payments
+      index('wallets', 'userId_unique', { userId: asc }, unique),
+      index('walletTransactions', 'idempotencyKey_unique', { idempotencyKey: asc }, unique), // no duplicate ledger entries
+      index('walletTransactions', 'walletId_createdAt', { walletId: asc, createdAt: desc }),
+      index('walletTransactions', 'userId_createdAt', { userId: asc, createdAt: desc }),
+      index('walletTransactions', 'referenceType_referenceId', {
+        referenceType: asc,
+        referenceId: asc,
+      }),
+      index('walletHolds', 'bookingId_unique', { bookingId: asc }, unique), // one hold per booking
+      index('walletHolds', 'walletId_status', { walletId: asc, status: asc }),
+      index('payments', 'gatewayOrderId_unique_sparse', { gatewayOrderId: asc }, sparseUnique),
+      index('payments', 'gatewayPaymentId_unique_sparse', { gatewayPaymentId: asc }, sparseUnique),
+      index('payments', 'idempotencyKey_unique', { idempotencyKey: asc }, unique),
+      index('payments', 'userId_createdAt', { userId: asc, createdAt: desc }),
+      index('refunds', 'gatewayRefundId_unique_sparse', { gatewayRefundId: asc }, sparseUnique),
+      index('webhookEvents', 'provider_eventId_unique', { provider: asc, eventId: asc }, unique), // webhook dedupe
+      index('payoutRequests', 'driverId_createdAt', { driverId: asc, createdAt: desc }),
+      index('payoutRequests', 'idempotencyKey_unique', { idempotencyKey: asc }, unique),
+      index(
+        'payoutRequests',
+        'gatewayPayoutId_unique_sparse',
+        { gatewayPayoutId: asc },
+        sparseUnique,
+      ),
+
+      // Tracking
+      index('rideTrackingPoints', 'rideId_recordedAt', { rideId: asc, recordedAt: desc }),
+      index('rideTrackingPoints', 'location_2dsphere', { location: geo }),
+      index('routeDeviations', 'rideId_detectedAt', { rideId: asc, detectedAt: desc }),
+      index('routeDeviations', 'location_2dsphere', { location: geo }),
+
+      // Engagement, support and administration
+      index('reviews', 'bookingId_reviewerId_unique', { bookingId: asc, reviewerId: asc }, unique),
+      index('notifications', 'userId_createdAt', { userId: asc, createdAt: desc }),
+      index('sosAlerts', 'status_createdAt', { status: asc, createdAt: desc }),
+      index('sosAlerts', 'location_2dsphere', { location: geo }),
+      index('ticketMessages', 'ticketId_createdAt', { ticketId: asc, createdAt: asc }),
+      index(
+        'blockedUsers',
+        'userId_blockedUserId_unique',
+        { userId: asc, blockedUserId: asc },
+        unique,
+      ),
+      index('admins', 'email_unique', { email: asc }, unique),
+      index('cmsPages', 'slug_unique', { slug: asc }, unique),
+      index('auditLogs', 'entity_entityId_createdAt', {
+        entity: asc,
+        entityId: asc,
+        createdAt: desc,
+      }),
+      index('auditLogs', 'actorId_createdAt', { actorId: asc, createdAt: desc }),
+    ],
+  },
+];
