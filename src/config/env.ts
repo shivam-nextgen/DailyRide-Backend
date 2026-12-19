@@ -19,6 +19,31 @@ const duration = z.string().regex(/^\d+[smhd]$/, 'Must look like 15m, 30d, 3600s
 
 const intFromString = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
 
+const isOrigin = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
+  } catch {
+    return false;
+  }
+};
+
+const originList = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter((origin) => origin !== ''),
+  )
+  .pipe(
+    z.array(
+      z
+        .string()
+        .refine(isOrigin, 'Must be an origin like https://app.example.com (no path, no wildcard)'),
+    ),
+  );
 const rawEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.preprocess(emptyToUndefined, intFromString(0, 65535).default(3000)),
@@ -31,6 +56,14 @@ const rawEnvSchema = z.object({
     .regex(/^[a-z0-9][a-z0-9/_-]*$/i, 'Must not start or end with a slash')
     .default('api/v1'),
 
+  CORS_ALLOWED_ORIGINS: originList,
+  TRUST_PROXY: z.preprocess(emptyToUndefined, intFromString(0, 10).optional()),
+  BODY_LIMIT: z
+    .string()
+    .regex(/^\d+(b|kb|mb)$/i, 'Must look like 100kb or 1mb')
+    .default('100kb'),
+  RATE_LIMIT_WINDOW_MS: intFromString(1000, 3_600_000).default(60_000),
+  RATE_LIMIT_MAX: intFromString(1, 100_000).default(300),
   MONGODB_URI: z
     .string()
     .regex(/^mongodb(\+srv)?:\/\/.+/, 'Must start with mongodb:// or mongodb+srv://')
@@ -104,6 +137,13 @@ const envSchema = rawEnvSchema
 
     if (env.NODE_ENV !== 'production') return;
 
+    if (env.TRUST_PROXY === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TRUST_PROXY'],
+        message: 'Must be set explicitly in production (number of proxy hops, 0 if none)',
+      });
+    }
     for (const key of PRODUCTION_REQUIRED_SECRETS) {
       const value = env[key];
       if (value === undefined) {
@@ -148,6 +188,7 @@ const envSchema = rawEnvSchema
       JWT_ACCESS_SECRET: env.JWT_ACCESS_SECRET ?? DEV_JWT_ACCESS_SECRET,
       JWT_REFRESH_SECRET: env.JWT_REFRESH_SECRET ?? DEV_JWT_REFRESH_SECRET,
       ADMIN_JWT_SECRET: env.ADMIN_JWT_SECRET ?? DEV_ADMIN_JWT_SECRET,
+      TRUST_PROXY: env.TRUST_PROXY ?? 0,
       // Quiet during tests unless a level is set explicitly.
       LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
       // Swagger is off in production unless explicitly enabled.

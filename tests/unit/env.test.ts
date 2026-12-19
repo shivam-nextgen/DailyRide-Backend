@@ -12,6 +12,7 @@ const goodProduction = {
   FCM_SERVICE_ACCOUNT_JSON: '/secrets/firebase.json',
   S3_BUCKET: 'dailyride-private',
   SMS_PROVIDER: 'msg91',
+  TRUST_PROXY: '1',
 };
 
 function issuePaths(env: Record<string, string | undefined>): string[] {
@@ -61,6 +62,9 @@ describe('parseEnv', () => {
     ['OTP_MAX_ATTEMPTS', '0'],
     ['SMS_PROVIDER', 'carrier-pigeon'],
     ['API_PREFIX', '/api/v1'],
+    ['TRUST_PROXY', '-1'],
+    ['BODY_LIMIT', 'huge'],
+    ['RATE_LIMIT_MAX', '0'],
   ])('rejects invalid %s=%s', (key, value) => {
     expect(issuePaths({ [key]: value })).toEqual([key]);
   });
@@ -79,6 +83,45 @@ describe('parseEnv', () => {
     } catch (err) {
       expect(err).toBeInstanceOf(EnvValidationError);
       expect((err as Error).message).not.toContain(secret);
+    }
+  });
+});
+
+describe('security settings', () => {
+  it('defaults to no CORS origins, no trusted proxy, a 100kb body limit and 300 requests/minute', () => {
+    const env = parseEnv({});
+    expect(env.CORS_ALLOWED_ORIGINS).toEqual([]);
+    expect(env.TRUST_PROXY).toBe(0);
+    expect(env.BODY_LIMIT).toBe('100kb');
+    expect(env.RATE_LIMIT_WINDOW_MS).toBe(60_000);
+    expect(env.RATE_LIMIT_MAX).toBe(300);
+  });
+
+  it('parses a comma-separated origin list and ignores blanks', () => {
+    const env = parseEnv({
+      CORS_ALLOWED_ORIGINS: ' https://a.example.com, http://localhost:5173 ,,',
+    });
+    expect(env.CORS_ALLOWED_ORIGINS).toEqual(['https://a.example.com', 'http://localhost:5173']);
+  });
+
+  it.each([
+    '*',
+    'https://a.example.com/',
+    'https://a.example.com/path',
+    'ftp://a.example.com',
+    'a.example.com',
+  ])('rejects CORS origin %s', (origin) => {
+    const paths = issuePaths({ CORS_ALLOWED_ORIGINS: origin });
+    expect(paths).toHaveLength(1);
+    expect(paths[0]).toMatch(/^CORS_ALLOWED_ORIGINS/);
+  });
+
+  it('does not echo a rejected origin value in the error message', () => {
+    try {
+      parseEnv({ CORS_ALLOWED_ORIGINS: 'https://secret-host.internal/path' });
+      throw new Error('expected parseEnv to throw');
+    } catch (err) {
+      expect((err as Error).message).not.toContain('secret-host');
     }
   });
 });
@@ -107,6 +150,7 @@ describe('parseEnv in production', () => {
         'RAZORPAY_WEBHOOK_SECRET',
         'FCM_SERVICE_ACCOUNT_JSON',
         'S3_BUCKET',
+        'TRUST_PROXY',
       ]),
     );
   });

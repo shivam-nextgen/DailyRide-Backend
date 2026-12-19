@@ -1,15 +1,20 @@
 import express, { type Express } from 'express';
 import type { Logger } from 'pino';
+import { getEnv, type Env } from './config/env.js';
 import { getLogger } from './config/logger.js';
 import { errorHandler } from './middlewares/error-handler.js';
 import { createHttpLogger } from './middlewares/http-logger.js';
 import { notFound } from './middlewares/not-found.js';
+import { createRateLimiter } from './middlewares/rate-limit.js';
 import { requestContext } from './middlewares/request-context.js';
+import { createCors, createHelmet } from './middlewares/security.js';
 import { successBody } from './utils/response.js';
 
 export interface CreateAppOptions {
   /** Logger used for access logs. Defaults to the process-wide logger. Tests inject their own. */
   logger?: Logger;
+  /** Validated configuration. Defaults to the process environment. Tests inject their own. */
+  env?: Env;
 }
 
 /**
@@ -18,12 +23,22 @@ export interface CreateAppOptions {
  * Security middleware, routing and Swagger are added by later tasks.
  */
 export function createApp(options: CreateAppOptions = {}): Express {
+  const env = options.env ?? getEnv();
   const app = express();
   app.disable('x-powered-by');
+  // Number of reverse proxies in front of the app. Controls req.ip and therefore rate limiting.
+  app.set('trust proxy', env.TRUST_PROXY);
 
   // Request ID first so every later middleware and log line can use it.
   app.use(requestContext);
   app.use(createHttpLogger(options.logger ?? getLogger()));
+
+  // Security baseline: headers, CORS allowlist, rate limit, then body parsing with a size cap.
+  // Raw-body routes (Razorpay webhook, F04) must be mounted before express.json().
+  app.use(createHelmet());
+  app.use(createCors(env.CORS_ALLOWED_ORIGINS));
+  app.use(createRateLimiter({ windowMs: env.RATE_LIMIT_WINDOW_MS, limit: env.RATE_LIMIT_MAX }));
+  app.use(express.json({ limit: env.BODY_LIMIT }));
 
   // Process liveness only. Dependency readiness checks arrive with the MongoDB/Redis tasks.
   app.get('/health', (_req, res) => {
