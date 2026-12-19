@@ -1,8 +1,8 @@
 import type { Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
+import { getEnv } from './config/env.js';
 
-const DEFAULT_PORT = 3000;
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 /** Starts the HTTP server. Rejects if the port cannot be bound (for example EADDRINUSE). */
@@ -25,17 +25,8 @@ export function stopServer(server: Server): Promise<void> {
   });
 }
 
-function parsePort(raw: string | undefined): number {
-  if (raw === undefined || raw === '') return DEFAULT_PORT;
-  const port = Number(raw);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(`Invalid PORT value: ${raw}`);
-  }
-  return port;
-}
-
 async function main(): Promise<void> {
-  const port = parsePort(process.env['PORT']);
+  const { PORT: port } = getEnv();
   const server = await startServer(port);
   console.info(`Server listening on port ${String(port)}`);
 

@@ -13,6 +13,10 @@ Backend for Daily Ride, a daily-commute carpooling platform. Stack: Node.js 24 L
 npm ci
 ```
 
+## Configuration
+
+Copy `.env.example` to `.env`. Environment variables are validated with Zod at startup (`src/config/env.ts`). An invalid environment stops the server with a message that names the variables but never prints their values. With `NODE_ENV=production` the JWT, Maps, Razorpay, FCM and S3 settings are required, secrets must be at least 32 characters and not placeholders, and the fake SMS provider is rejected.
+
 ## Scripts
 
 | Script                            | Purpose                              |

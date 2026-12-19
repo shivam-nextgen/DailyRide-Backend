@@ -1,0 +1,164 @@
+import { EnvValidationError, getEnv, parseEnv, resetEnvCache } from '../../src/config/env.js';
+
+const goodProduction = {
+  NODE_ENV: 'production',
+  JWT_ACCESS_SECRET: 'a'.repeat(40),
+  JWT_REFRESH_SECRET: 'b'.repeat(40),
+  ADMIN_JWT_SECRET: 'c'.repeat(40),
+  GOOGLE_MAPS_SERVER_KEY: 'maps-key-value',
+  RAZORPAY_KEY_ID: 'rzp_live_abc',
+  RAZORPAY_KEY_SECRET: 'razorpay-secret-value',
+  RAZORPAY_WEBHOOK_SECRET: 'razorpay-webhook-value',
+  FCM_SERVICE_ACCOUNT_JSON: '/secrets/firebase.json',
+  S3_BUCKET: 'dailyride-private',
+  SMS_PROVIDER: 'msg91',
+};
+
+function issuePaths(env: Record<string, string | undefined>): string[] {
+  try {
+    parseEnv(env);
+  } catch (err) {
+    if (err instanceof EnvValidationError) return err.issues.map((i) => i.path);
+    throw err;
+  }
+  return [];
+}
+
+describe('parseEnv', () => {
+  it('applies defaults for an empty development environment', () => {
+    const env = parseEnv({});
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.PORT).toBe(3000);
+    expect(env.API_PREFIX).toBe('api/v1');
+    expect(env.JWT_ACCESS_TTL).toBe('15m');
+    expect(env.OTP_MAX_ATTEMPTS).toBe(3);
+    expect(env.SWAGGER_ENABLED).toBe(true);
+    expect(env.JWT_ACCESS_SECRET.length).toBeGreaterThanOrEqual(32);
+  });
+
+  it('coerces numeric and boolean strings', () => {
+    const env = parseEnv({ PORT: '8080', SWAGGER_ENABLED: 'false', OTP_TTL_MIN: '10' });
+    expect(env.PORT).toBe(8080);
+    expect(env.OTP_TTL_MIN).toBe(10);
+    expect(env.SWAGGER_ENABLED).toBe(false);
+  });
+
+  it('treats empty strings as unset (as in a copied .env.example)', () => {
+    const env = parseEnv({ PORT: '', JWT_ACCESS_SECRET: '', SWAGGER_ENABLED: '', SENTRY_DSN: '' });
+    expect(env.PORT).toBe(3000);
+    expect(env.SENTRY_DSN).toBeUndefined();
+  });
+
+  it.each([
+    ['PORT', 'abc'],
+    ['PORT', '70000'],
+    ['PORT', '3000.5'],
+    ['NODE_ENV', 'staging'],
+    ['MONGODB_URI', 'postgres://localhost/db'],
+    ['REDIS_URL', 'http://localhost:6379'],
+    ['JWT_ACCESS_TTL', 'fifteen minutes'],
+    ['SWAGGER_ENABLED', 'yes'],
+    ['OTP_MAX_ATTEMPTS', '0'],
+    ['SMS_PROVIDER', 'carrier-pigeon'],
+    ['API_PREFIX', '/api/v1'],
+  ])('rejects invalid %s=%s', (key, value) => {
+    expect(issuePaths({ [key]: value })).toEqual([key]);
+  });
+
+  it('rejects a min pool size larger than the max pool size', () => {
+    expect(issuePaths({ MONGODB_MIN_POOL_SIZE: '20', MONGODB_MAX_POOL_SIZE: '10' })).toEqual([
+      'MONGODB_MIN_POOL_SIZE',
+    ]);
+  });
+
+  it('never includes variable values in the error message', () => {
+    const secret = 'super-secret-value-12345';
+    try {
+      parseEnv({ NODE_ENV: 'production', JWT_ACCESS_SECRET: secret, PORT: secret });
+      throw new Error('expected parseEnv to throw');
+    } catch (err) {
+      expect(err).toBeInstanceOf(EnvValidationError);
+      expect((err as Error).message).not.toContain(secret);
+    }
+  });
+});
+
+describe('parseEnv in production', () => {
+  it('accepts a complete production configuration and disables Swagger by default', () => {
+    const env = parseEnv(goodProduction);
+    expect(env.NODE_ENV).toBe('production');
+    expect(env.SWAGGER_ENABLED).toBe(false);
+  });
+
+  it('allows Swagger in production only when explicitly enabled', () => {
+    expect(parseEnv({ ...goodProduction, SWAGGER_ENABLED: 'true' }).SWAGGER_ENABLED).toBe(true);
+  });
+
+  it('fails fast when every production secret is missing', () => {
+    const paths = issuePaths({ NODE_ENV: 'production', SMS_PROVIDER: 'msg91' });
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'JWT_ACCESS_SECRET',
+        'JWT_REFRESH_SECRET',
+        'ADMIN_JWT_SECRET',
+        'GOOGLE_MAPS_SERVER_KEY',
+        'RAZORPAY_KEY_ID',
+        'RAZORPAY_KEY_SECRET',
+        'RAZORPAY_WEBHOOK_SECRET',
+        'FCM_SERVICE_ACCOUNT_JSON',
+        'S3_BUCKET',
+      ]),
+    );
+  });
+
+  it('does not fall back to development secrets in production', () => {
+    expect(issuePaths({ ...goodProduction, JWT_ACCESS_SECRET: undefined })).toEqual([
+      'JWT_ACCESS_SECRET',
+    ]);
+  });
+
+  it('rejects placeholder secrets', () => {
+    expect(issuePaths({ ...goodProduction, RAZORPAY_KEY_SECRET: 'change_me' })).toEqual([
+      'RAZORPAY_KEY_SECRET',
+    ]);
+  });
+
+  it('rejects JWT secrets shorter than 32 characters', () => {
+    expect(issuePaths({ ...goodProduction, JWT_REFRESH_SECRET: 'short' })).toEqual([
+      'JWT_REFRESH_SECRET',
+    ]);
+  });
+
+  it('rejects reusing one secret for several token types', () => {
+    const issues = issuePaths({ ...goodProduction, ADMIN_JWT_SECRET: 'a'.repeat(40) });
+    expect(issues).toEqual(['JWT_ACCESS_SECRET']);
+  });
+
+  it('rejects the fake SMS provider', () => {
+    expect(issuePaths({ ...goodProduction, SMS_PROVIDER: 'fake' })).toEqual(['SMS_PROVIDER']);
+  });
+});
+
+describe('getEnv', () => {
+  const original = process.env['PORT'];
+
+  afterEach(() => {
+    if (original === undefined) delete process.env['PORT'];
+    else process.env['PORT'] = original;
+    resetEnvCache();
+  });
+
+  it('parses process.env once and caches the result', () => {
+    process.env['PORT'] = '4001';
+    resetEnvCache();
+    expect(getEnv().PORT).toBe(4001);
+    process.env['PORT'] = '4002';
+    expect(getEnv().PORT).toBe(4001);
+  });
+
+  it('throws when process.env is invalid', () => {
+    process.env['PORT'] = 'not-a-port';
+    resetEnvCache();
+    expect(() => getEnv()).toThrow(EnvValidationError);
+  });
+});
