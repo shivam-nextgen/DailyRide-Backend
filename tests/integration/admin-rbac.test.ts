@@ -420,7 +420,8 @@ describe('the seed:admin command', () => {
   });
 
   it('exits 2 and explains itself when the environment variables are missing', () => {
-    const result = seed({ ADMIN_SEED_EMAIL: undefined, ADMIN_SEED_PASSWORD: undefined });
+    // Empty strings, not undefined: loadDotEnv() fills unset variables from a developer's .env.
+    const result = seed({ ADMIN_SEED_EMAIL: '', ADMIN_SEED_PASSWORD: '' });
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('ADMIN_SEED_EMAIL and ADMIN_SEED_PASSWORD must be set');
   });
