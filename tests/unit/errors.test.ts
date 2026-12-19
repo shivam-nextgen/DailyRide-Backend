@@ -4,6 +4,7 @@ import request from 'supertest';
 import { z } from 'zod';
 import { createApp } from '../../src/app.js';
 import { AppError, ERROR_STATUS, type ErrorCode } from '../../src/errors/app-error.js';
+import { getLogger } from '../../src/config/logger.js';
 import { errorHandler } from '../../src/middlewares/error-handler.js';
 import { notFound } from '../../src/middlewares/not-found.js';
 import { errorBody, successBody, type ErrorBody } from '../../src/utils/response.js';
@@ -46,10 +47,10 @@ function buildApp(): Express {
 }
 
 describe('error handling', () => {
-  let consoleError: jest.SpiedFunction<typeof console.error>;
+  let consoleError: jest.SpiedFunction<ReturnType<typeof getLogger>['error']>;
 
   beforeEach(() => {
-    consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    consoleError = jest.spyOn(getLogger(), 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {

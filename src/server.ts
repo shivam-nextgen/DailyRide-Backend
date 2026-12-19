@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { getEnv } from './config/env.js';
+import { getLogger } from './config/logger.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -28,22 +29,23 @@ export function stopServer(server: Server): Promise<void> {
 async function main(): Promise<void> {
   const { PORT: port } = getEnv();
   const server = await startServer(port);
-  console.info(`Server listening on port ${String(port)}`);
+  const logger = getLogger();
+  logger.info({ port }, 'Server listening');
 
   let shuttingDown = false;
   const shutdown = (signal: string): void => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.info(`${signal} received, shutting down`);
+    logger.info({ signal }, 'Shutdown signal received');
     const timer = setTimeout(() => {
-      console.error('Graceful shutdown timed out, forcing exit');
+      logger.error('Graceful shutdown timed out, forcing exit');
       process.exit(1);
     }, SHUTDOWN_TIMEOUT_MS);
     timer.unref();
     stopServer(server)
       .then(() => process.exit(0))
       .catch((err: unknown) => {
-        console.error('Error during shutdown', err);
+        logger.error({ err }, 'Error during shutdown');
         process.exit(1);
       });
   };

@@ -2,6 +2,7 @@ import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { AppError, type ErrorCode, type ErrorDetail } from '../errors/app-error.js';
 import { ERROR_STATUS } from '../errors/app-error.js';
+import { getLogger } from '../config/logger.js';
 import { errorBody, type ErrorBody } from '../utils/response.js';
 
 interface HttpStatusError {
@@ -61,7 +62,7 @@ function normalize(err: unknown): Normalized {
  * Final error middleware. Must be registered last and keep all four parameters,
  * otherwise Express does not treat it as an error handler.
  */
-export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next) => {
+export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, next) => {
   if (res.headersSent) {
     next(err);
     return;
@@ -69,9 +70,10 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next)
 
   const { statusCode, body } = normalize(err);
 
-  // Unexpected failures are logged with full detail on the server. Pino replaces console in A05.
+  // Unexpected failures are logged with full detail on the server only.
+  // req.log is set by the HTTP logger and already carries the request ID.
   if (statusCode >= 500) {
-    console.error('Unhandled error', err);
+    (req.log ?? getLogger()).error({ err }, 'Unhandled error');
   }
 
   res.status(statusCode).json(body);

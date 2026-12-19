@@ -22,6 +22,10 @@ const intFromString = (min: number, max: number) => z.coerce.number().int().min(
 const rawEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.preprocess(emptyToUndefined, intFromString(0, 65535).default(3000)),
+  LOG_LEVEL: z.preprocess(
+    emptyToUndefined,
+    z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
+  ),
   API_PREFIX: z
     .string()
     .regex(/^[a-z0-9][a-z0-9/_-]*$/i, 'Must not start or end with a slash')
@@ -144,6 +148,8 @@ const envSchema = rawEnvSchema
       JWT_ACCESS_SECRET: env.JWT_ACCESS_SECRET ?? DEV_JWT_ACCESS_SECRET,
       JWT_REFRESH_SECRET: env.JWT_REFRESH_SECRET ?? DEV_JWT_REFRESH_SECRET,
       ADMIN_JWT_SECRET: env.ADMIN_JWT_SECRET ?? DEV_ADMIN_JWT_SECRET,
+      // Quiet during tests unless a level is set explicitly.
+      LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
       // Swagger is off in production unless explicitly enabled.
       SWAGGER_ENABLED: env.SWAGGER_ENABLED ?? !production,
     };
