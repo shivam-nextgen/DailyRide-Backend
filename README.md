@@ -106,6 +106,21 @@ To change an index, add a new migration with the next version (drop the old name
 `src/modules/service-areas` stores where Daily Ride operates as versioned GeoJSON zones per city (Polygon or MultiPolygon, `[longitude, latitude]`). A boundary is never edited: a change is a new version (`draft`, then `active`), and activating it retires the previous live version in the same transaction. At most one version per zone is live (unique index), and rides will store the version they were created under. Boundaries are validated (ranges, closed rings, winding order, size limits, and inside the country, which catches swapped coordinates), and MongoDB's 2dsphere index rejects self-intersecting shapes. `locateServiceArea([lng, lat])` finds the live zone for a point using the index. A point exactly on the boundary counts as inside. Edges are geodesics, so do not rely on points lying exactly on a long straight edge.
 
 `npm run service-area:build` merges ward polygons into one outline (`data/service-areas/IN-GJ-SUR-MAIN.geojson` came from `SURAT.geojson`, 30 Surat wards, kept locally and git-ignored). `npm run seed:service-areas` loads the files in `data/service-areas` (after `db:indexes` and `seed:catalog`). It is idempotent and creates a new version only when a boundary changes.
+## City configuration
+
+`src/modules/city-config` holds each city's currency, time zone, vehicle availability, commission, minimum fare, detour limit and fare bands. **These values live in the database, not in code.** Anything that prices a ride or checks a limit must call `getActiveCityConfig(cityId)`. The defaults (commission 5%, minimum fare 20 rupees, Bike off, detour limit and fare bands unset) are only copied into the first version of a new city, and a test makes sure no other module imports them.
+
+Every change publishes a new immutable version and retires the old one in the same transaction, with a required reason and an audit entry, so a past fare can always be explained with the exact rates that were in force. Commission is stored in basis points and the minimum fare in paise. Safety ceilings: commission at most 50%, minimum fare at most 1,000 rupees, detour at most 50 km.
+
+Change values without a deployment:
+
+```bash
+npm run city-config -- show --city IN-GJ-SUR
+npm run city-config -- set --city IN-GJ-SUR --commission 6 --min-fare 25 --reason "Summer pricing"
+npm run city-config -- set --city IN-GJ-SUR --max-detour-km 5 --bike on --reason "Approvals received"
+```
+
+Running `npm run city-config` with no options prints every flag (vehicle availability, fare bands, time zone and more). `npm run seed:city-configs` creates the first version for every active city that has none and never changes an existing one.
 ## Model conventions
 
 Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:

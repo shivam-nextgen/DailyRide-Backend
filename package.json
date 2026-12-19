@@ -34,7 +34,9 @@
     "seed:admin": "node --use-system-ca --import tsx tools/seed-admin.ts",
     "seed:catalog": "node --use-system-ca --import tsx tools/seed-catalog.ts",
     "service-area:build": "node --import tsx tools/build-service-area.ts",
-    "seed:service-areas": "node --use-system-ca --import tsx tools/seed-service-areas.ts"
+    "seed:service-areas": "node --use-system-ca --import tsx tools/seed-service-areas.ts",
+    "seed:city-configs": "node --use-system-ca --import tsx tools/seed-city-configs.ts",
+    "city-config": "node --use-system-ca --import tsx tools/city-config.ts"
   },
   "repository": {
     "type": "git",

@@ -244,4 +244,19 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
       index('serviceAreas', 'status_cityId', { status: asc, cityId: asc }),
     ],
   },
+  {
+    version: 5,
+    description:
+      'City configuration versions: unique version numbers, one active version per city (B07)',
+    create: [
+      index('cityConfigs', 'cityId_version_unique', { cityId: asc, version: asc }, unique),
+      // At most one live configuration per city. Publishing a new version retires the old one in the same transaction.
+      index(
+        'cityConfigs',
+        'cityId_active_unique',
+        { cityId: asc },
+        { unique: true, partialFilterExpression: { status: 'active' } },
+      ),
+    ],
+  },
 ];

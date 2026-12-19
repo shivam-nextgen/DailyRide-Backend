@@ -31,6 +31,11 @@ export type ActivationStatus = (typeof ActivationStatus.values)[number];
 export const ServiceAreaStatus = defineEnum(['draft', 'active', 'retired'] as const);
 export type ServiceAreaStatus = (typeof ServiceAreaStatus.values)[number];
 
+/** One version of a city's configuration: ctive is the live one, 
+etired versions are history. */
+export const ConfigVersionStatus = defineEnum(['active', 'retired'] as const);
+export type ConfigVersionStatus = (typeof ConfigVersionStatus.values)[number];
+
 export const Currency = defineEnum(['INR'] as const);
 export type Currency = (typeof Currency.values)[number];
 

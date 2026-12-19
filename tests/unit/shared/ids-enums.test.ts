@@ -85,6 +85,7 @@ describe('enums', () => {
         'BookingStatus',
         'CancelledBy',
         'CapacityReservationStatus',
+        'ConfigVersionStatus',
         'Currency',
         'DocumentStatus',
         'GatewayPaymentStatus',
