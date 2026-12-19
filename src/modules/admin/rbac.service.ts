@@ -36,7 +36,7 @@ export async function syncSuperAdminRole(
           schemaVersion: 1,
         },
       },
-      { upsert: true, new: true, ...queryOptions },
+      { upsert: true, returnDocument: 'after', ...queryOptions },
     ),
   );
   if (!role) throw new Error('Could not create the super_admin role');
