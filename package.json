@@ -30,7 +30,8 @@
     "openapi:coverage": "tsx tools/openapi-coverage.ts",
     "db:indexes": "node --use-system-ca --import tsx tools/db-indexes.ts apply",
     "db:indexes:verify": "node --use-system-ca --import tsx tools/db-indexes.ts verify",
-    "db:indexes:status": "node --use-system-ca --import tsx tools/db-indexes.ts status"
+    "db:indexes:status": "node --use-system-ca --import tsx tools/db-indexes.ts status",
+    "seed:admin": "node --use-system-ca --import tsx tools/seed-admin.ts"
   },
   "repository": {
     "type": "git",

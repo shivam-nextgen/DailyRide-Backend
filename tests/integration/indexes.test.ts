@@ -39,18 +39,18 @@ describe('applying the real index definitions', () => {
     const report = await verifyIndexes(db());
     expect(report.ok).toBe(false);
     expect(report.missing).toHaveLength(expectedIndexes().length);
-    expect(report.pendingVersions).toEqual([1]);
+    expect(report.pendingVersions).toEqual(INDEX_MIGRATIONS.map((m) => m.version));
   });
 
   it('creates every defined index and records the version', async () => {
     const result = await applyIndexMigrations(db());
     expect(result).toEqual({
-      appliedVersions: [1],
+      appliedVersions: INDEX_MIGRATIONS.map((m) => m.version),
       createdIndexes: expectedIndexes().length,
       droppedIndexes: 0,
     });
     const ledger = await col(INDEX_LEDGER_COLLECTION).find().toArray();
-    expect(ledger.map((entry) => entry['_id'])).toEqual([1]);
+    expect(ledger.map((entry) => entry['_id'])).toEqual(INDEX_MIGRATIONS.map((m) => m.version));
   });
 
   it('verifies cleanly afterwards, with nothing missing, different or unmanaged', async () => {
@@ -73,8 +73,12 @@ describe('applying the real index definitions', () => {
 
   it('is safe to re-run even if the ledger entry was lost (identical indexes are no-ops)', async () => {
     await col(INDEX_LEDGER_COLLECTION).deleteMany({});
-    expect((await verifyIndexes(db())).pendingVersions).toEqual([1]);
-    expect((await applyIndexMigrations(db())).appliedVersions).toEqual([1]);
+    expect((await verifyIndexes(db())).pendingVersions).toEqual(
+      INDEX_MIGRATIONS.map((m) => m.version),
+    );
+    expect((await applyIndexMigrations(db())).appliedVersions).toEqual(
+      INDEX_MIGRATIONS.map((m) => m.version),
+    );
     expect((await verifyIndexes(db())).ok).toBe(true);
   });
 
@@ -311,7 +315,7 @@ describe('the db:indexes command', () => {
   it('apply creates the indexes (exit 0) and verify then passes', () => {
     const applied = run('apply');
     expect(applied.status).toBe(0);
-    expect(applied.stdout).toContain(`Applied versions ${String(INDEX_MIGRATIONS[0]?.version)}`);
+    expect(applied.stdout).toContain('Applied versions 1, 2');
     const verified = run('verify');
     expect(verified.status).toBe(0);
     expect(verified.stdout).toContain('Indexes verified.');

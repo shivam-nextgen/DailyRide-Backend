@@ -88,6 +88,13 @@ Every index is defined in `src/database/indexes/definitions.ts` as a versioned m
 
 To change an index, add a new migration with the next version (drop the old name, create the new one). Never edit a released migration. Financial, booking and audit collections never get a TTL index. These commands act on the database in `MONGODB_DB_NAME`, so run them deliberately against the real database.
 
+## Admin bootstrap and RBAC
+
+- **First admin:** run `npm run db:indexes` once, then set `ADMIN_SEED_EMAIL` and `ADMIN_SEED_PASSWORD` (and optionally `ADMIN_SEED_NAME`) and run `npm run seed:admin`. Input comes from the environment, never from arguments, so the password stays out of shell history. The command does nothing if a super admin exists, rejects weak passwords, stores only a scrypt hash, forces a password change at first login, and writes the admin and its audit entry in one transaction. Unset the password variable afterwards. In production add `--confirm-production`.
+- **Permissions** are a catalog in `src/modules/admin/permissions.ts` (`area.action`). Roles list permission keys in `rolePermissions`. The built-in `super_admin` role gets every permission, and seeding re-syncs it when the catalog grows.
+- **Guards** (`src/middlewares/authorize.ts`): `requireAuthenticated`, `requireUserRole('driver')`, `requirePermission(...)` (all) and `requireAnyPermission(...)`. They read `req.auth`, which the authentication middleware sets, so until then every guarded route answers 401. A mistyped permission fails at startup.
+- **Audit:** mount `actorContext` after authentication, then call `recordAudit({ action, entity, entityId, oldValue, newValue }, { session })` for every admin write. Sensitive fields are redacted and entries are append-only.
+
 ## Model conventions
 
 Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:

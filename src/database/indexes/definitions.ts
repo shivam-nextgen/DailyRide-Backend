@@ -188,4 +188,25 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
       index('auditLogs', 'actorId_createdAt', { actorId: asc, createdAt: desc }),
     ],
   },
+  {
+    version: 2,
+    description: 'RBAC: unique role names, unique role-permission pairs, admins by role (B04)',
+    create: [
+      index('roles', 'name_unique', { name: asc }, unique),
+      index(
+        'rolePermissions',
+        'roleId_permissionKey_unique',
+        { roleId: asc, permissionKey: asc },
+        unique,
+      ),
+      index('admins', 'roleId', { roleId: asc }),
+      // At most one admin can ever be created by the bootstrap command, even if it runs concurrently.
+      index(
+        'admins',
+        'bootstrap_once_unique',
+        { bootstrap: asc },
+        { unique: true, partialFilterExpression: { bootstrap: true } },
+      ),
+    ],
+  },
 ];

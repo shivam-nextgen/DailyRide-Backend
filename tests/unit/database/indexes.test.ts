@@ -20,10 +20,10 @@ describe('index definitions', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('start at version 1 and contain every index of the first migration', () => {
-    expect(INDEX_MIGRATIONS.map((m) => m.version)).toEqual([1]);
-    expect(all).toHaveLength(v1.create.length);
-    expect(all.length).toBeGreaterThanOrEqual(50);
+  it('start at version 1, increase by one, and contain the indexes of every migration', () => {
+    expect(INDEX_MIGRATIONS.map((m) => m.version)).toEqual(INDEX_MIGRATIONS.map((_m, i) => i + 1));
+    expect(all).toHaveLength(INDEX_MIGRATIONS.reduce((n, m) => n + m.create.length, 0));
+    expect(v1.create.length).toBeGreaterThanOrEqual(50);
   });
 
   describe('critical indexes', () => {
@@ -121,6 +121,15 @@ describe('index definitions', () => {
         ['createdAt', -1],
       ]);
     });
+  });
+
+  it('allows at most one bootstrap admin through a partial unique index', () => {
+    expect(find('admins', 'bootstrap_once_unique')).toMatchObject({
+      unique: true,
+      partialFilterExpression: { bootstrap: true },
+    });
+    expect(find('roles', 'name_unique')?.unique).toBe(true);
+    expect(find('rolePermissions', 'roleId_permissionKey_unique')?.unique).toBe(true);
   });
 
   describe('retention safety', () => {
