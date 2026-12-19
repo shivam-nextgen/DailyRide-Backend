@@ -51,6 +51,20 @@ The server needs Redis at startup and exits with code 1 if it cannot connect wit
 
 More scripts (tests, OpenAPI, dev server) are added by later tasks.
 
+## Testing
+
+| Layer | Folder | Command | Uses |
+|---|---|---|---|
+| Unit | `tests/unit` | `npm test` | No external services, ignores `.env` |
+| Integration | `tests/integration` | `npm run test:integration` | Real MongoDB and Redis |
+| E2E | `tests/e2e` | `npm run test:e2e` | Real HTTP server plus real MongoDB and Redis |
+
+`npm run test:all` runs the three layers in order. Helpers live in `tests/support`:
+
+- `useTestDatabase()` gives a test file its own `dailyride_test_<random>` database, empties every collection before each test and drops the database afterwards. Destructive helpers refuse any other database name.
+- Integration and e2e runs always switch `MONGODB_DB_NAME` to a throwaway name, so tests cannot touch the application database even if `.env` points at it.
+- `createTestApp()` and the fixture helpers build apps, mobiles, emails and ids for tests.
+
 ## Conventions
 
 - TypeScript strict mode, ES modules (`NodeNext`).
