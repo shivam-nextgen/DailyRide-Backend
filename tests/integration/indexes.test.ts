@@ -315,7 +315,7 @@ describe('the db:indexes command', () => {
   it('apply creates the indexes (exit 0) and verify then passes', () => {
     const applied = run('apply');
     expect(applied.status).toBe(0);
-    expect(applied.stdout).toContain('Applied versions 1, 2');
+    expect(applied.stdout).toContain('Applied versions 1, 2, 3');
     const verified = run('verify');
     expect(verified.status).toBe(0);
     expect(verified.stdout).toContain('Indexes verified.');

@@ -79,6 +79,7 @@ describe('enums', () => {
   it('exports every expected enum', () => {
     expect(allEnums.map(([name]) => name).sort()).toEqual(
       [
+        'ActivationStatus',
         'BookingMode',
         'BookingPaymentStatus',
         'BookingStatus',

@@ -132,6 +132,26 @@ describe('index definitions', () => {
     expect(find('rolePermissions', 'roleId_permissionKey_unique')?.unique).toBe(true);
   });
 
+  it('keeps country, state and city codes unique per parent', () => {
+    expect(Object.keys(find('countries', 'countryCode_unique')?.key ?? {})).toEqual([
+      'countryCode',
+    ]);
+    expect(Object.keys(find('states', 'countryCode_stateCode_unique')?.key ?? {})).toEqual([
+      'countryCode',
+      'stateCode',
+    ]);
+    expect(Object.keys(find('cities', 'countryCode_stateCode_cityCode_unique')?.key ?? {})).toEqual(
+      ['countryCode', 'stateCode', 'cityCode'],
+    );
+    for (const [collection, name] of [
+      ['countries', 'countryCode_unique'],
+      ['states', 'countryCode_stateCode_unique'],
+      ['cities', 'countryCode_stateCode_cityCode_unique'],
+    ]) {
+      expect(find(collection as string, name as string)?.unique).toBe(true);
+    }
+  });
+
   describe('retention safety', () => {
     it('only expires data that is safe to delete automatically', () => {
       const ttl = all

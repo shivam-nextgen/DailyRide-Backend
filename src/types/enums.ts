@@ -23,6 +23,10 @@ export type UserStatus = (typeof UserStatus.values)[number];
 export const Language = defineEnum(['en', 'hi', 'gu'] as const);
 export type Language = (typeof Language.values)[number];
 
+/** Whether a country, state or city can currently be used for rides. Catalog entries are never deleted. */
+export const ActivationStatus = defineEnum(['active', 'inactive'] as const);
+export type ActivationStatus = (typeof ActivationStatus.values)[number];
+
 export const Currency = defineEnum(['INR'] as const);
 export type Currency = (typeof Currency.values)[number];
 

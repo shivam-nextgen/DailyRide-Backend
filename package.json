@@ -31,7 +31,8 @@
     "db:indexes": "node --use-system-ca --import tsx tools/db-indexes.ts apply",
     "db:indexes:verify": "node --use-system-ca --import tsx tools/db-indexes.ts verify",
     "db:indexes:status": "node --use-system-ca --import tsx tools/db-indexes.ts status",
-    "seed:admin": "node --use-system-ca --import tsx tools/seed-admin.ts"
+    "seed:admin": "node --use-system-ca --import tsx tools/seed-admin.ts",
+    "seed:catalog": "node --use-system-ca --import tsx tools/seed-catalog.ts"
   },
   "repository": {
     "type": "git",

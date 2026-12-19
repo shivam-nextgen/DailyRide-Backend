@@ -209,4 +209,19 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
       ),
     ],
   },
+  {
+    version: 3,
+    description: 'Country, state and city catalog: unique codes and active-city listing (B05)',
+    create: [
+      index('countries', 'countryCode_unique', { countryCode: asc }, unique),
+      index('states', 'countryCode_stateCode_unique', { countryCode: asc, stateCode: asc }, unique),
+      index(
+        'cities',
+        'countryCode_stateCode_cityCode_unique',
+        { countryCode: asc, stateCode: asc, cityCode: asc },
+        unique,
+      ),
+      index('cities', 'status_name', { status: asc, name: asc }),
+    ],
+  },
 ];

@@ -95,6 +95,12 @@ To change an index, add a new migration with the next version (drop the old name
 - **Guards** (`src/middlewares/authorize.ts`): `requireAuthenticated`, `requireUserRole('driver')`, `requirePermission(...)` (all) and `requireAnyPermission(...)`. They read `req.auth`, which the authentication middleware sets, so until then every guarded route answers 401. A mistyped permission fails at startup.
 - **Audit:** mount `actorContext` after authentication, then call `recordAudit({ action, entity, entityId, oldValue, newValue }, { session })` for every admin write. Sensitive fields are redacted and entries are append-only.
 
+## Catalog (country, state, city)
+
+`src/modules/catalog` owns the geographic catalog. Codes are unique and immutable (country `IN`, state `GJ`, city `SUR`), and every other module refers to a city by its id. Nothing is ever deleted: a place leaves service by becoming `inactive`. A state or city can only be active while its parents are active, a parent cannot be deactivated while it has active children, and the check is transactional so two admins cannot break it by acting at the same moment. Every write records an audit entry in the same transaction (an audit actor is required). The service layer is ready for the admin APIs in H01, which must check the `masterdata.manage` permission.
+
+`npm run seed:catalog` creates India, Gujarat and Surat (active, English, Hindi and Gujarati). It only creates what is missing and never overwrites an admin's changes. Surat still needs a service area (B06) and city configuration (B07) before rides can run there.
+
 ## Model conventions
 
 Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:
