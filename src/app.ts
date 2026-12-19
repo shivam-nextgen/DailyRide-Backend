@@ -1,6 +1,7 @@
 import express, { type Express } from 'express';
 import type { Logger } from 'pino';
 import { checkDatabaseReadiness } from './config/database.js';
+import { checkRedisReadiness } from './config/redis.js';
 import { getEnv, type Env } from './config/env.js';
 import { getLogger } from './config/logger.js';
 import { errorHandler } from './middlewares/error-handler.js';
@@ -16,7 +17,7 @@ export interface CreateAppOptions {
   logger?: Logger;
   /** Validated configuration. Defaults to the process environment. Tests inject their own. */
   env?: Env;
-  /** Dependencies reported by GET /health/ready. Defaults to MongoDB. */
+  /** Dependencies reported by GET /health/ready. Defaults to MongoDB and Redis. */
   readinessChecks?: readonly ReadinessCheck[];
 }
 
@@ -45,7 +46,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   app.use(
     createHealthRouter(
-      options.readinessChecks ?? [{ name: 'mongodb', check: checkDatabaseReadiness }],
+      options.readinessChecks ?? [
+        { name: 'mongodb', check: checkDatabaseReadiness },
+        { name: 'redis', check: () => checkRedisReadiness() },
+      ],
     ),
   );
 

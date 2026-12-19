@@ -33,6 +33,13 @@ npm run db:down    # stop it (data is kept in a Docker volume)
 ```n
 It listens on `localhost:27018` (not 27017, to avoid clashing with other local MongoDB instances). The default `MONGODB_URI` already points to it. Integration tests use the `dailyride_test` database.
 
+## Local Redis (Docker)
+
+```bash
+npm run redis:setup   # docker compose up -d --wait redis (localhost:6379)
+```n
+The server needs Redis at startup and exits with code 1 if it cannot connect within 5 seconds. After startup, outages are handled by automatic reconnection with capped, jittered backoff. `GET /health/ready` reports both MongoDB and Redis.
+
 ## Scripts
 
 | Script                            | Purpose                              |

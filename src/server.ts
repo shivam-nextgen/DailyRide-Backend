@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { getEnv } from './config/env.js';
 import { loadDotEnv } from './config/load-env.js';
+import { connectRedis, disconnectRedis } from './config/redis.js';
 import { getLogger } from './config/logger.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -35,6 +36,7 @@ async function main(): Promise<void> {
   const logger = getLogger();
   await connectDatabase(env);
   logger.info('MongoDB connected');
+  await connectRedis(env);
   const server = await startServer(port);
   logger.info({ port }, 'Server listening');
 
@@ -49,6 +51,7 @@ async function main(): Promise<void> {
     }, SHUTDOWN_TIMEOUT_MS);
     timer.unref();
     stopServer(server)
+      .then(() => disconnectRedis())
       .then(() => disconnectDatabase())
       .then(() => process.exit(0))
       .catch((err: unknown) => {

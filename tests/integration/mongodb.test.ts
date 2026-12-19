@@ -88,7 +88,11 @@ describe('MongoDB replica set', () => {
   });
 
   it('serves GET /health/ready with 200 while connected', async () => {
-    const app = createApp({ env, logger: createLogger({ level: 'silent' }) });
+    const app = createApp({
+      env,
+      logger: createLogger({ level: 'silent' }),
+      readinessChecks: [{ name: 'mongodb', check: checkDatabaseReadiness }],
+    });
     const res = await request(app).get('/health/ready');
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ data: { status: 'ready', checks: { mongodb: 'up' } } });
@@ -116,7 +120,11 @@ describe('MongoDB connection lifecycle', () => {
       ready: false,
       reason: 'MongoDB is not connected',
     });
-    const app = createApp({ env, logger: createLogger({ level: 'silent' }) });
+    const app = createApp({
+      env,
+      logger: createLogger({ level: 'silent' }),
+      readinessChecks: [{ name: 'mongodb', check: checkDatabaseReadiness }],
+    });
     const res = await request(app).get('/health/ready');
     expect(res.status).toBe(503);
     expect(res.body).toMatchObject({
