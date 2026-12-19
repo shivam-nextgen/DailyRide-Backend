@@ -1,0 +1,47 @@
+import type { Express, Router } from 'express';
+import { createHealthRouter, type ReadinessCheck } from './health/health.routes.js';
+
+/**
+ * `root` routers are mounted at `/` (infrastructure such as health probes).
+ * `api` routers are mounted under the API prefix (`/api/v1`) and hold all product endpoints.
+ */
+export type RouteScope = 'root' | 'api';
+
+export interface RegisteredRouter {
+  scope: RouteScope;
+  router: Router;
+}
+
+export interface RouteRegistryDependencies {
+  readinessChecks: readonly ReadinessCheck[];
+}
+
+/**
+ * The one place where feature routers are registered.
+ *
+ * Every router listed here is mounted by the app AND enumerated by the OpenAPI coverage check
+ * (`npm run openapi:coverage`), so an endpoint cannot ship without a documented operation.
+ * Add each feature router here as `{ scope: 'api', router: createXxxRouter(...) }`.
+ * Routers must be flat: no nested `router.use('/x', child)`, and string paths only.
+ */
+export function createRouteRegistry(deps: RouteRegistryDependencies): RegisteredRouter[] {
+  return [{ scope: 'root', router: createHealthRouter(deps.readinessChecks) }];
+}
+
+/** Normalises an API prefix such as `api/v1` to `/api/v1`. */
+export function normalizePrefix(prefix: string): string {
+  return `/${prefix.replace(/^\/+|\/+$/g, '')}`;
+}
+
+/** Mounts every registered router: `root` at `/`, `api` under the API prefix. */
+export function mountRoutes(
+  app: Express,
+  registry: readonly RegisteredRouter[],
+  apiPrefix: string,
+): void {
+  const prefix = normalizePrefix(apiPrefix);
+  for (const { scope, router } of registry) {
+    if (scope === 'root') app.use(router);
+    else app.use(prefix, router);
+  }
+}

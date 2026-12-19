@@ -30,6 +30,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run openapi:lint
+      - run: npm run openapi:coverage
       - run: npm test -- --runInBand
       - run: npm run build
       - name: Production build produced dist/server.js

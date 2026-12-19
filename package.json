@@ -23,10 +23,11 @@
     "test:watch": "node --experimental-vm-modules --use-system-ca node_modules/jest/bin/jest.js --watch",
     "test:e2e": "node --experimental-vm-modules --use-system-ca node_modules/jest/bin/jest.js -c jest.e2e.config.cjs",
     "test:all": "npm test -- --runInBand && npm run test:integration -- --runInBand && npm run test:e2e -- --runInBand",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run openapi:lint && npm test -- --runInBand && npm run build",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run openapi:lint && npm run openapi:coverage && npm test -- --runInBand && npm run build",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
-    "openapi:lint": "tsx tools/openapi-lint.ts"
+    "openapi:lint": "tsx tools/openapi-lint.ts",
+    "openapi:coverage": "tsx tools/openapi-coverage.ts"
   },
   "repository": {
     "type": "git",

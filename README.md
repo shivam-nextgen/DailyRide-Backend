@@ -47,13 +47,20 @@ The server needs Redis at startup and exits with code 1 if it cannot connect wit
 | `npm run format` / `format:check` | Write / verify Prettier formatting   |
 | `npm run lint`                    | ESLint (type-aware)                  |
 | `npm run typecheck`               | TypeScript strict check, no emit     |
-| `npm run build`                   | Compile production code into `dist/` |
+| `npm run build` | Compile into `dist/` and copy the OpenAPI file |
+| `npm run dev` / `npm start` | Run from source (tsx watch) / run the build |
+| `npm test` / `test:integration` / `test:e2e` / `test:all` | Test layers (see Testing) |
+| `npm run openapi:lint` | Validate `openapi.yaml` |
+| `npm run openapi:coverage` | Fail if a registered route is undocumented |
+| `npm run check` | Static checks, OpenAPI checks, unit tests and build |
 
-More scripts (tests, OpenAPI, dev server) are added by later tasks.
+Database and Redis helpers: `db:setup`, `db:down`, `redis:setup`.
 
 ## API documentation (OpenAPI 3.1)
 
 The contract is `src/docs/openapi.yaml` and is the single source of truth. Swagger UI is at `/docs` and the raw JSON at `/docs.json`. Both are on by default outside production and off in production unless `SWAGGER_ENABLED=true`. `npm run openapi:lint` validates the file against the OpenAPI 3.1 schema and the project rules (unique `operationId`, summary, declared tags, success and error responses, resolvable `\`). `npm run build` copies the YAML into `dist/docs`.
+
+Every route must be registered in `src/modules/index.ts` (`createRouteRegistry`). `npm run openapi:coverage` lists the registered routes and fails when a route is missing from `openapi.yaml`, or when the contract documents an operation no route implements. Routers must be flat (no nested `router.use('/x', child)`) and use plain string paths, otherwise the check fails closed. Health probes are documented with a root-level path server. All product routes are documented under the `/api/v1` server.
 
 ## Testing
 

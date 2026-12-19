@@ -11,7 +11,8 @@ import { notFound } from './middlewares/not-found.js';
 import { createRateLimiter } from './middlewares/rate-limit.js';
 import { requestContext } from './middlewares/request-context.js';
 import { createCors, createHelmet } from './middlewares/security.js';
-import { createHealthRouter, type ReadinessCheck } from './modules/health/health.routes.js';
+import type { ReadinessCheck } from './modules/health/health.routes.js';
+import { createRouteRegistry, mountRoutes } from './modules/index.js';
 
 export interface CreateAppOptions {
   /** Logger used for access logs. Defaults to the process-wide logger. Tests inject their own. */
@@ -25,7 +26,7 @@ export interface CreateAppOptions {
 /**
  * Creates and configures the Express application.
  * This function never calls listen(); server.ts owns startup and shutdown.
- * Security middleware, routing and Swagger are added by later tasks.
+ * Feature routers are registered in modules/index.ts.
  */
 export function createApp(options: CreateAppOptions = {}): Express {
   const env = options.env ?? getEnv();
@@ -45,19 +46,17 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(createRateLimiter({ windowMs: env.RATE_LIMIT_WINDOW_MS, limit: env.RATE_LIMIT_MAX }));
   app.use(express.json({ limit: env.BODY_LIMIT }));
 
-  app.use(
-    createHealthRouter(
-      options.readinessChecks ?? [
-        { name: 'mongodb', check: checkDatabaseReadiness },
-        { name: 'redis', check: () => checkRedisReadiness() },
-      ],
-    ),
-  );
+  // All feature routers are registered in modules/index.ts, mounted here, and checked against
+  // openapi.yaml by `npm run openapi:coverage`.
+  const readinessChecks: readonly ReadinessCheck[] = options.readinessChecks ?? [
+    { name: 'mongodb', check: checkDatabaseReadiness },
+    { name: 'redis', check: () => checkRedisReadiness() },
+  ];
+  mountRoutes(app, createRouteRegistry({ readinessChecks }), env.API_PREFIX);
 
   // OpenAPI docs: /docs and /docs.json. Disabled by default in production (SWAGGER_ENABLED).
   registerSwagger(app, { enabled: env.SWAGGER_ENABLED });
 
-  // Feature routers are mounted above this line by later tasks.
   // notFound and errorHandler must stay last, in this order.
   app.use(notFound);
   app.use(errorHandler);
