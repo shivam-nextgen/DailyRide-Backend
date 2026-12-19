@@ -76,6 +76,16 @@ Every route must be registered in `src/modules/index.ts` (`createRouteRegistry`)
 - Integration and e2e runs always switch `MONGODB_DB_NAME` to a throwaway name, so tests cannot touch the application database even if `.env` points at it.
 - `createTestApp()` and the fixture helpers build apps, mobiles, emails and ids for tests.
 
+## Model conventions
+
+Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:
+
+- `createdAt` / `updatedAt` (UTC), a `schemaVersion` field, camelCase plural collection names, strict mode that throws on undeclared fields, and optimistic concurrency (a stale `save()` fails with a VersionError).
+- Append-only schemas have no `updatedAt` and reject every update, delete, `bulkWrite` and re-save through Mongoose. This is an application guard. Production also limits the app user's permissions on those collections.
+- Field helpers: `paiseField` (integer paise), `enumField` (shared enums), `refField`, `countField` and `geoPointSchema` (`[longitude, latitude]`, add the `2dsphere` index on the parent schema).
+- Soft delete is opt-in (`softDeletePlugin`) and only for collections that must outlive a deletion request, which today is `users`. It never filters queries automatically: spread `NOT_DELETED` where needed.
+- Register models with `defineModel()`. Index definitions and verification arrive with B03.
+
 ## Conventions
 
 - TypeScript strict mode, ES modules (`NodeNext`).
