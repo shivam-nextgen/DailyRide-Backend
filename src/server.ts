@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { getEnv } from './config/env.js';
+import { loadDotEnv } from './config/load-env.js';
 import { getLogger } from './config/logger.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -28,6 +29,7 @@ export function stopServer(server: Server): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  loadDotEnv();
   const env = getEnv();
   const { PORT: port } = env;
   const logger = getLogger();

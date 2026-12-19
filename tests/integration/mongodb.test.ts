@@ -7,10 +7,12 @@ import {
   disconnectDatabase,
 } from '../../src/config/database.js';
 import { parseEnv } from '../../src/config/env.js';
+import { loadDotEnv } from '../../src/config/load-env.js';
 import { createLogger } from '../../src/config/logger.js';
 
-// Uses the local replica set from `npm run db:setup` and a dedicated test database.
-const env = parseEnv({ NODE_ENV: 'test', MONGODB_DB_NAME: 'dailyride_test' });
+// Uses MONGODB_URI from .env (or the environment), but always a dedicated test database.
+loadDotEnv();
+const env = parseEnv({ ...process.env, NODE_ENV: 'test', MONGODB_DB_NAME: 'dailyride_test' });
 const COLLECTION = 'a07_tx_probe';
 
 function probe() {
@@ -35,7 +37,7 @@ describe('MongoDB replica set', () => {
   it('connects and is a writable replica-set primary', async () => {
     expect(await checkDatabaseReadiness()).toEqual({ ready: true });
     const hello = await mongoose.connection.db?.admin().command({ hello: 1 });
-    expect(hello?.['setName']).toBe('rs0');
+    expect(hello?.['setName']).toEqual(expect.any(String));
     expect(hello?.['isWritablePrimary']).toBe(true);
   });
 
@@ -96,6 +98,7 @@ describe('MongoDB replica set', () => {
 describe('MongoDB connection lifecycle', () => {
   it('fails fast when the server is unreachable', async () => {
     const unreachable = parseEnv({
+      ...process.env,
       NODE_ENV: 'test',
       MONGODB_URI: 'mongodb://127.0.0.1:1/dailyride?replicaSet=rs0',
       MONGODB_SERVER_SELECTION_TIMEOUT_MS: '500',

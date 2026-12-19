@@ -17,7 +17,13 @@ npm ci
 
 Copy `.env.example` to `.env`. Environment variables are validated with Zod at startup (`src/config/env.ts`). An invalid environment stops the server with a message that names the variables but never prints their values. With `NODE_ENV=production` the JWT, Maps, Razorpay, FCM and S3 settings are required, secrets must be at least 32 characters and not placeholders, and the fake SMS provider is rejected.
 
-## Local MongoDB (replica set)
+## MongoDB Atlas (current database)
+
+Put the Atlas connection string in `.env` (git-ignored) as `MONGODB_URI`, with `MONGODB_DB_NAME=dailyride`. The server and the integration tests read `.env` automatically. Integration tests always use the separate `dailyride_test` database. Your IP must be allowed in Atlas Network Access.
+
+If Node reports `unable to verify the first certificate`, your machine intercepts TLS with a locally installed root CA. Run Node with `--use-system-ca` (the test scripts already do), for example `node --use-system-ca dist/server.js`. Do not disable TLS verification.
+
+## Local MongoDB (optional, Docker)
 
 Transactions need a replica set. Start a single-node one with Docker:
 
