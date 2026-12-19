@@ -1,5 +1,10 @@
 import { Schema } from 'mongoose';
-import { createSchema, defineModel, enumField } from '../../database/schema-conventions.js';
+import {
+  createSchema,
+  defineModel,
+  enumField,
+  lockFields,
+} from '../../database/schema-conventions.js';
 import { ActivationStatus, Language } from '../../types/enums.js';
 
 /**
@@ -37,6 +42,7 @@ const countrySchema = createSchema(
   },
   { collection: 'countries' },
 );
+lockFields(countrySchema, ['countryCode']);
 export const CountryModel = defineModel<Country>('Country', countrySchema);
 
 export interface State {
@@ -55,6 +61,7 @@ const stateSchema = createSchema(
   },
   { collection: 'states' },
 );
+lockFields(stateSchema, ['countryCode', 'stateCode']);
 export const StateModel = defineModel<State>('State', stateSchema);
 
 export type LocalNames = Partial<Record<Language, string | undefined>>;
@@ -92,4 +99,5 @@ const citySchema = createSchema(
   },
   { collection: 'cities' },
 );
+lockFields(citySchema, ['countryCode', 'stateCode', 'cityCode']);
 export const CityModel = defineModel<City>('City', citySchema);

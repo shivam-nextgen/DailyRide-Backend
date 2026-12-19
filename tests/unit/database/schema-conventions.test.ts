@@ -7,6 +7,7 @@ import {
   enumField,
   geoPointSchema,
   isLngLat,
+  lockFields,
   paiseField,
   refField,
 } from '../../../src/database/schema-conventions.js';
@@ -205,5 +206,78 @@ describe('softDeletePlugin', () => {
     expect(schema).toBeInstanceOf(Schema);
     const internals = schema as unknown as { s: { hooks: { hasHooks(name: string): boolean } } };
     expect(internals.s.hooks.hasHooks('find')).toBe(false);
+  });
+});
+
+describe('lockFields', () => {
+  const lockedSchema = createSchema(
+    {
+      code: { type: String, immutable: true },
+      shape: {
+        type: new Schema({ type: String, points: [Number] }, { _id: false }),
+        immutable: true,
+      },
+      name: String,
+    },
+    { collection: 'lockedThings' },
+  );
+  lockFields(lockedSchema, ['code', 'shape']);
+  const Locked = defineModel<{ code: string; name: string }>('UnitLocked', lockedSchema);
+
+  it.each([
+    ['$set on the field', () => Locked.updateOne({}, { $set: { code: 'B' } }).exec()],
+    ['a plain update of the field', () => Locked.updateOne({}, { code: 'B' }).exec()],
+    ['$unset on the field', () => Locked.updateOne({}, { $unset: { code: 1 } }).exec()],
+    [
+      '$set into a locked sub-document',
+      () => Locked.updateOne({}, { $set: { 'shape.points': [1] } }).exec(),
+    ],
+    [
+      '$set replacing a locked sub-document',
+      () => Locked.updateOne({}, { $set: { shape: { type: 'x', points: [] } } }).exec(),
+    ],
+    [
+      '$set of a parent that contains a locked field',
+      () => Locked.updateMany({}, { $set: { shape: {} } }).exec(),
+    ],
+    ['findOneAndUpdate', () => Locked.findOneAndUpdate({}, { $set: { code: 'B' } }).exec()],
+    ['updateMany', () => Locked.updateMany({}, { $set: { code: 'B' } }).exec()],
+    [
+      'an aggregation-pipeline update',
+      () => Locked.updateOne({}, [{ $set: { name: 'x' } }], { updatePipeline: true }).exec(),
+    ],
+    ['replaceOne', () => Locked.replaceOne({}, { code: 'B', name: 'x' }).exec()],
+    ['findOneAndReplace', () => Locked.findOneAndReplace({}, { code: 'B', name: 'x' }).exec()],
+    [
+      'bulkWrite updateOne',
+      () => Locked.bulkWrite([{ updateOne: { filter: {}, update: { $set: { code: 'B' } } } }]),
+    ],
+    [
+      'bulkWrite updateMany on a sub-path',
+      () =>
+        Locked.bulkWrite([{ updateMany: { filter: {}, update: { $set: { 'shape.type': 'q' } } } }]),
+    ],
+    [
+      'bulkWrite replaceOne',
+      () =>
+        Locked.bulkWrite([{ replaceOne: { filter: {}, replacement: { code: 'B', name: 'x' } } }]),
+    ],
+  ])('rejects %s', async (_label, run) => {
+    await expect(run()).rejects.toThrow(/is locked and cannot be modified|locked/);
+  });
+
+  it('names the field that was touched', async () => {
+    await expect(Locked.updateOne({}, { $set: { code: 'B' } }).exec()).rejects.toThrow(
+      'Field "code" is locked',
+    );
+    await expect(Locked.updateOne({}, { $set: { 'shape.points': [1] } }).exec()).rejects.toThrow(
+      'Field "shape" is locked',
+    );
+  });
+
+  it('ignores an attempt to change an immutable field on a loaded document', () => {
+    const doc = Locked.hydrate({ _id: '507f1f77bcf86cd799439011', code: 'A', name: 'n' });
+    doc.set('code', 'B');
+    expect(doc.code).toBe('A');
   });
 });

@@ -27,6 +27,10 @@ export type Language = (typeof Language.values)[number];
 export const ActivationStatus = defineEnum(['active', 'inactive'] as const);
 export type ActivationStatus = (typeof ActivationStatus.values)[number];
 
+/** Lifecycle of one version of a service area: draft (not live), active (live), retired (replaced or withdrawn). */
+export const ServiceAreaStatus = defineEnum(['draft', 'active', 'retired'] as const);
+export type ServiceAreaStatus = (typeof ServiceAreaStatus.values)[number];
+
 export const Currency = defineEnum(['INR'] as const);
 export type Currency = (typeof Currency.values)[number];
 

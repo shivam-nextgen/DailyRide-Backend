@@ -3,12 +3,15 @@ import { getRequestId } from '../../middlewares/request-context.js';
 import { requireActor, type Actor } from './actor.js';
 import { AuditLogModel } from './audit.model.js';
 
-const ACTION_FORMAT = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/;
+const ACTION_FORMAT = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 const MAX_DEPTH = 8;
-/** Any key containing one of these words is replaced before it reaches the audit log. */
+/**
+ * Any key containing one of these words is replaced before it reaches the audit log. Hash-like keys are covered
+ * by their prefix (`passwordHash`, `tokenHash`, `otpHash`). A bare word such as `hash` is not listed because
+ * non-secret fingerprints like `boundaryHash` are useful in the trail.
+ */
 const SENSITIVE_KEY_PARTS = [
   'password',
-  'hash',
   'token',
   'secret',
   'otp',

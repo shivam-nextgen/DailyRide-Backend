@@ -125,6 +125,73 @@ export function createAppendOnlySchema(
   return schema;
 }
 
+const LOCKABLE_UPDATES = ['updateOne', 'updateMany', 'findOneAndUpdate'] as const;
+const REPLACING_OPERATIONS = ['replaceOne', 'findOneAndReplace'] as const;
+
+function lockedFieldTouched(
+  paths: Iterable<string>,
+  fields: readonly string[],
+): string | undefined {
+  for (const path of paths) {
+    const hit = fields.find(
+      (field) => path === field || path.startsWith(field + '.') || field.startsWith(path + '.'),
+    );
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/** Field paths an update document writes to, across operators such as $set, $unset and $inc. */
+function updatedPaths(update: unknown): string[] {
+  if (typeof update !== 'object' || update === null) return [];
+  const paths: string[] = [];
+  for (const [key, value] of Object.entries(update)) {
+    if (key === '$setOnInsert') continue; // only applies when inserting a new document
+    if (key.startsWith('$')) {
+      if (typeof value === 'object' && value !== null) paths.push(...Object.keys(value as object));
+    } else {
+      paths.push(key);
+    }
+  }
+  return paths;
+}
+
+/**
+ * Makes fields write-once. Mongoose's `immutable: true` quietly ignores some updates and does not cover
+ * dotted paths into a sub-document (`boundary.coordinates`), so on its own it is not a guarantee. This
+ * rejects every update, replace and bulk update that touches a locked field, loudly, before it reaches
+ * the database. Use it together with `immutable: true` on the same fields.
+ *
+ * Like the append-only guard, this is an application-level check. Raw driver access bypasses it.
+ */
+export function lockFields(schema: Schema, fields: readonly string[]): void {
+  const reject = (field: string): never => {
+    throw new Error(`Field "${field}" is locked and cannot be modified`);
+  };
+
+  schema.pre([...LOCKABLE_UPDATES], { document: false, query: true }, function () {
+    const update: unknown = this.getUpdate();
+    if (Array.isArray(update)) reject(fields.join(', ')); // a pipeline can rewrite any field
+    const hit = lockedFieldTouched(updatedPaths(update), fields);
+    if (hit) reject(hit);
+  });
+  schema.pre([...REPLACING_OPERATIONS], { document: false, query: true }, function () {
+    reject(fields.join(', ')); // a replacement would overwrite the locked fields
+  });
+  schema.pre('bulkWrite', function (operations: unknown) {
+    for (const operation of Array.isArray(operations)
+      ? (operations as Record<string, { update?: unknown }>[])
+      : []) {
+      if ('replaceOne' in operation) reject(fields.join(', '));
+      for (const kind of ['updateOne', 'updateMany'] as const) {
+        if (Array.isArray(operation[kind]?.update)) reject(fields.join(', '));
+        const hit = lockedFieldTouched(updatedPaths(operation[kind]?.update), fields);
+        if (hit) reject(hit);
+      }
+    }
+  });
+}
+
 /** Registers a model once per process, so hot reload and repeated imports do not throw OverwriteModelError. */
 export function defineModel<TDoc>(name: string, schema: Schema): Model<TDoc> {
   const existing = mongoose.models[name] as Model<TDoc> | undefined;

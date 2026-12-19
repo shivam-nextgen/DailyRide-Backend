@@ -1,9 +1,10 @@
-import mongoose, { type ClientSession } from 'mongoose';
-import type { z } from 'zod';
+import type { ClientSession } from 'mongoose';
+import { inTransaction } from '../../database/transaction.js';
 import { AppError } from '../../errors/app-error.js';
 import type { ActivationStatus, Language } from '../../types/enums.js';
 import { asId, isObjectIdString, type CityId } from '../../types/ids.js';
 import { buildPageMeta, paginated, toSkipLimit, type PageMeta } from '../../utils/pagination.js';
+import { parseInput as parse } from '../../utils/validation.js';
 import { recordAudit } from '../audit/audit.service.js';
 import {
   CityModel,
@@ -55,32 +56,6 @@ type WithId<T> = T & Timestamps & { id: string };
 export type CountryDto = WithId<Country>;
 export type StateDto = WithId<State>;
 export type CityDto = WithId<City>;
-
-function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
-  const result = schema.safeParse(input);
-  if (!result.success) {
-    throw new AppError('VALIDATION_ERROR', 'Validation failed', {
-      errors: result.error.issues.map((issue) => ({
-        path: issue.path.join('.'),
-        message: issue.message,
-      })),
-    });
-  }
-  return result.data;
-}
-
-async function inTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
-  const session = await mongoose.startSession();
-  try {
-    let result: T | undefined;
-    await session.withTransaction(async () => {
-      result = await work(session);
-    });
-    return result as T;
-  } finally {
-    await session.endSession();
-  }
-}
 
 /** Converts a stored document to its API shape: id instead of _id, no internal version fields. */
 function toDto<D>(doc: object): D {

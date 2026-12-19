@@ -10,3 +10,6 @@ firebase-service-account*.json
 .idea/
 .vscode/
 .DS_Store
+
+# Raw source data kept locally. The processed boundary is committed under data/service-areas/.
+/SURAT.geojson

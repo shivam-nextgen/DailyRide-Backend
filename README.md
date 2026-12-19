@@ -101,6 +101,11 @@ To change an index, add a new migration with the next version (drop the old name
 
 `npm run seed:catalog` creates India, Gujarat and Surat (active, English, Hindi and Gujarati). It only creates what is missing and never overwrites an admin's changes. Surat still needs a service area (B06) and city configuration (B07) before rides can run there.
 
+## Service areas
+
+`src/modules/service-areas` stores where Daily Ride operates as versioned GeoJSON zones per city (Polygon or MultiPolygon, `[longitude, latitude]`). A boundary is never edited: a change is a new version (`draft`, then `active`), and activating it retires the previous live version in the same transaction. At most one version per zone is live (unique index), and rides will store the version they were created under. Boundaries are validated (ranges, closed rings, winding order, size limits, and inside the country, which catches swapped coordinates), and MongoDB's 2dsphere index rejects self-intersecting shapes. `locateServiceArea([lng, lat])` finds the live zone for a point using the index. A point exactly on the boundary counts as inside. Edges are geodesics, so do not rely on points lying exactly on a long straight edge.
+
+`npm run service-area:build` merges ward polygons into one outline (`data/service-areas/IN-GJ-SUR-MAIN.geojson` came from `SURAT.geojson`, 30 Surat wards, kept locally and git-ignored). `npm run seed:service-areas` loads the files in `data/service-areas` (after `db:indexes` and `seed:catalog`). It is idempotent and creates a new version only when a boundary changes.
 ## Model conventions
 
 Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:

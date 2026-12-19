@@ -145,6 +145,24 @@ describe('redactForAudit', () => {
     });
   });
 
+  it('redacts hash-like secrets but keeps non-secret fingerprints', () => {
+    expect(
+      redactForAudit({
+        passwordHash: 'a',
+        tokenHash: 'b',
+        otpHash: 'c',
+        boundaryHash: 'dc7e92',
+        ok: 1,
+      }),
+    ).toEqual({
+      passwordHash: '[REDACTED]',
+      tokenHash: '[REDACTED]',
+      otpHash: '[REDACTED]',
+      boundaryHash: 'dc7e92',
+      ok: 1,
+    });
+  });
+
   it('does not modify its input', () => {
     const input = { password: 'secret', nested: { token: 't' } };
     redactForAudit(input);

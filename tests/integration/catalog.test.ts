@@ -116,6 +116,17 @@ describe('countries', () => {
     expect(await CountryModel.countDocuments({ countryCode: 'XX' })).toBe(0);
   });
 
+  it('keeps codes locked even against direct model updates', async () => {
+    await asAdmin(() => catalog.createCountry({ countryCode: 'IN', name: 'India' }));
+    await expect(
+      CountryModel.updateOne({ countryCode: 'IN' }, { $set: { countryCode: 'XX' } }),
+    ).rejects.toThrow(/locked/);
+    await expect(
+      CountryModel.updateOne({ countryCode: 'IN' }, { $set: { name: 'Bharat' } }),
+    ).resolves.toBeDefined();
+    expect(await CountryModel.countDocuments({ countryCode: 'IN' })).toBe(1);
+  });
+
   it.each(['I', 'IND', '1N', ''])('rejects the invalid code "%s"', async (countryCode) => {
     await expect(
       asAdmin(() => catalog.createCountry({ countryCode, name: 'X' })),
