@@ -21,7 +21,7 @@ export function createRateLimiter({ windowMs, limit }: RateLimitOptions): Reques
     limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    skip: (req) => req.path === '/health',
+    skip: (req) => req.path === '/health' || req.path === '/health/ready',
     handler: (_req, _res, next) => {
       next(new AppError('RATE_LIMITED', 'Too many requests. Please try again later.'));
     },

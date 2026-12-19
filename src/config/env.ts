@@ -67,7 +67,7 @@ const rawEnvSchema = z.object({
   MONGODB_URI: z
     .string()
     .regex(/^mongodb(\+srv)?:\/\/.+/, 'Must start with mongodb:// or mongodb+srv://')
-    .default('mongodb://localhost:27017/dailyride?replicaSet=rs0'),
+    .default('mongodb://localhost:27018/dailyride?replicaSet=rs0'),
   MONGODB_DB_NAME: z.string().min(1).default('dailyride'),
   MONGODB_MAX_POOL_SIZE: intFromString(1, 1000).default(50),
   MONGODB_MIN_POOL_SIZE: intFromString(0, 1000).default(5),

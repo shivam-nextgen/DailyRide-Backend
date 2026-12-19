@@ -1,5 +1,6 @@
 import express, { type Express } from 'express';
 import type { Logger } from 'pino';
+import { checkDatabaseReadiness } from './config/database.js';
 import { getEnv, type Env } from './config/env.js';
 import { getLogger } from './config/logger.js';
 import { errorHandler } from './middlewares/error-handler.js';
@@ -8,13 +9,15 @@ import { notFound } from './middlewares/not-found.js';
 import { createRateLimiter } from './middlewares/rate-limit.js';
 import { requestContext } from './middlewares/request-context.js';
 import { createCors, createHelmet } from './middlewares/security.js';
-import { successBody } from './utils/response.js';
+import { createHealthRouter, type ReadinessCheck } from './modules/health/health.routes.js';
 
 export interface CreateAppOptions {
   /** Logger used for access logs. Defaults to the process-wide logger. Tests inject their own. */
   logger?: Logger;
   /** Validated configuration. Defaults to the process environment. Tests inject their own. */
   env?: Env;
+  /** Dependencies reported by GET /health/ready. Defaults to MongoDB. */
+  readinessChecks?: readonly ReadinessCheck[];
 }
 
 /**
@@ -40,10 +43,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(createRateLimiter({ windowMs: env.RATE_LIMIT_WINDOW_MS, limit: env.RATE_LIMIT_MAX }));
   app.use(express.json({ limit: env.BODY_LIMIT }));
 
-  // Process liveness only. Dependency readiness checks arrive with the MongoDB/Redis tasks.
-  app.get('/health', (_req, res) => {
-    res.status(200).json(successBody({ status: 'up' }));
-  });
+  app.use(
+    createHealthRouter(
+      options.readinessChecks ?? [{ name: 'mongodb', check: checkDatabaseReadiness }],
+    ),
+  );
 
   // Feature routers and Swagger are mounted above this line by later tasks.
   // notFound and errorHandler must stay last, in this order.

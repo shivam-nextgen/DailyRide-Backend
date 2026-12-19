@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
+import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { getEnv } from './config/env.js';
 import { getLogger } from './config/logger.js';
 
@@ -27,9 +28,12 @@ export function stopServer(server: Server): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const { PORT: port } = getEnv();
-  const server = await startServer(port);
+  const env = getEnv();
+  const { PORT: port } = env;
   const logger = getLogger();
+  await connectDatabase(env);
+  logger.info('MongoDB connected');
+  const server = await startServer(port);
   logger.info({ port }, 'Server listening');
 
   let shuttingDown = false;
@@ -43,6 +47,7 @@ async function main(): Promise<void> {
     }, SHUTDOWN_TIMEOUT_MS);
     timer.unref();
     stopServer(server)
+      .then(() => disconnectDatabase())
       .then(() => process.exit(0))
       .catch((err: unknown) => {
         logger.error({ err }, 'Error during shutdown');
