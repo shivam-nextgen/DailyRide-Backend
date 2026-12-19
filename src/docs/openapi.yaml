@@ -178,6 +178,75 @@ components:
           items:
             type: object
             additionalProperties: true
+    ObjectId:
+      type: string
+      description: Identifier of a document, a 24-character hexadecimal string.
+      pattern: '^[0-9a-fA-F]{24}$'
+      examples: ['507f1f77bcf86cd799439011']
+    Paise:
+      type: integer
+      minimum: 0
+      description: Money as an integer number of paise (100 paise = 1 rupee). Never a decimal.
+      examples: [2000]
+    IsoDateTime:
+      type: string
+      format: date-time
+      description: ISO 8601 date-time with an explicit offset. The API always returns UTC (`Z`).
+      examples: ['2026-12-19T06:30:00.000Z']
+    PaginationMeta:
+      type: object
+      required: [page, limit, total, totalPages, hasNext]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+        hasNext:
+          type: boolean
+    UserRole:
+      type: string
+      enum: [passenger, driver]
+    VehicleTypeCode:
+      type: string
+      enum: [BIKE, CAR]
+    BookingMode:
+      type: string
+      enum: [instant, approval]
+    RideStatus:
+      type: string
+      enum: [scheduled, full, started, completed, cancelled, expired]
+    BookingStatus:
+      type: string
+      enum:
+        - pending
+        - awaiting_driver
+        - confirmed
+        - rejected
+        - expired
+        - picked_up
+        - completed
+        - cancelled_by_passenger
+        - cancelled_by_driver
+        - no_show
+    BookingPaymentStatus:
+      type: string
+      enum:
+        - not_due
+        - held
+        - paid
+        - failed
+        - refunded
+        - partially_refunded
+        - settlement_exception
     HealthLiveResponse:
       type: object
       required: [success, message, data]
@@ -223,6 +292,31 @@ components:
               additionalProperties:
                 type: string
                 const: up
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      description: 1-based page number. Offsets beyond 10,000 documents are rejected; use cursor pagination instead.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    LimitParam:
+      name: limit
+      in: query
+      description: Page size.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    CursorParam:
+      name: cursor
+      in: query
+      description: Opaque cursor from the previous response's `nextCursor`. Omit for the first page.
+      schema:
+        type: string
+        maxLength: 512
   responses:
     Unauthorized:
       description: Missing, invalid or expired access token
