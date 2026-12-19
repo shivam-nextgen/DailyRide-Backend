@@ -2,6 +2,9 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { Express } from 'express';
 import { createApp } from '../../src/app.js';
 import { createLogger } from '../../src/config/logger.js';
+import type { AuthService } from '../../src/modules/auth/auth.service.js';
+import type { RateLimiter } from '../../src/services/rate-limiter.js';
+import type { SmsProvider } from '../../src/services/sms/sms-provider.js';
 import type { ReadinessCheck } from '../../src/modules/health/health.routes.js';
 import { buildTestEnv } from './database.js';
 
@@ -23,6 +26,9 @@ export interface TestAppOptions {
   /** Environment overrides, for example `{ RATE_LIMIT_MAX: '3' }`. */
   env?: Record<string, string>;
   readinessChecks?: readonly ReadinessCheck[];
+  rateLimiter?: RateLimiter;
+  smsProvider?: SmsProvider;
+  authService?: AuthService;
 }
 
 /** Express app with test configuration and a silent logger. Does not listen on a port. */
@@ -31,5 +37,8 @@ export function createTestApp(options: TestAppOptions = {}): Express {
     env: buildTestEnv(options.env),
     logger: createLogger({ level: 'silent' }),
     ...(options.readinessChecks ? { readinessChecks: options.readinessChecks } : {}),
+    ...(options.rateLimiter ? { rateLimiter: options.rateLimiter } : {}),
+    ...(options.smsProvider ? { smsProvider: options.smsProvider } : {}),
+    ...(options.authService ? { authService: options.authService } : {}),
   });
 }

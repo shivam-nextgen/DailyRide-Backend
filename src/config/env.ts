@@ -3,6 +3,7 @@ import { z } from 'zod';
 const DEV_JWT_ACCESS_SECRET = 'dev-only-access-secret-do-not-use-in-production-0001';
 const DEV_JWT_REFRESH_SECRET = 'dev-only-refresh-secret-do-not-use-in-production-0002';
 const DEV_ADMIN_JWT_SECRET = 'dev-only-admin-secret-do-not-use-in-production-0003';
+const DEV_OTP_HASH_SECRET = 'dev-only-otp-hash-secret-do-not-use-in-production-0004';
 
 const MIN_SECRET_LENGTH = 32;
 const PLACEHOLDER_PATTERN = /change[_-]?me|^\.\.\.$|example|placeholder/i;
@@ -87,6 +88,12 @@ const rawEnvSchema = z.object({
   OTP_TTL_MIN: intFromString(1, 60).default(5),
   OTP_MAX_ATTEMPTS: intFromString(1, 10).default(3),
   OTP_RESEND_SECONDS: intFromString(0, 3600).default(30),
+  /** Key for hashing OTPs (HMAC). Without it a leaked database could be brute-forced, as a 6-digit code has only a million values. */
+  OTP_HASH_SECRET: optionalString,
+  /** Codes one mobile number may be sent per hour. */
+  OTP_SEND_LIMIT_PER_HOUR: intFromString(1, 100).default(5),
+  /** Requests per minute per IP address for the login endpoints (send and verify OTP). */
+  AUTH_IP_LIMIT_PER_MINUTE: intFromString(1, 1000).default(10),
 
   SMS_PROVIDER: z.enum(['msg91', 'twilio', 'fake']).default('fake'),
   // Development only: the fake SMS provider prints each OTP to the terminal so you can log in. Default off.
@@ -117,6 +124,7 @@ const PRODUCTION_REQUIRED_SECRETS = [
   'JWT_ACCESS_SECRET',
   'JWT_REFRESH_SECRET',
   'ADMIN_JWT_SECRET',
+  'OTP_HASH_SECRET',
   'GOOGLE_MAPS_SERVER_KEY',
   'RAZORPAY_KEY_ID',
   'RAZORPAY_KEY_SECRET',
@@ -125,7 +133,12 @@ const PRODUCTION_REQUIRED_SECRETS = [
   'S3_BUCKET',
 ] as const;
 
-const JWT_SECRET_KEYS = ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'ADMIN_JWT_SECRET'] as const;
+const JWT_SECRET_KEYS = [
+  'JWT_ACCESS_SECRET',
+  'JWT_REFRESH_SECRET',
+  'ADMIN_JWT_SECRET',
+  'OTP_HASH_SECRET',
+] as const;
 
 const envSchema = rawEnvSchema
   .superRefine((env, ctx) => {
@@ -171,7 +184,8 @@ const envSchema = rawEnvSchema
       ctx.addIssue({
         code: 'custom',
         path: ['JWT_ACCESS_SECRET'],
-        message: 'JWT_ACCESS_SECRET, JWT_REFRESH_SECRET and ADMIN_JWT_SECRET must all differ',
+        message:
+          'JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, ADMIN_JWT_SECRET and OTP_HASH_SECRET must all differ',
       });
     }
 
@@ -190,6 +204,7 @@ const envSchema = rawEnvSchema
       JWT_ACCESS_SECRET: env.JWT_ACCESS_SECRET ?? DEV_JWT_ACCESS_SECRET,
       JWT_REFRESH_SECRET: env.JWT_REFRESH_SECRET ?? DEV_JWT_REFRESH_SECRET,
       ADMIN_JWT_SECRET: env.ADMIN_JWT_SECRET ?? DEV_ADMIN_JWT_SECRET,
+      OTP_HASH_SECRET: env.OTP_HASH_SECRET ?? DEV_OTP_HASH_SECRET,
       TRUST_PROXY: env.TRUST_PROXY ?? 0,
       // Quiet during tests unless a level is set explicitly.
       LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),

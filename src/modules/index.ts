@@ -1,4 +1,5 @@
 import type { Express, Router } from 'express';
+import { createAuthRouter, type AuthRouterDependencies } from './auth/auth.routes.js';
 import { createHealthRouter, type ReadinessCheck } from './health/health.routes.js';
 
 /**
@@ -14,6 +15,7 @@ export interface RegisteredRouter {
 
 export interface RouteRegistryDependencies {
   readinessChecks: readonly ReadinessCheck[];
+  auth: AuthRouterDependencies;
 }
 
 /**
@@ -25,7 +27,10 @@ export interface RouteRegistryDependencies {
  * Routers must be flat: no nested `router.use('/x', child)`, and string paths only.
  */
 export function createRouteRegistry(deps: RouteRegistryDependencies): RegisteredRouter[] {
-  return [{ scope: 'root', router: createHealthRouter(deps.readinessChecks) }];
+  return [
+    { scope: 'root', router: createHealthRouter(deps.readinessChecks) },
+    { scope: 'api', router: createAuthRouter(deps.auth) },
+  ];
 }
 
 /** Normalises an API prefix such as `api/v1` to `/api/v1`. */

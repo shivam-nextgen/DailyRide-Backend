@@ -9,13 +9,15 @@ import {
   normalizePrefix,
   type RegisteredRouter,
 } from '../../src/modules/index.js';
+import { inertAuthDependencies } from '../../src/modules/auth/auth.routes.js';
 import { listRoutes, toOpenApiPath } from '../../src/modules/route-inventory.js';
 import { createTestApp } from '../support/fixtures.js';
 
 const ok: RequestHandler = (_req, res) => {
   res.json({ ok: true });
 };
-const baseRegistry = () => createRouteRegistry({ readinessChecks: [] });
+const baseRegistry = () =>
+  createRouteRegistry({ readinessChecks: [], auth: inertAuthDependencies() });
 const doc = () => structuredClone(loadOpenApiFile()) as Record<string, any>;
 
 function extra(scope: 'api' | 'root', setup: (router: Router) => void): RegisteredRouter {
@@ -27,6 +29,8 @@ function extra(scope: 'api' | 'root', setup: (router: Router) => void): Register
 describe('route inventory', () => {
   it('lists the registered routes with their scope', () => {
     expect(listRoutes(baseRegistry())).toEqual([
+      { method: 'POST', path: '/auth/send-otp', scope: 'api' },
+      { method: 'POST', path: '/auth/verify-otp', scope: 'api' },
       { method: 'GET', path: '/health', scope: 'root' },
       { method: 'GET', path: '/health/ready', scope: 'root' },
     ]);
@@ -85,6 +89,8 @@ describe('contract coverage', () => {
     expect(documentedOperations(loadOpenApiFile())).toEqual([
       { method: 'GET', path: '/health', scope: 'root' },
       { method: 'GET', path: '/health/ready', scope: 'root' },
+      { method: 'POST', path: '/auth/send-otp', scope: 'api' },
+      { method: 'POST', path: '/auth/verify-otp', scope: 'api' },
     ]);
   });
 
@@ -112,6 +118,8 @@ describe('contract coverage', () => {
     expect(problems).toEqual([
       'Stale documentation: GET /health is in openapi.yaml but no route implements it',
       'Stale documentation: GET /health/ready is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/auth/send-otp is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/auth/verify-otp is in openapi.yaml but no route implements it',
     ]);
   });
 
@@ -164,8 +172,9 @@ describe('mounting', () => {
     const prefix = '/api/v1';
     for (const route of listRoutes(baseRegistry())) {
       const url = route.scope === 'api' ? `${prefix}${route.path}` : route.path;
-      const res = await request(app).get(url);
-      expect([url, res.status]).toEqual([url, 200]);
+      const res = await request(app)[route.method.toLowerCase() as 'get' | 'post'](url);
+      // Only existence matters here: a registered route must never answer 404.
+      expect([route.method, url, res.status === 404]).toEqual([route.method, url, false]);
     }
   });
 });

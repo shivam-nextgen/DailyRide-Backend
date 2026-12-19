@@ -76,5 +76,8 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, next) 
     (req.log ?? getLogger()).error({ err }, 'Unhandled error');
   }
 
+  if (err instanceof AppError && err.retryAfterSeconds !== undefined) {
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil(err.retryAfterSeconds))));
+  }
   res.status(statusCode).json(body);
 };

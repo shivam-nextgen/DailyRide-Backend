@@ -47,6 +47,8 @@ export interface AppErrorOptions {
   readonly errors?: readonly ErrorDetail[];
   /** Original error, kept for server-side logging only. Never sent to the client. */
   readonly cause?: unknown;
+  /** For 429 and 503 responses: seconds the client should wait. Sent as the Retry-After header. */
+  readonly retryAfterSeconds?: number;
 }
 
 /**
@@ -57,6 +59,7 @@ export class AppError extends Error {
   readonly code: ErrorCode;
   readonly statusCode: number;
   readonly errors: readonly ErrorDetail[];
+  readonly retryAfterSeconds: number | undefined;
 
   constructor(code: ErrorCode, message: string, options: AppErrorOptions = {}) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
@@ -64,5 +67,6 @@ export class AppError extends Error {
     this.code = code;
     this.statusCode = ERROR_STATUS[code];
     this.errors = options.errors ?? [];
+    this.retryAfterSeconds = options.retryAfterSeconds;
   }
 }

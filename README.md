@@ -128,6 +128,18 @@ Running `npm run city-config` with no options prints every flag (vehicle availab
 Every provider is wrapped in a timeout and retry policy: 5 s per attempt, up to 3 attempts, exponential backoff with jitter (200 ms, doubling, capped at 2 s), and 12 s in total. Only failures that can pass are retried (timeouts, rate limits, gateway trouble). A rejected template, an invalid number or an unexpected error is returned at once. The caller gets a generic 503 (or a 422 for a number that cannot receive SMS), and gateway detail stays in the server-side cause.
 
 MSG91 and Twilio adapters are not written yet. Selecting them stops the server at startup with a clear message. They need the account credentials and, for India, the approved DLT template.
+## Authentication (OTP)
+
+`POST /api/v1/auth/send-otp` and `POST /api/v1/auth/verify-otp` (body fields are snake_case: `mobile`, `app_role` = `passenger` or `driver`, `otp`). Until sessions are added (C03), verify only answers `{ "verified": true }`.
+
+- The mobile number is stored as E.164 (`+91XXXXXXXXXX`). `9876543210`, `+91 98765 43210` and `09876543210` are the same number.
+- The code has 6 digits (`crypto.randomInt`). Only an HMAC-SHA256 hash is stored, keyed with `OTP_HASH_SECRET` and bound to the number, role and record. A leaked database does not reveal usable codes. `OTP_HASH_SECRET` must be set in production, be at least 32 characters, and differ from the JWT secrets.
+- One live code per number and role. A new code replaces the old one (a unique partial index enforces it, index migration v6: run `npm run db:indexes`).
+- Resend cooldown `OTP_RESEND_SECONDS`; at most `OTP_SEND_LIMIT_PER_HOUR` codes per number per hour (Redis counter shared by all instances); `AUTH_IP_LIMIT_PER_MINUTE` requests per IP per minute on each endpoint. If Redis is unavailable these endpoints answer 503 and do not send SMS. Limits answer 429 with `Retry-After`.
+- A code is valid for `OTP_TTL_MIN` minutes, allows `OTP_MAX_ATTEMPTS` guesses in total (counted atomically, so parallel requests cannot exceed it) and works once.
+- If the SMS cannot be sent the stored code is removed, so the user can retry at once.
+- In development `SMS_FAKE_PRINT=true` prints `[DEV ONLY] OTP for <mobile>: <code>` in the server terminal. The code is never logged and mobile numbers in logs are masked.
+
 ## Model conventions
 
 Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:

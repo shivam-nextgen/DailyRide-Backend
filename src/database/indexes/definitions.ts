@@ -259,4 +259,16 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
       ),
     ],
   },
+  {
+    version: 6,
+    description: 'OTP verification: at most one unused code per mobile, purpose and role (C02)',
+    create: [
+      index(
+        'otpVerifications',
+        'otp_active_unique',
+        { mobile: asc, purpose: asc, appRole: asc },
+        { unique: true, partialFilterExpression: { isUsed: false } },
+      ),
+    ],
+  },
 ];
