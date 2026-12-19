@@ -5,6 +5,7 @@ import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { getEnv } from './config/env.js';
 import { loadDotEnv } from './config/load-env.js';
 import { connectRedis, disconnectRedis } from './config/redis.js';
+import { getSmsProvider } from './services/sms/index.js';
 import { getLogger } from './config/logger.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -34,6 +35,8 @@ async function main(): Promise<void> {
   const env = getEnv();
   const { PORT: port } = env;
   const logger = getLogger();
+  // Fail before opening connections if the configured SMS gateway cannot be used.
+  logger.info({ provider: getSmsProvider(env).name }, 'SMS provider ready');
   await connectDatabase(env);
   logger.info('MongoDB connected');
   await connectRedis(env);

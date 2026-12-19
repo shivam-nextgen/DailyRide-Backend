@@ -89,6 +89,8 @@ const rawEnvSchema = z.object({
   OTP_RESEND_SECONDS: intFromString(0, 3600).default(30),
 
   SMS_PROVIDER: z.enum(['msg91', 'twilio', 'fake']).default('fake'),
+  // Development only: the fake SMS provider prints each OTP to the terminal so you can log in. Default off.
+  SMS_FAKE_PRINT: z.preprocess(emptyToUndefined, booleanString.default(false)),
   SMS_API_KEY: optionalString,
   SMS_SENDER_ID: optionalString,
   SMS_DLT_TEMPLATE_OTP: optionalString,

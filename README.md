@@ -121,6 +121,13 @@ npm run city-config -- set --city IN-GJ-SUR --max-detour-km 5 --bike on --reason
 ```
 
 Running `npm run city-config` with no options prints every flag (vehicle availability, fare bands, time zone and more). `npm run seed:city-configs` creates the first version for every active city that has none and never changes an existing one.
+## SMS (OTP delivery)
+
+`src/services/sms` is the only place that knows about SMS gateways. The OTP code calls the `SmsProvider` interface (`sendOtp({ mobile, otp, purpose, ttlMinutes })`) and never a gateway directly. `SMS_PROVIDER=fake` (the default) sends nothing and keeps the last 100 messages in memory. Set `SMS_FAKE_PRINT=true` to print each OTP to the terminal while developing. The OTP is never written to the application log, and the production configuration refuses the fake provider.
+
+Every provider is wrapped in a timeout and retry policy: 5 s per attempt, up to 3 attempts, exponential backoff with jitter (200 ms, doubling, capped at 2 s), and 12 s in total. Only failures that can pass are retried (timeouts, rate limits, gateway trouble). A rejected template, an invalid number or an unexpected error is returned at once. The caller gets a generic 503 (or a 422 for a number that cannot receive SMS), and gateway detail stays in the server-side cause.
+
+MSG91 and Twilio adapters are not written yet. Selecting them stops the server at startup with a clear message. They need the account credentials and, for India, the approved DLT template.
 ## Model conventions
 
 Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:
