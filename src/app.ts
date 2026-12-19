@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import type { Logger } from 'pino';
 import { checkDatabaseReadiness } from './config/database.js';
 import { checkRedisReadiness } from './config/redis.js';
+import { registerSwagger } from './docs/swagger.js';
 import { getEnv, type Env } from './config/env.js';
 import { getLogger } from './config/logger.js';
 import { errorHandler } from './middlewares/error-handler.js';
@@ -53,7 +54,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
     ),
   );
 
-  // Feature routers and Swagger are mounted above this line by later tasks.
+  // OpenAPI docs: /docs and /docs.json. Disabled by default in production (SWAGGER_ENABLED).
+  registerSwagger(app, { enabled: env.SWAGGER_ENABLED });
+
+  // Feature routers are mounted above this line by later tasks.
   // notFound and errorHandler must stay last, in this order.
   app.use(notFound);
   app.use(errorHandler);

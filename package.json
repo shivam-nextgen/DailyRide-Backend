@@ -10,7 +10,7 @@
     "npm": ">=10"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node tools/copy-assets.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -23,9 +23,10 @@
     "test:watch": "node --experimental-vm-modules --use-system-ca node_modules/jest/bin/jest.js --watch",
     "test:e2e": "node --experimental-vm-modules --use-system-ca node_modules/jest/bin/jest.js -c jest.e2e.config.cjs",
     "test:all": "npm test -- --runInBand && npm run test:integration -- --runInBand && npm run test:e2e -- --runInBand",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test -- --runInBand && npm run build",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run openapi:lint && npm test -- --runInBand && npm run build",
     "start": "node dist/server.js",
-    "dev": "tsx watch src/server.ts"
+    "dev": "tsx watch src/server.ts",
+    "openapi:lint": "tsx tools/openapi-lint.ts"
   },
   "repository": {
     "type": "git",
@@ -34,11 +35,14 @@
   "license": "UNLICENSED",
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@seriousme/openapi-schema-validator": "2.12.0",
     "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
     "@types/node": "24.19.5",
     "@types/supertest": "7.2.1",
+    "@types/swagger-ui-express": "4.1.8",
+    "ajv": "8.20.0",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "globals": "17.15.0",
@@ -59,6 +63,8 @@
     "mongoose": "9.13.6",
     "pino": "10.4.0",
     "pino-http": "11.0.0",
+    "swagger-ui-express": "5.0.1",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   }
 }

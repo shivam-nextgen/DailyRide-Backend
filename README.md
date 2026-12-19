@@ -51,6 +51,10 @@ The server needs Redis at startup and exits with code 1 if it cannot connect wit
 
 More scripts (tests, OpenAPI, dev server) are added by later tasks.
 
+## API documentation (OpenAPI 3.1)
+
+The contract is `src/docs/openapi.yaml` and is the single source of truth. Swagger UI is at `/docs` and the raw JSON at `/docs.json`. Both are on by default outside production and off in production unless `SWAGGER_ENABLED=true`. `npm run openapi:lint` validates the file against the OpenAPI 3.1 schema and the project rules (unique `operationId`, summary, declared tags, success and error responses, resolvable `\`). `npm run build` copies the YAML into `dist/docs`.
+
 ## Testing
 
 | Layer | Folder | Command | Uses |

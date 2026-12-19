@@ -69,6 +69,18 @@ describe('server end to end', () => {
     expect(res.status).toBe(400);
   });
 
+  it('serves the OpenAPI contract and Swagger UI', async () => {
+    const json = await fetch(`${baseUrl}/docs.json`);
+    expect(json.status).toBe(200);
+    expect(await json.json()).toMatchObject({
+      openapi: '3.1.0',
+      info: { title: 'Daily Ride API' },
+    });
+    const ui = await fetch(`${baseUrl}/docs/`);
+    expect(ui.status).toBe(200);
+    expect(await ui.text()).toContain('swagger-ui');
+  });
+
   it('stops accepting connections after shutdown', async () => {
     const second = await startServer(0);
     const url = `http://127.0.0.1:${String((second.address() as AddressInfo).port)}/health`;

@@ -1,0 +1,271 @@
+openapi: 3.1.0
+info:
+  title: Daily Ride API
+  version: 0.1.0
+  description: |
+    Passenger, driver and admin APIs for Daily Ride.
+
+    Conventions:
+    - Success responses use `{ success: true, message, data }`.
+    - Error responses use `{ success: false, message, code, errors[] }`.
+    - Money is integer paise. Timestamps are ISO 8601 in UTC. Coordinates are GeoJSON `[longitude, latitude]`.
+    - Every response carries an `X-Request-Id` header. Send your own `X-Request-Id` (8 to 128 characters of
+      letters, digits, `.`, `_`, `-`) to correlate a request with server logs.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Local development
+  - url: https://api.example.com/api/v1
+    description: Production placeholder. Replace before release.
+security:
+  - BearerAuth: []
+tags:
+  - name: Health
+    description: Liveness and readiness probes
+  - name: Authentication
+  - name: Users
+  - name: Maps
+  - name: Driver
+  - name: Rides
+  - name: Bookings
+  - name: Wallet
+  - name: Payments
+  - name: Payouts
+  - name: Tracking
+  - name: Notifications
+  - name: Support
+  - name: Admin
+paths:
+  /health:
+    servers:
+      - url: http://localhost:3000
+        description: Health probes are served at the root, outside /api/v1
+    get:
+      operationId: getHealth
+      tags: [Health]
+      summary: Liveness probe
+      description: Reports that the process is running. Never checks dependencies and is not rate limited.
+      security: []
+      responses:
+        '200':
+          description: Process is alive
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthLiveResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /health/ready:
+    servers:
+      - url: http://localhost:3000
+        description: Health probes are served at the root, outside /api/v1
+    get:
+      operationId: getHealthReady
+      tags: [Health]
+      summary: Readiness probe
+      description: |
+        Reports whether MongoDB (replica-set primary) and Redis are reachable. Returns 503 when any
+        dependency is not ready, so load balancers can stop routing to the instance. Not rate limited.
+      security: []
+      responses:
+        '200':
+          description: Every dependency is ready
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthReadyResponse'
+        '503':
+          description: At least one dependency is not ready. `errors` names each failing check.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                message: Service is not ready
+                code: SERVICE_UNAVAILABLE
+                errors:
+                  - check: redis
+                    reason: Redis is not connected
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'Access token from the OTP login flow. Send as `Authorization: Bearer <token>`.'
+  headers:
+    XRequestId:
+      description: Correlation ID for this request. Echoes a valid client `X-Request-Id`, otherwise a generated UUID.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+        minimum: 0
+  schemas:
+    SuccessResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+          examples: [OK]
+        data:
+          type: object
+          additionalProperties: true
+    ErrorCode:
+      type: string
+      description: Stable machine-readable error code.
+      enum:
+        - BAD_REQUEST
+        - VALIDATION_ERROR
+        - UNAUTHORIZED
+        - FORBIDDEN
+        - NOT_FOUND
+        - CONFLICT
+        - PAYLOAD_TOO_LARGE
+        - RATE_LIMITED
+        - INTERNAL_ERROR
+        - SERVICE_UNAVAILABLE
+        - ROLE_MISMATCH
+        - OTP_INVALID
+        - OTP_EXPIRED
+        - OTP_LIMIT
+        - KYC_NOT_APPROVED
+        - DOCUMENT_EXPIRED
+        - OUT_OF_SERVICE_AREA
+        - PRICE_OUT_OF_RANGE
+        - RIDE_NOT_FOUND
+        - RIDE_FULL
+        - RIDE_NOT_BOOKABLE
+        - SEGMENT_CAPACITY_UNAVAILABLE
+        - INSUFFICIENT_WALLET_BALANCE
+        - WALLET_HOLD_FAILED
+        - BOOKING_NOT_CANCELLABLE
+        - PAYMENT_FAILED
+        - SIGNATURE_INVALID
+        - SETTLEMENT_EXCEPTION
+        - PAYOUT_BELOW_MINIMUM
+    ErrorResponse:
+      type: object
+      required: [success, message, code, errors]
+      properties:
+        success:
+          type: boolean
+          const: false
+        message:
+          type: string
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        errors:
+          type: array
+          description: Optional structured details, for example one entry per invalid field.
+          items:
+            type: object
+            additionalProperties: true
+    HealthLiveResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              const: up
+    HealthReadyResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [status, checks]
+          properties:
+            status:
+              type: string
+              const: ready
+            checks:
+              type: object
+              description: Status of each dependency, keyed by name.
+              properties:
+                mongodb:
+                  type: string
+                  const: up
+                redis:
+                  type: string
+                  const: up
+              additionalProperties:
+                type: string
+                const: up
+  responses:
+    Unauthorized:
+      description: Missing, invalid or expired access token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Authenticated but not allowed to perform this action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource or route not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    PayloadTooLarge:
+      description: Request body exceeds the configured limit
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error. The message is generic and never exposes internals.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
