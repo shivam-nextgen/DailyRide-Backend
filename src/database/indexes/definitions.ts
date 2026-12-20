@@ -282,12 +282,7 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
         familyId: asc,
       }),
       // Removing a push token from its previous owner when another user signs in on that phone.
-      index(
-        'userDevices',
-        'fcmToken_partial',
-        { fcmToken: asc },
-        { partialFilterExpression: { fcmToken: { $type: 'string' } } },
-      ),
+      index('userDevices', 'fcmToken_sparse', { fcmToken: asc }, { sparse: true }),
     ],
   },
 ];
