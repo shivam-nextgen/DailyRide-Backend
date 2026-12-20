@@ -344,7 +344,7 @@ describe('HTTP endpoints', () => {
     expect(validator('SendOtpResponse')(send.body)).toBe(true);
     const verify = await request(server)
       .post('/api/v1/auth/verify-otp')
-      .send({ ...body, otp: code(mobile) });
+      .send({ ...body, otp: code(mobile), device_id: 'device-http-0001' });
     expect(verify.status).toBe(200);
     expect(validator('VerifyOtpResponse')(verify.body)).toBe(true);
   });
@@ -371,9 +371,12 @@ describe('HTTP endpoints', () => {
       .post('/api/v1/auth/send-otp')
       .send({ mobile: uniqueMobile(), app_role: 'passenger', device_id: 'x' });
     expect(extra.status).toBe(422);
-    const wrong = await request(server)
-      .post('/api/v1/auth/verify-otp')
-      .send({ mobile: uniqueMobile(), app_role: 'passenger', otp: '123456' });
+    const wrong = await request(server).post('/api/v1/auth/verify-otp').send({
+      mobile: uniqueMobile(),
+      app_role: 'passenger',
+      otp: '123456',
+      device_id: 'device-http-0001',
+    });
     expect(wrong.status).toBe(400);
     expect(wrong.body.code).toBe('OTP_INVALID');
     expect(validator('ErrorResponse')(wrong.body)).toBe(true);

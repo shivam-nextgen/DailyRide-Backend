@@ -8,14 +8,23 @@ import { getLogger } from './config/logger.js';
 import { errorHandler } from './middlewares/error-handler.js';
 import { createHttpLogger } from './middlewares/http-logger.js';
 import { notFound } from './middlewares/not-found.js';
+import { createAuthenticate } from './middlewares/authenticate.js';
 import { createRateLimiter } from './middlewares/rate-limit.js';
 import { requestContext } from './middlewares/request-context.js';
 import { createCors, createHelmet } from './middlewares/security.js';
 import type { ReadinessCheck } from './modules/health/health.routes.js';
+import { createAccessTokenService } from './modules/auth/access-token.js';
 import { createAuthService, type AuthService } from './modules/auth/auth.service.js';
+import { createLoginService, type LoginService } from './modules/auth/login.service.js';
+import {
+  RedisSessionRevocations,
+  type SessionRevocations,
+} from './modules/auth/session-revocations.js';
+import { createSessionService } from './modules/auth/session.service.js';
 import { createRouteRegistry, mountRoutes } from './modules/index.js';
 import { RedisRateLimiter, type RateLimiter } from './services/rate-limiter.js';
 import { getSmsProvider } from './services/sms/index.js';
+import { durationToSeconds } from './utils/duration.js';
 import type { SmsProvider } from './services/sms/sms-provider.js';
 
 export interface CreateAppOptions {
@@ -31,6 +40,10 @@ export interface CreateAppOptions {
   smsProvider?: SmsProvider;
   /** Replaces the whole login service. For tests of other layers. */
   authService?: AuthService;
+  /** Replaces the sign-in, refresh and sign-out service. For tests of other layers. */
+  loginService?: LoginService;
+  /** Store of ended sessions. Defaults to Redis. Tests inject an in-memory one. */
+  sessionRevocations?: SessionRevocations;
 }
 
 /**
@@ -76,11 +89,38 @@ export function createApp(options: CreateAppOptions = {}): Express {
         hashSecret: env.OTP_HASH_SECRET,
       },
     });
+  const accessTtlSeconds = durationToSeconds(env.JWT_ACCESS_TTL);
+  const accessTokens = createAccessTokenService({
+    secret: env.JWT_ACCESS_SECRET,
+    ttlSeconds: accessTtlSeconds,
+  });
+  const revocations = options.sessionRevocations ?? new RedisSessionRevocations(() => getRedis());
+  const loginService =
+    options.loginService ??
+    createLoginService({
+      otp: authService,
+      sessions: createSessionService({
+        accessTokens,
+        revocations,
+        config: {
+          accessTtlSeconds,
+          refreshTtlSeconds: durationToSeconds(env.JWT_REFRESH_TTL),
+          refreshHashSecret: env.JWT_REFRESH_SECRET,
+        },
+      }),
+    });
   mountRoutes(
     app,
     createRouteRegistry({
       readinessChecks,
-      auth: { service: authService, limiter, ipLimitPerMinute: env.AUTH_IP_LIMIT_PER_MINUTE },
+      auth: {
+        service: authService,
+        login: loginService,
+        authenticate: createAuthenticate({ accessTokens, revocations }),
+        limiter,
+        ipLimitPerMinute: env.AUTH_IP_LIMIT_PER_MINUTE,
+        refreshIpLimitPerMinute: env.REFRESH_IP_LIMIT_PER_MINUTE,
+      },
     }),
     env.API_PREFIX,
   );

@@ -271,4 +271,23 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
       ),
     ],
   },
+  {
+    version: 7,
+    description: 'Sessions: refresh-token chains per user and device, push-token ownership (C03)',
+    create: [
+      // Revoking a session, replacing a device's session and revoking all of a user's sessions.
+      index('refreshTokens', 'userId_deviceId_familyId', {
+        userId: asc,
+        deviceId: asc,
+        familyId: asc,
+      }),
+      // Removing a push token from its previous owner when another user signs in on that phone.
+      index(
+        'userDevices',
+        'fcmToken_partial',
+        { fcmToken: asc },
+        { partialFilterExpression: { fcmToken: { $type: 'string' } } },
+      ),
+    ],
+  },
 ];

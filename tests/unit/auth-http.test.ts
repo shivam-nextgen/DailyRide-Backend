@@ -5,7 +5,7 @@ import { errorHandler } from '../../src/middlewares/error-handler.js';
 import { createRouteLimit } from '../../src/middlewares/rate-limit.js';
 import { validate } from '../../src/middlewares/validate.js';
 import { AppError } from '../../src/errors/app-error.js';
-import { createAuthRouter } from '../../src/modules/auth/auth.routes.js';
+import { createAuthRouter, inertAuthDependencies } from '../../src/modules/auth/auth.routes.js';
 import { sendOtpBodySchema, verifyOtpBodySchema } from '../../src/modules/auth/auth.validation.js';
 import type { AuthService } from '../../src/modules/auth/auth.service.js';
 import { InMemoryRateLimiter, type RateLimiter } from '../../src/services/rate-limiter.js';
@@ -99,6 +99,8 @@ describe('validate middleware', () => {
   });
 });
 
+const DEVICE = 'device-0001-abcdef';
+
 describe('auth request schemas', () => {
   const valid = { mobile: '9876543210', app_role: 'passenger' };
 
@@ -106,11 +108,12 @@ describe('auth request schemas', () => {
     expect(sendOtpBodySchema.parse(valid).mobile).toBe('+919876543210');
   });
 
-  it('rejects unknown fields (device fields arrive with sessions in C03)', () => {
+  it('rejects unknown fields', () => {
     expect(sendOtpBodySchema.safeParse({ ...valid, device_id: 'x' }).success).toBe(false);
-    expect(verifyOtpBodySchema.safeParse({ ...valid, otp: '123456', fcm_token: 'x' }).success).toBe(
-      false,
-    );
+    expect(
+      verifyOtpBodySchema.safeParse({ ...valid, otp: '123456', device_id: DEVICE, is_admin: true })
+        .success,
+    ).toBe(false);
   });
 
   it('rejects an unknown role, including an admin role', () => {
@@ -119,11 +122,13 @@ describe('auth request schemas', () => {
   });
 
   it.each(['12345', '1234567', 'abcdef', '12 456', '', 123456])('rejects the code %j', (otp) => {
-    expect(verifyOtpBodySchema.safeParse({ ...valid, otp }).success).toBe(false);
+    expect(verifyOtpBodySchema.safeParse({ ...valid, device_id: DEVICE, otp }).success).toBe(false);
   });
 
   it('keeps leading zeros of the code', () => {
-    expect(verifyOtpBodySchema.parse({ ...valid, otp: '000123' }).otp).toBe('000123');
+    expect(verifyOtpBodySchema.parse({ ...valid, device_id: DEVICE, otp: '000123' }).otp).toBe(
+      '000123',
+    );
   });
 });
 
@@ -132,7 +137,12 @@ describe('auth router wiring', () => {
     const app = express();
     app.use(express.json());
     app.use(
-      createAuthRouter({ service, limiter: new InMemoryRateLimiter(), ipLimitPerMinute: limit }),
+      createAuthRouter({
+        ...inertAuthDependencies(),
+        service,
+        limiter: new InMemoryRateLimiter(),
+        ipLimitPerMinute: limit,
+      }),
     );
     app.use(errorHandler);
     return app;

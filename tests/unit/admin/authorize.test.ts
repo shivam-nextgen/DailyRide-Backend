@@ -24,8 +24,18 @@ const admin = (...permissions: Permission[]): Principal => ({
   roleId: ID,
   permissions: new Set(permissions),
 });
-const passenger: Principal = { kind: 'user', userId: asId<'User'>(ID), role: 'passenger' };
-const driver: Principal = { kind: 'user', userId: asId<'User'>(ID), role: 'driver' };
+const passenger: Principal = {
+  kind: 'user',
+  userId: asId<'User'>(ID),
+  role: 'passenger',
+  sessionId: 'a'.repeat(24),
+};
+const driver: Principal = {
+  kind: 'user',
+  userId: asId<'User'>(ID),
+  role: 'driver',
+  sessionId: 'a'.repeat(24),
+};
 
 /** Test app: the "authentication" is the X-Test-Principal header, looked up in `principals`. */
 function appFor(principals: Record<string, Principal>, guard: RequestHandler) {

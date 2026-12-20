@@ -136,14 +136,16 @@ paths:
     post:
       operationId: verifyOtp
       tags: [Authentication]
-      summary: Verify a login code
+      summary: Verify a login code and sign in
       description: |
         Checks the code for the mobile number and role. A code works once, expires after its lifetime, and allows
         3 guesses in total (then 429 `OTP_LIMIT` and a new code must be requested). Limited to 10 requests per
         minute per IP.
 
-        For now a correct code only returns `verified: true`. Access and refresh tokens are added by the sessions
-        task (C03), as extra fields of this response.
+        A correct code signs the person in: the account is created on the first sign-in, with the role of the app
+        (`app_role`). A number registered with the other role gets 403 `ROLE_MISMATCH`; a blocked or deleted account
+        gets 403 `FORBIDDEN`. The response holds a short-lived access token and a refresh token (see
+        `/auth/refresh-token`). Signing in again on the same `device_id` ends that device's earlier session.
       security: []
       requestBody:
         required: true
@@ -153,7 +155,7 @@ paths:
               $ref: '#/components/schemas/VerifyOtpRequest'
       responses:
         '200':
-          description: The code is correct
+          description: The code is correct and the person is signed in
           headers:
             X-Request-Id:
               $ref: '#/components/headers/XRequestId'
@@ -167,10 +169,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /auth/refresh-token:
+    post:
+      operationId: refreshToken
+      tags: [Authentication]
+      summary: Exchange a refresh token for new tokens
+      description: |
+        Returns a new access token and a new refresh token. The refresh token that was sent stops working: each
+        refresh token is used once. If an already-used refresh token is sent again, the whole session is ended
+        (the token may have been copied) and the person has to sign in again. Because of this, never send the same
+        refresh token twice, and store the new one before using it. Limited per IP.
+        Every failure is 401 `UNAUTHORIZED`: unknown, expired, already used, or ended session.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: New tokens
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshTokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [Authentication]
+      summary: Sign out
+      description: |
+        Ends the session of the access token that is sent: its refresh tokens stop working and the access token is
+        rejected from now on. Other devices stay signed in. Calling it again with the same token is 401.
+        Roles: passenger, driver.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The session was ended
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 components:
@@ -364,9 +429,26 @@ components:
               description: How long to wait before requesting another code.
     VerifyOtpRequest:
       type: object
-      required: [mobile, otp, app_role]
+      required: [mobile, otp, app_role, device_id]
       additionalProperties: false
       properties:
+        device_id:
+          type: string
+          pattern: '^[A-Za-z0-9._:-]{8,128}$'
+          description: Stable identifier of the phone. A new sign-in on the same device ends its earlier session.
+          examples: ['b7c1f0e2-3a4d-4c55-9a11-0d2f6e8a9b10']
+        fcm_token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: Firebase push token. Optional. A push token belongs to one user at a time.
+        platform:
+          type: string
+          enum: [android, ios]
+        app_version:
+          type: string
+          minLength: 1
+          maxLength: 32
         mobile:
           $ref: '#/components/schemas/MobileNumber'
         otp:
@@ -376,6 +458,44 @@ components:
           examples: ['482913']
         app_role:
           $ref: '#/components/schemas/UserRole'
+    SessionTokens:
+      type: object
+      required: [accessToken, refreshToken, tokenType, expiresInSeconds, refreshExpiresInSeconds]
+      properties:
+        accessToken:
+          type: string
+          description: 'Short-lived signed JWT. Send it in the Authorization header as "Bearer <token>".'
+        refreshToken:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: Opaque single-use token. Keep it private and store it securely.
+        tokenType:
+          type: string
+          const: Bearer
+        expiresInSeconds:
+          type: integer
+          minimum: 1
+          description: Lifetime of the access token.
+        refreshExpiresInSeconds:
+          type: integer
+          minimum: 1
+          description: Lifetime of the refresh token. Each refresh issues a new one with a full lifetime.
+    SessionUser:
+      type: object
+      required: [id, role, status, name, language]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          type: string
+          enum: [active, blocked, deleted]
+        name:
+          type: [string, 'null']
+        language:
+          type: string
+          enum: [en, hi, gu]
     VerifyOtpResponse:
       type: object
       required: [success, message, data]
@@ -386,12 +506,49 @@ components:
         message:
           type: string
         data:
+          allOf:
+            - $ref: '#/components/schemas/SessionTokens'
+            - type: object
+              required: [isNewUser, profileComplete, user]
+              properties:
+                isNewUser:
+                  type: boolean
+                  description: True when this sign-in created the account.
+                profileComplete:
+                  type: boolean
+                  description: False until the person has filled in their profile.
+                user:
+                  $ref: '#/components/schemas/SessionUser'
+    RefreshTokenRequest:
+      type: object
+      required: [refresh_token]
+      additionalProperties: false
+      properties:
+        refresh_token:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+    RefreshTokenResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/SessionTokens'
+    LogoutResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
           type: object
-          required: [verified]
-          properties:
-            verified:
-              type: boolean
-              const: true
     HealthLiveResponse:
       type: object
       required: [success, message, data]

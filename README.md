@@ -130,7 +130,7 @@ Every provider is wrapped in a timeout and retry policy: 5 s per attempt, up to 
 MSG91 and Twilio adapters are not written yet. Selecting them stops the server at startup with a clear message. They need the account credentials and, for India, the approved DLT template.
 ## Authentication (OTP)
 
-`POST /api/v1/auth/send-otp` and `POST /api/v1/auth/verify-otp` (body fields are snake_case: `mobile`, `app_role` = `passenger` or `driver`, `otp`). Until sessions are added (C03), verify only answers `{ "verified": true }`.
+`POST /api/v1/auth/send-otp` and `POST /api/v1/auth/verify-otp` (body fields are snake_case: `mobile`, `app_role` = `passenger` or `driver`, `otp`). A correct code signs the person in (see Sessions below).
 
 - The mobile number is stored as E.164 (`+91XXXXXXXXXX`). `9876543210`, `+91 98765 43210` and `09876543210` are the same number.
 - The code has 6 digits (`crypto.randomInt`). Only an HMAC-SHA256 hash is stored, keyed with `OTP_HASH_SECRET` and bound to the number, role and record. A leaked database does not reveal usable codes. `OTP_HASH_SECRET` must be set in production, be at least 32 characters, and differ from the JWT secrets.
@@ -139,6 +139,17 @@ MSG91 and Twilio adapters are not written yet. Selecting them stops the server a
 - A code is valid for `OTP_TTL_MIN` minutes, allows `OTP_MAX_ATTEMPTS` guesses in total (counted atomically, so parallel requests cannot exceed it) and works once.
 - If the SMS cannot be sent the stored code is removed, so the user can retry at once.
 - In development `SMS_FAKE_PRINT=true` prints `[DEV ONLY] OTP for <mobile>: <code>` in the server terminal. The code is never logged and mobile numbers in logs are masked.
+
+### Sessions (access and refresh tokens)
+
+- `POST /auth/verify-otp` (also needs `device_id`; optional `fcm_token`, `platform`, `app_version`) creates the account on the first sign-in with the role of the app, records the device, and returns `accessToken`, `refreshToken`, `isNewUser`, `profileComplete` and the user. A number registered for the other role gets 403 `ROLE_MISMATCH`, a blocked or deleted account 403 `FORBIDDEN`.
+- Access token: HS256 JWT, `JWT_ACCESS_TTL` (15m), claims `sub`, `role`, `sid` (session id), `jti`. No personal data. Protected routes use `createAuthenticate` (`src/middlewares/authenticate.ts`), which sets `req.auth`.
+- Refresh token: 256-bit random string, valid `JWT_REFRESH_TTL` (30d) from the moment it was issued. The database stores only an HMAC of it keyed with `JWT_REFRESH_SECRET` (changing that secret signs everybody out).
+- `POST /auth/refresh-token` swaps a refresh token for a new pair. Each refresh token works once. Presenting a used one again is treated as theft: the whole session is revoked. Two parallel requests with the same token also look like that, so a client must send one refresh at a time and store the new token before using it.
+- `POST /auth/logout` (Bearer) ends the session of that access token. A new sign-in on the same `device_id` ends that device's earlier session. Other devices are not affected.
+- An access token cannot be recalled, so ended sessions are written to Redis (`dailyride:session-revoked:<sid>`, kept for the access-token lifetime) and checked on every authenticated request. If Redis is down those requests answer 503 instead of accepting a possibly revoked token. If Redis fails while a session is ended, the refresh tokens are still revoked in MongoDB and the old access token works until it expires (at most 15 minutes).
+- Used refresh tokens stay for 7 days (their expiry is shortened when they are used) so a replay can be recognised, then MongoDB's TTL index removes them. A replay of a token older than that is just an unknown token (401).
+- A push token belongs to one user: when someone else signs in on the same phone it moves to them.
 
 ## Model conventions
 

@@ -15,6 +15,8 @@ export interface UserPrincipal {
   kind: 'user';
   userId: UserId;
   role: UserRole;
+  /** The sign-in this request belongs to. Logout ends exactly this session. */
+  sessionId: string;
 }
 
 /** Set on `req.auth` by the authentication middleware (task C03 for users, admin login for admins). */

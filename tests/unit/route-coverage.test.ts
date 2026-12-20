@@ -29,6 +29,8 @@ function extra(scope: 'api' | 'root', setup: (router: Router) => void): Register
 describe('route inventory', () => {
   it('lists the registered routes with their scope', () => {
     expect(listRoutes(baseRegistry())).toEqual([
+      { method: 'POST', path: '/auth/logout', scope: 'api' },
+      { method: 'POST', path: '/auth/refresh-token', scope: 'api' },
       { method: 'POST', path: '/auth/send-otp', scope: 'api' },
       { method: 'POST', path: '/auth/verify-otp', scope: 'api' },
       { method: 'GET', path: '/health', scope: 'root' },
@@ -91,6 +93,8 @@ describe('contract coverage', () => {
       { method: 'GET', path: '/health/ready', scope: 'root' },
       { method: 'POST', path: '/auth/send-otp', scope: 'api' },
       { method: 'POST', path: '/auth/verify-otp', scope: 'api' },
+      { method: 'POST', path: '/auth/refresh-token', scope: 'api' },
+      { method: 'POST', path: '/auth/logout', scope: 'api' },
     ]);
   });
 
@@ -118,6 +122,8 @@ describe('contract coverage', () => {
     expect(problems).toEqual([
       'Stale documentation: GET /health is in openapi.yaml but no route implements it',
       'Stale documentation: GET /health/ready is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/auth/logout is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/auth/refresh-token is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/send-otp is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/verify-otp is in openapi.yaml but no route implements it',
     ]);

@@ -49,7 +49,14 @@ describe('audit actor context', () => {
       id: ID,
       ip: '203.0.113.5',
     });
-    expect(actorFromPrincipal({ kind: 'user', userId: asId<'User'>(ID), role: 'driver' })).toEqual({
+    expect(
+      actorFromPrincipal({
+        kind: 'user',
+        userId: asId<'User'>(ID),
+        role: 'driver',
+        sessionId: 'a'.repeat(24),
+      }),
+    ).toEqual({
       type: 'user',
       id: ID,
     });

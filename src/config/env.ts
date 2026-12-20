@@ -94,6 +94,7 @@ const rawEnvSchema = z.object({
   OTP_SEND_LIMIT_PER_HOUR: intFromString(1, 100).default(5),
   /** Requests per minute per IP address for the login endpoints (send and verify OTP). */
   AUTH_IP_LIMIT_PER_MINUTE: intFromString(1, 1000).default(10),
+  REFRESH_IP_LIMIT_PER_MINUTE: intFromString(1, 10000).default(60),
 
   SMS_PROVIDER: z.enum(['msg91', 'twilio', 'fake']).default('fake'),
   // Development only: the fake SMS provider prints each OTP to the terminal so you can log in. Default off.
