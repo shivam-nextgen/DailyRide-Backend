@@ -25,6 +25,19 @@ export type Language = (typeof Language.values)[number];
 /** Optional profile field. Women-only rides (later task) depend on it, so it is a fixed list, not free text. */
 export const Gender = defineEnum(['male', 'female', 'other'] as const);
 export type Gender = (typeof Gender.values)[number];
+/**
+ * Why a reviewer rejected a document or a driver. The code is stable (apps show a message in the driver's language)
+ * and a written note can add detail. `OTHER` always needs a note.
+ */
+export const ReviewReasonCode = defineEnum([
+  'DOCUMENT_UNREADABLE',
+  'DOCUMENT_EXPIRED',
+  'DOCUMENT_MISMATCH',
+  'DOCUMENT_INVALID',
+  'DOCUMENT_MISSING',
+  'OTHER',
+] as const);
+export type ReviewReasonCode = (typeof ReviewReasonCode.values)[number];
 
 /** Whether a country, state or city can currently be used for rides. Catalog entries are never deleted. */
 export const ActivationStatus = defineEnum(['active', 'inactive'] as const);

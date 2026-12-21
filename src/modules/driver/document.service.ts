@@ -5,7 +5,7 @@ import { inTransaction } from '../../database/transaction.js';
 import { AppError } from '../../errors/app-error.js';
 import type { MalwareScanner, ScanVerdict } from '../../services/malware-scan.js';
 import { StorageError, type ObjectStorage } from '../../services/storage/object-storage.js';
-import type { DocumentStatus, KycStatus } from '../../types/enums.js';
+import type { DocumentStatus, KycStatus, ReviewReasonCode } from '../../types/enums.js';
 import { systemClock, type Clock } from '../../utils/date.js';
 import { encryptField } from '../../utils/field-encryption.js';
 import {
@@ -49,6 +49,7 @@ export interface DriverDocumentView {
   documentTypeCode: string;
   status: DocumentStatus;
   rejectionReason: string | null;
+  rejectionReasonCode: ReviewReasonCode | null;
   /** `YYYY-MM-DD`. */
   expiryDate: string | null;
   /** For example `****1234`. The full number is never returned. */
@@ -125,6 +126,7 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
       documentTypeCode: code,
       status: doc.status,
       rejectionReason: doc.rejectionReason ?? null,
+      rejectionReasonCode: doc.rejectionReasonCode ?? null,
       expiryDate: doc.expiryDate ? doc.expiryDate.toISOString().slice(0, 10) : null,
       documentNumberMasked: doc.documentNumberLast4 ? `****${doc.documentNumberLast4}` : null,
       frontUrl,

@@ -104,6 +104,39 @@ export async function getUserAccount(userId: string): Promise<UserAccount | null
   };
 }
 
+/** What an admin who reviews a driver needs to know about the account. Only for admin endpoints. */
+export interface UserForAdmin {
+  id: string;
+  name: string | null;
+  mobile: string;
+  /** `YYYY-MM-DD`, or null when not given. */
+  dob: string | null;
+  language: Language;
+  status: UserStatus;
+}
+
+function toAdminView(doc: UserDocument): UserForAdmin {
+  return {
+    id: doc._id.toHexString(),
+    name: doc.name ?? null,
+    mobile: doc.mobile,
+    dob: doc.dob ? doc.dob.toISOString().slice(0, 10) : null,
+    language: doc.language,
+    status: doc.status,
+  };
+}
+
+export async function getUserForAdmin(userId: string): Promise<UserForAdmin | null> {
+  const doc = (await UserModel.findById(userId).lean()) as UserDocument | null;
+  return doc ? toAdminView(doc) : null;
+}
+
+/** Several accounts in one query, for a list page. `ids` is bounded by the page size of the caller. */
+export async function getUsersForAdmin(ids: readonly string[]): Promise<Map<string, UserForAdmin>> {
+  if (ids.length === 0) return new Map();
+  const docs = (await UserModel.find({ _id: { $in: ids } }).lean()) as unknown as UserDocument[];
+  return new Map(docs.map((doc) => [doc._id.toHexString(), toAdminView(doc)]));
+}
 export async function getUserSummary(userId: string): Promise<UserSummary | null> {
   const doc = (await UserModel.findById(userId).lean()) as UserDocument | null;
   return doc ? summarize(doc) : null;

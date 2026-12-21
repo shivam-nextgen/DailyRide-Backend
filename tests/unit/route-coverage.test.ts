@@ -10,6 +10,8 @@ import {
   type RegisteredRouter,
 } from '../../src/modules/index.js';
 import { inertAuthDependencies } from '../../src/modules/auth/auth.routes.js';
+import { inertAdminAuthDependencies } from '../../src/modules/admin/admin-auth.routes.js';
+import { inertDriverReviewDependencies } from '../../src/modules/driver/review.routes.js';
 import { inertDriverDocumentsDependencies } from '../../src/modules/driver/document.routes.js';
 import { inertDriverDependencies } from '../../src/modules/driver/driver.routes.js';
 import { inertUsersDependencies } from '../../src/modules/users/users.routes.js';
@@ -26,6 +28,8 @@ const baseRegistry = () =>
     users: inertUsersDependencies(),
     driver: inertDriverDependencies(),
     driverDocuments: inertDriverDocumentsDependencies(),
+    adminAuth: inertAdminAuthDependencies(),
+    driverReview: inertDriverReviewDependencies(),
   });
 const doc = () => structuredClone(loadOpenApiFile()) as Record<string, any>;
 
@@ -38,6 +42,14 @@ function extra(scope: 'api' | 'root', setup: (router: Router) => void): Register
 describe('route inventory', () => {
   it('lists the registered routes with their scope', () => {
     expect(listRoutes(baseRegistry())).toEqual([
+      { method: 'POST', path: '/admin/auth/change-password', scope: 'api' },
+      { method: 'POST', path: '/admin/auth/login', scope: 'api' },
+      { method: 'POST', path: '/admin/driver-documents/:documentId/approve', scope: 'api' },
+      { method: 'POST', path: '/admin/driver-documents/:documentId/reject', scope: 'api' },
+      { method: 'GET', path: '/admin/drivers', scope: 'api' },
+      { method: 'GET', path: '/admin/drivers/:userId', scope: 'api' },
+      { method: 'POST', path: '/admin/drivers/:userId/approve', scope: 'api' },
+      { method: 'POST', path: '/admin/drivers/:userId/reject', scope: 'api' },
       { method: 'POST', path: '/auth/logout', scope: 'api' },
       { method: 'POST', path: '/auth/refresh-token', scope: 'api' },
       { method: 'POST', path: '/auth/send-otp', scope: 'api' },
@@ -120,6 +132,14 @@ describe('contract coverage', () => {
       { method: 'GET', path: '/driver/document-types', scope: 'api' },
       { method: 'GET', path: '/driver/documents', scope: 'api' },
       { method: 'POST', path: '/driver/documents', scope: 'api' },
+      { method: 'POST', path: '/admin/auth/login', scope: 'api' },
+      { method: 'POST', path: '/admin/auth/change-password', scope: 'api' },
+      { method: 'GET', path: '/admin/drivers', scope: 'api' },
+      { method: 'GET', path: '/admin/drivers/{userId}', scope: 'api' },
+      { method: 'POST', path: '/admin/drivers/{userId}/approve', scope: 'api' },
+      { method: 'POST', path: '/admin/drivers/{userId}/reject', scope: 'api' },
+      { method: 'POST', path: '/admin/driver-documents/{documentId}/approve', scope: 'api' },
+      { method: 'POST', path: '/admin/driver-documents/{documentId}/reject', scope: 'api' },
     ]);
   });
 
@@ -145,12 +165,20 @@ describe('contract coverage', () => {
     const routes = listRoutes([extra('api', (r) => r.get('/bookings/:id', ok))]);
     const problems = checkRouteCoverage(routes, document);
     expect(problems).toEqual([
+      'Stale documentation: GET /api/v1/admin/drivers is in openapi.yaml but no route implements it',
+      'Stale documentation: GET /api/v1/admin/drivers/{userId} is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/driver/document-types is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/driver/documents is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/driver/verification-status is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/users/me is in openapi.yaml but no route implements it',
       'Stale documentation: GET /health is in openapi.yaml but no route implements it',
       'Stale documentation: GET /health/ready is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/admin/auth/change-password is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/admin/auth/login is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/admin/driver-documents/{documentId}/approve is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/admin/driver-documents/{documentId}/reject is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/admin/drivers/{userId}/approve is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/admin/drivers/{userId}/reject is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/logout is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/refresh-token is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/send-otp is in openapi.yaml but no route implements it',

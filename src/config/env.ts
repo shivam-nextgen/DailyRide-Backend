@@ -88,6 +88,8 @@ const rawEnvSchema = z.object({
   JWT_ACCESS_TTL: duration.default('15m'),
   JWT_REFRESH_SECRET: optionalString,
   JWT_REFRESH_TTL: duration.default('30d'),
+  /** How long an admin stays signed in. Admins have no refresh token, they sign in again. */
+  ADMIN_ACCESS_TTL: duration.default('30m'),
   ADMIN_JWT_SECRET: optionalString,
 
   OTP_TTL_MIN: intFromString(1, 60).default(5),

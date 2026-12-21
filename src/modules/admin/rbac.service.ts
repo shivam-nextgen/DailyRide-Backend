@@ -53,24 +53,37 @@ export async function syncSuperAdminRole(
   return role._id;
 }
 
+/** What the sign-in middleware needs to know about an admin, loaded fresh on every request. */
+export interface AdminAccess {
+  principal: AdminPrincipal;
+  /** True until the admin has replaced the password they were given. */
+  mustChangePassword: boolean;
+  passwordChangedAt: Date | undefined;
+}
+
 /**
- * Builds the principal for an admin from the database: their role and its permissions.
- * Returns null when the admin does not exist, is deactivated, or has no valid role, so a
- * deactivated admin loses access on their next request even if they still hold a token.
- * Keys no longer in the permission catalog are ignored.
+ * The admin and the permissions of their role, or null when the admin does not exist, is inactive, or has no
+ * role. Loaded on every request, so deactivating an admin or changing a role takes effect at once.
  */
-export async function loadAdminPrincipal(adminId: string): Promise<AdminPrincipal | null> {
+export async function loadAdminAccess(adminId: string): Promise<AdminAccess | null> {
   if (!isObjectIdString(adminId)) return null;
   const admin = await AdminModel.findOne({ _id: adminId, isActive: true }).lean();
   if (!admin) return null;
   const role = await RoleModel.findById(admin.roleId).lean();
   if (!role) return null;
-
   const rows = await RolePermissionModel.find({ roleId: role._id }).select('permissionKey').lean();
   return {
-    kind: 'admin',
-    adminId: asId<'Admin'>(String(admin._id)),
-    roleId: String(role._id),
-    permissions: new Set(rows.map((row) => row.permissionKey).filter(isPermission)),
+    principal: {
+      kind: 'admin',
+      adminId: asId<'Admin'>(String(admin._id)),
+      roleId: String(role._id),
+      permissions: new Set(rows.map((row) => row.permissionKey).filter(isPermission)),
+    },
+    mustChangePassword: admin.mustChangePassword,
+    passwordChangedAt: admin.passwordChangedAt,
   };
+}
+
+export async function loadAdminPrincipal(adminId: string): Promise<AdminPrincipal | null> {
+  return (await loadAdminAccess(adminId))?.principal ?? null;
 }

@@ -190,6 +190,7 @@ describe('driver router (wiring only)', () => {
             id: '3'.repeat(24),
             kycStatus: 'incomplete',
             rejectionReason: null,
+            rejectionReasonCode: null,
             approvedAt: null,
             totalRides: 0,
             totalEarningsPaise: 0,
@@ -202,7 +203,12 @@ describe('driver router (wiring only)', () => {
       getProfile: () => Promise.reject(new Error('unused')),
       getVerificationStatus: (id) => {
         calls.push(`status:${id}`);
-        return Promise.resolve({ kycStatus: 'pending', rejectionReason: null, approvedAt: null });
+        return Promise.resolve({
+          kycStatus: 'pending',
+          rejectionReason: null,
+          rejectionReasonCode: null,
+          approvedAt: null,
+        });
       },
       transitionKycStatus: () => Promise.reject(new Error('unused')),
       ...service,
@@ -291,6 +297,7 @@ describe('driver router (wiring only)', () => {
     expect(res.body.data).toEqual({
       kycStatus: 'pending',
       rejectionReason: null,
+      rejectionReasonCode: null,
       approvedAt: null,
     });
     expect(calls).toEqual([`status:${'1'.repeat(24)}`]);

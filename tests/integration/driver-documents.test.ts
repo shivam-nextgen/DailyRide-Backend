@@ -361,6 +361,7 @@ describe('POST /driver/documents: a good upload', () => {
       documentTypeId: licenceTypeId,
       status: 'pending',
       rejectionReason: null,
+      rejectionReasonCode: null,
       documentNumberMasked: '****2345',
       expiryDate: futureDate(),
       reviewedAt: null,
@@ -924,7 +925,12 @@ describe('submitting for review', () => {
     const status = (
       await request(server).get('/api/v1/driver/verification-status').set(auth(driver))
     ).body.data;
-    expect(status).toEqual({ kycStatus: 'pending', rejectionReason: null, approvedAt: null });
+    expect(status).toEqual({
+      kycStatus: 'pending',
+      rejectionReason: null,
+      rejectionReasonCode: null,
+      approvedAt: null,
+    });
   });
 
   it('never lets a suspended or approved driver change their own status by uploading', async () => {

@@ -526,6 +526,333 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /admin/auth/login:
+    post:
+      operationId: adminLogin
+      tags: [Admin]
+      summary: Sign in as an admin
+      description: |
+        Email and password. A wrong email and a wrong password give the same answer (401). At most 10 attempts
+        per email in 15 minutes (429) and a limit per IP; if the counter store is down sign-in is refused (503).
+        The access token is valid for `expiresInSeconds` and there is no refresh token: sign in again.
+        While `mustChangePassword` is true (the admin still has the password they were given), every admin endpoint
+        except `POST /admin/auth/change-password` answers 403 with the error code `PASSWORD_CHANGE_REQUIRED`.
+        Admin tokens and passenger or driver tokens are not interchangeable.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLoginRequest'
+      responses:
+        '200':
+          description: Signed in
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/auth/change-password:
+    post:
+      operationId: adminChangePassword
+      tags: [Admin]
+      summary: Change my admin password
+      description: |
+        Needs the current password and a new one (at least 12 characters, not a common password, not containing the
+        email name, different from the current one). Every problem with the new password is listed. At most 5
+        attempts in 15 minutes. All tokens made before the change stop working, and the response holds a new one.
+        This is the only admin endpoint an admin with `mustChangePassword` can use.
+      security:
+        - AdminBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeAdminPasswordRequest'
+      responses:
+        '200':
+          description: The password was changed
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeAdminPasswordResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/drivers:
+    get:
+      operationId: adminListDrivers
+      tags: [Admin]
+      summary: List drivers by review status
+      description: |
+        Drivers with the given review status (default `pending`), oldest change first, so the driver who has waited
+        longest comes first. Needs the permission `drivers.read`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/KycStatus'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: One page of drivers
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/drivers/{userId}:
+    get:
+      operationId: adminGetDriver
+      tags: [Admin]
+      summary: Get a driver with their documents
+      description: |
+        The driver, their account and every document with private download links (valid for `urlExpiresInSeconds`)
+        and the full document number. Looking at a driver is written to the audit log. Needs `drivers.read`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: The driver
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDriverResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/drivers/{userId}/approve:
+    post:
+      operationId: adminApproveDriver
+      tags: [Admin]
+      summary: Approve a driver
+      description: |
+        Moves a driver from `pending` to `approved`. Every required document must be approved and not expired;
+        otherwise 409 with one error per problem and nothing changes. A driver in any other status gets 409.
+        Audited. Needs `drivers.review`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: The driver is approved
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The driver is not in review, or a required document is not approved or has expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/drivers/{userId}/reject:
+    post:
+      operationId: adminRejectDriver
+      tags: [Admin]
+      summary: Reject a driver
+      description: |
+        Moves a driver from `pending` to `rejected` with a reason code (and a note, which `OTHER` requires). The
+        driver sees the reason and can upload again. Audited. Needs `drivers.review`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectRequest'
+      responses:
+        '200':
+          description: The driver is rejected
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The driver is not in review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/driver-documents/{documentId}/approve:
+    post:
+      operationId: adminApproveDriverDocument
+      tags: [Admin]
+      summary: Approve a document
+      description: |
+        A document is decided once: `pending` to `approved`. A document whose expiry date has passed cannot be
+        approved (409). Audited. Needs `drivers.review`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: The document is approved
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDecisionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The document was already reviewed, or it has expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/driver-documents/{documentId}/reject:
+    post:
+      operationId: adminRejectDriverDocument
+      tags: [Admin]
+      summary: Reject a document
+      description: |
+        A document is decided once: `pending` to `rejected`, with a reason code (and a note, which `OTHER` requires).
+        If the driver is in review (`pending`), the driver is rejected too, with the same reason, so that uploading a
+        new document puts them back in review; `driverKycStatus` in the answer shows the result. Audited.
+        Needs `drivers.review`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectRequest'
+      responses:
+        '200':
+          description: The document is rejected
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDecisionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The document was already reviewed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
     BearerAuth:
@@ -533,6 +860,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: 'Access token from the OTP login flow. Send as `Authorization: Bearer <token>`.'
+    AdminBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'Access token from POST /admin/auth/login. It is not interchangeable with a passenger or driver token.'
   headers:
     XRequestId:
       description: Correlation ID for this request. Echoes a valid client `X-Request-Id`, otherwise a generated UUID.
@@ -950,6 +1282,7 @@ components:
           id,
           kycStatus,
           rejectionReason,
+          rejectionReasonCode,
           approvedAt,
           totalRides,
           totalEarningsPaise,
@@ -964,6 +1297,10 @@ components:
         rejectionReason:
           type: [string, 'null']
           maxLength: 500
+        rejectionReasonCode:
+          oneOf:
+            - $ref: '#/components/schemas/ReviewReasonCode'
+            - type: 'null'
         approvedAt:
           type: [string, 'null']
           format: date-time
@@ -991,13 +1328,17 @@ components:
           $ref: '#/components/schemas/DriverProfile'
     DriverVerificationStatus:
       type: object
-      required: [kycStatus, rejectionReason, approvedAt]
+      required: [kycStatus, rejectionReason, rejectionReasonCode, approvedAt]
       properties:
         kycStatus:
           $ref: '#/components/schemas/KycStatus'
         rejectionReason:
           type: [string, 'null']
           maxLength: 500
+        rejectionReasonCode:
+          oneOf:
+            - $ref: '#/components/schemas/ReviewReasonCode'
+            - type: 'null'
         approvedAt:
           type: [string, 'null']
           format: date-time
@@ -1058,6 +1399,7 @@ components:
         - documentTypeCode
         - status
         - rejectionReason
+        - rejectionReasonCode
         - expiryDate
         - documentNumberMasked
         - frontUrl
@@ -1077,6 +1419,10 @@ components:
         rejectionReason:
           type: [string, 'null']
           maxLength: 500
+        rejectionReasonCode:
+          oneOf:
+            - $ref: '#/components/schemas/ReviewReasonCode'
+            - type: 'null'
         expiryDate:
           type: [string, 'null']
           pattern: '^\d{4}-\d{2}-\d{2}$'
@@ -1155,6 +1501,310 @@ components:
                 submittedForReview:
                   type: boolean
                   description: True when this upload completed the required documents and started the review.
+    ReviewReasonCode:
+      type: string
+      enum:
+        - DOCUMENT_UNREADABLE
+        - DOCUMENT_EXPIRED
+        - DOCUMENT_MISMATCH
+        - DOCUMENT_INVALID
+        - DOCUMENT_MISSING
+        - OTHER
+    AdminLoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+    AdminLoginResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [accessToken, tokenType, expiresInSeconds, mustChangePassword, admin]
+          properties:
+            accessToken:
+              type: string
+            tokenType:
+              type: string
+              const: Bearer
+            expiresInSeconds:
+              type: integer
+              minimum: 1
+            mustChangePassword:
+              type: boolean
+            admin:
+              type: object
+              required: [id, name, email]
+              properties:
+                id:
+                  $ref: '#/components/schemas/ObjectId'
+                name:
+                  type: string
+                email:
+                  type: string
+    ChangeAdminPasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      additionalProperties: false
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+          maxLength: 128
+        new_password:
+          type: string
+          minLength: 1
+          maxLength: 128
+    ChangeAdminPasswordResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [accessToken, tokenType, expiresInSeconds]
+          properties:
+            accessToken:
+              type: string
+            tokenType:
+              type: string
+              const: Bearer
+            expiresInSeconds:
+              type: integer
+              minimum: 1
+    RejectRequest:
+      type: object
+      required: [reason_code]
+      additionalProperties: false
+      properties:
+        reason_code:
+          $ref: '#/components/schemas/ReviewReasonCode'
+        note:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: Plain text, no line breaks. Required when `reason_code` is `OTHER`. Shown to the driver.
+    ReviewListItem:
+      type: object
+      required:
+        - userId
+        - name
+        - mobile
+        - kycStatus
+        - rejectionReason
+        - rejectionReasonCode
+        - registeredAt
+        - updatedAt
+      properties:
+        userId:
+          $ref: '#/components/schemas/ObjectId'
+        name:
+          type: [string, 'null']
+        mobile:
+          type: [string, 'null']
+        kycStatus:
+          $ref: '#/components/schemas/KycStatus'
+        rejectionReason:
+          type: [string, 'null']
+        rejectionReasonCode:
+          oneOf:
+            - $ref: '#/components/schemas/ReviewReasonCode'
+            - type: 'null'
+        registeredAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ReviewListResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [items, pagination]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReviewListItem'
+            pagination:
+              $ref: '#/components/schemas/PaginationMeta'
+    ReviewDocument:
+      type: object
+      required:
+        - id
+        - documentTypeId
+        - documentTypeCode
+        - documentTypeName
+        - status
+        - rejectionReason
+        - rejectionReasonCode
+        - expiryDate
+        - documentNumber
+        - frontUrl
+        - backUrl
+        - urlExpiresInSeconds
+        - scan
+        - uploadedAt
+        - reviewedAt
+        - reviewedBy
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        documentTypeId:
+          $ref: '#/components/schemas/ObjectId'
+        documentTypeCode:
+          type: string
+        documentTypeName:
+          type: string
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+        rejectionReason:
+          type: [string, 'null']
+        rejectionReasonCode:
+          oneOf:
+            - $ref: '#/components/schemas/ReviewReasonCode'
+            - type: 'null'
+        expiryDate:
+          type: [string, 'null']
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        documentNumber:
+          type: [string, 'null']
+          description: The full number, for the reviewer only.
+        frontUrl:
+          type: string
+          format: uri
+        backUrl:
+          type: [string, 'null']
+          format: uri
+        urlExpiresInSeconds:
+          type: integer
+          minimum: 1
+        scan:
+          type: object
+          required: [status, scanner]
+          properties:
+            status:
+              type: string
+              enum: [clean, skipped]
+              description: '`skipped` means no malware scanner was connected when the file was uploaded.'
+            scanner:
+              type: string
+        uploadedAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type: [string, 'null']
+          format: date-time
+        reviewedBy:
+          oneOf:
+            - $ref: '#/components/schemas/ObjectId'
+            - type: 'null'
+    ReviewDriverResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [profile, user, documents]
+          properties:
+            profile:
+              allOf:
+                - $ref: '#/components/schemas/DriverProfile'
+                - type: object
+                  required: [userId]
+                  properties:
+                    userId:
+                      $ref: '#/components/schemas/ObjectId'
+            user:
+              type: object
+              required: [id, name, mobile, dob, language, status]
+              properties:
+                id:
+                  $ref: '#/components/schemas/ObjectId'
+                name:
+                  type: [string, 'null']
+                mobile:
+                  type: string
+                dob:
+                  type: [string, 'null']
+                  pattern: '^\d{4}-\d{2}-\d{2}$'
+                language:
+                  $ref: '#/components/schemas/Language'
+                status:
+                  type: string
+                  enum: [active, blocked, deleted]
+            documents:
+              type: array
+              maxItems: 100
+              items:
+                $ref: '#/components/schemas/ReviewDocument'
+    DocumentDecisionResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required:
+            - id
+            - driverUserId
+            - status
+            - rejectionReason
+            - rejectionReasonCode
+            - reviewedAt
+            - driverKycStatus
+          properties:
+            id:
+              $ref: '#/components/schemas/ObjectId'
+            driverUserId:
+              $ref: '#/components/schemas/ObjectId'
+            status:
+              $ref: '#/components/schemas/DocumentStatus'
+            rejectionReason:
+              type: [string, 'null']
+            rejectionReasonCode:
+              oneOf:
+                - $ref: '#/components/schemas/ReviewReasonCode'
+                - type: 'null'
+            reviewedAt:
+              type: string
+              format: date-time
+            driverKycStatus:
+              $ref: '#/components/schemas/KycStatus'
     HealthLiveResponse:
       type: object
       required: [success, message, data]

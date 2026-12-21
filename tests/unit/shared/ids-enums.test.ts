@@ -93,6 +93,7 @@ describe('enums', () => {
         'KycStatus',
         'Language',
         'PayoutStatus',
+        'ReviewReasonCode',
         'RideStatus',
         'ServiceAreaStatus',
         'UserRole',

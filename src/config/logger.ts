@@ -5,6 +5,9 @@ import { getRequestId } from '../middlewares/request-context.js';
 /** Keys whose values must never appear in logs. Matched at depth 0, 1 and 2. */
 const SENSITIVE_KEYS = [
   'password',
+  'current_password',
+  'new_password',
+  'passwordHash',
   'otp',
   'otpHash',
   'token',

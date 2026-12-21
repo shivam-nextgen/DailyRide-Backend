@@ -1,6 +1,14 @@
 import type { Express, Router } from 'express';
 import { createAuthRouter, type AuthRouterDependencies } from './auth/auth.routes.js';
 import {
+  createAdminAuthRouter,
+  type AdminAuthRouterDependencies,
+} from './admin/admin-auth.routes.js';
+import {
+  createDriverReviewRouter,
+  type DriverReviewRouterDependencies,
+} from './driver/review.routes.js';
+import {
   createDriverDocumentsRouter,
   type DriverDocumentsRouterDependencies,
 } from './driver/document.routes.js';
@@ -25,6 +33,8 @@ export interface RouteRegistryDependencies {
   users: UsersRouterDependencies;
   driver: DriverRouterDependencies;
   driverDocuments: DriverDocumentsRouterDependencies;
+  adminAuth: AdminAuthRouterDependencies;
+  driverReview: DriverReviewRouterDependencies;
 }
 
 /**
@@ -42,6 +52,8 @@ export function createRouteRegistry(deps: RouteRegistryDependencies): Registered
     { scope: 'api', router: createUsersRouter(deps.users) },
     { scope: 'api', router: createDriverRouter(deps.driver) },
     { scope: 'api', router: createDriverDocumentsRouter(deps.driverDocuments) },
+    { scope: 'api', router: createAdminAuthRouter(deps.adminAuth) },
+    { scope: 'api', router: createDriverReviewRouter(deps.driverReview) },
   ];
 }
 

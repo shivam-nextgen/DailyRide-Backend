@@ -155,6 +155,7 @@ describe('POST /driver/register', () => {
       id: expect.any(String),
       kycStatus: 'incomplete',
       rejectionReason: null,
+      rejectionReasonCode: null,
       approvedAt: null,
       totalRides: 0,
       totalEarningsPaise: 0,
@@ -302,6 +303,7 @@ describe('GET /driver/verification-status', () => {
     expect(res.body.data).toEqual({
       kycStatus: 'incomplete',
       rejectionReason: null,
+      rejectionReasonCode: null,
       approvedAt: null,
     });
   });
@@ -315,6 +317,7 @@ describe('GET /driver/verification-status', () => {
     expect((await status(driver)).body.data).toEqual({
       kycStatus: 'rejected',
       rejectionReason: 'Licence photo is blurry',
+      rejectionReasonCode: null,
       approvedAt: null,
     });
 

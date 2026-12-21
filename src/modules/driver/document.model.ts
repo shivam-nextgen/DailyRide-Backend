@@ -6,7 +6,7 @@ import {
   lockFields,
   refField,
 } from '../../database/schema-conventions.js';
-import { DocumentStatus } from '../../types/enums.js';
+import { DocumentStatus, ReviewReasonCode } from '../../types/enums.js';
 import { MAX_REASON_LENGTH } from './kyc-status.js';
 
 /**
@@ -88,6 +88,7 @@ export interface DriverDocument {
   expiryDate?: Date | undefined;
   status: DocumentStatus;
   rejectionReason?: string | undefined;
+  rejectionReasonCode?: ReviewReasonCode | undefined;
   reviewedBy?: Types.ObjectId | undefined;
   reviewedAt?: Date | undefined;
   scan: ScanResult;
@@ -120,6 +121,7 @@ const driverDocumentSchema = createSchema(
     expiryDate: { type: Date },
     status: enumField(DocumentStatus, { default: 'pending' }),
     rejectionReason: { type: String, trim: true, maxlength: MAX_REASON_LENGTH },
+    rejectionReasonCode: enumField(ReviewReasonCode, { required: false }),
     reviewedBy: refField('admins', { required: false }),
     reviewedAt: { type: Date },
     scan: {

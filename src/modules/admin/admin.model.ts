@@ -15,6 +15,8 @@ export interface Admin {
   bootstrap?: boolean;
   twoFactorSecretEncrypted?: string;
   lastLoginAt?: Date;
+  /** Set when the admin changes their password. Tokens issued before it stop working. */
+  passwordChangedAt?: Date;
 }
 
 const adminSchema = createSchema(
@@ -28,6 +30,7 @@ const adminSchema = createSchema(
     bootstrap: { type: Boolean },
     twoFactorSecretEncrypted: { type: String, select: false },
     lastLoginAt: { type: Date },
+    passwordChangedAt: { type: Date },
   },
   { collection: 'admins' },
 );

@@ -1,7 +1,7 @@
-import { Types } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import { inTransaction } from '../../database/transaction.js';
 import { AppError } from '../../errors/app-error.js';
-import type { KycStatus } from '../../types/enums.js';
+import type { KycStatus, ReviewReasonCode } from '../../types/enums.js';
 import { fullYearsBetween, systemClock, type Clock } from '../../utils/date.js';
 import { requireActor } from '../audit/actor.js';
 import { recordAudit } from '../audit/audit.service.js';
@@ -18,6 +18,7 @@ export interface DriverProfileView {
   id: string;
   kycStatus: KycStatus;
   rejectionReason: string | null;
+  rejectionReasonCode: ReviewReasonCode | null;
   approvedAt: string | null;
   totalRides: number;
   totalEarningsPaise: number;
@@ -28,6 +29,7 @@ export interface DriverProfileView {
 export interface VerificationStatusView {
   kycStatus: KycStatus;
   rejectionReason: string | null;
+  rejectionReasonCode: ReviewReasonCode | null;
   approvedAt: string | null;
 }
 
@@ -37,6 +39,13 @@ export interface KycTransitionInput {
   to: KycStatus;
   /** Required for `rejected` and `suspended`. */
   reason?: string | undefined;
+  /** The stable code of the reason. Kept with the reason and shown to apps. */
+  reasonCode?: ReviewReasonCode | undefined;
+  /**
+   * Run inside this transaction instead of starting one, so the change commits or rolls back together with
+   * the caller's other writes (for example the review of a document).
+   */
+  session?: ClientSession | undefined;
   /**
    * Only move the driver if the current state is one of these (as well as being a state the arrow allows). A caller
    * that decided from a status it read earlier uses this, so a change made in between is not overridden.
@@ -62,6 +71,7 @@ function toView(doc: DriverProfileDocument): DriverProfileView {
     id: doc._id.toHexString(),
     kycStatus: doc.kycStatus,
     rejectionReason: doc.rejectionReason ?? null,
+    rejectionReasonCode: doc.rejectionReasonCode ?? null,
     approvedAt: doc.approvedAt ? doc.approvedAt.toISOString() : null,
     totalRides: doc.totalRides,
     totalEarningsPaise: doc.totalEarningsPaise,
@@ -154,11 +164,12 @@ export function createDriverService(deps: { clock?: Clock } = {}): DriverService
       return {
         kycStatus: doc.kycStatus,
         rejectionReason: doc.rejectionReason ?? null,
+        rejectionReasonCode: doc.rejectionReasonCode ?? null,
         approvedAt: doc.approvedAt ? doc.approvedAt.toISOString() : null,
       };
     },
 
-    async transitionKycStatus({ userId, to, reason, onlyFrom }) {
+    async transitionKycStatus({ userId, to, reason, reasonCode, session: outer, onlyFrom }) {
       const actor = requireActor();
       const trimmed = reason?.trim();
       if (REASON_REQUIRED.includes(to)) {
@@ -184,17 +195,23 @@ export function createDriverService(deps: { clock?: Clock } = {}): DriverService
       const now = clock.now();
       const driverId = new Types.ObjectId(userId);
 
-      return inTransaction(async (session) => {
+      const run = <T>(work: (session: ClientSession) => Promise<T>): Promise<T> =>
+        outer ? work(outer) : inTransaction(work);
+      return run(async (session) => {
         const set: Record<string, unknown> = { kycStatus: to };
         const unset: Record<string, 1> = {};
         if (to === 'approved') {
           set['approvedBy'] = new Types.ObjectId(actor.id);
           set['approvedAt'] = now;
           unset['rejectionReason'] = 1;
+          unset['rejectionReasonCode'] = 1;
         } else if (to === 'pending') {
           unset['rejectionReason'] = 1;
+          unset['rejectionReasonCode'] = 1;
         } else if (REASON_REQUIRED.includes(to)) {
           set['rejectionReason'] = trimmed;
+          if (reasonCode) set['rejectionReasonCode'] = reasonCode;
+          else unset['rejectionReasonCode'] = 1;
         }
 
         // The state check and the write are one conditional update, so two admins deciding at the same moment
@@ -231,7 +248,11 @@ export function createDriverService(deps: { clock?: Clock } = {}): DriverService
             entity: 'driver_profile',
             entityId: before._id.toHexString(),
             oldValue: { kycStatus: before.kycStatus },
-            newValue: { kycStatus: to, ...(trimmed ? { reason: trimmed } : {}) },
+            newValue: {
+              kycStatus: to,
+              ...(trimmed ? { reason: trimmed } : {}),
+              ...(reasonCode ? { reasonCode } : {}),
+            },
           },
           { session },
         );

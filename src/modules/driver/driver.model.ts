@@ -8,7 +8,7 @@ import {
   paiseField,
   refField,
 } from '../../database/schema-conventions.js';
-import { KycStatus } from '../../types/enums.js';
+import { KycStatus, ReviewReasonCode } from '../../types/enums.js';
 import { MAX_REASON_LENGTH } from './kyc-status.js';
 
 /**
@@ -22,6 +22,8 @@ export interface DriverProfile {
   kycStatus: KycStatus;
   /** Why the driver was rejected or suspended. Shown to the driver. */
   rejectionReason?: string | undefined;
+  /** The stable code of the reason, so apps can show it in the driver's language. */
+  rejectionReasonCode?: ReviewReasonCode | undefined;
   approvedBy?: Types.ObjectId | undefined;
   approvedAt?: Date | undefined;
   totalRides: number;
@@ -40,6 +42,7 @@ const driverProfileSchema = createSchema(
     userId: { ...refField('users'), immutable: true },
     kycStatus: enumField(KycStatus, { default: 'incomplete' }),
     rejectionReason: { type: String, trim: true, maxlength: MAX_REASON_LENGTH },
+    rejectionReasonCode: enumField(ReviewReasonCode, { required: false }),
     approvedBy: refField('admins', { required: false }),
     approvedAt: { type: Date },
     totalRides: countField({ default: 0 }),

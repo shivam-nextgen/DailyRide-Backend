@@ -9,6 +9,10 @@ import { errorHandler } from './middlewares/error-handler.js';
 import { createHttpLogger } from './middlewares/http-logger.js';
 import { notFound } from './middlewares/not-found.js';
 import { createAuthenticate } from './middlewares/authenticate.js';
+import { createAuthenticateAdmin } from './middlewares/authenticate-admin.js';
+import { createAdminAuthService } from './modules/admin/admin-auth.service.js';
+import { createAdminTokenService } from './modules/admin/admin-token.js';
+import { createReviewService } from './modules/driver/review.service.js';
 import { createDocumentService, type DocumentService } from './modules/driver/document.service.js';
 import { createDriverService, type DriverService } from './modules/driver/driver.service.js';
 import { createProfileService, type ProfileService } from './modules/users/profile.service.js';
@@ -128,15 +132,22 @@ export function createApp(options: CreateAppOptions = {}): Express {
     });
   const authenticate = createAuthenticate({ accessTokens, revocations });
   const driverService = options.driverService ?? createDriverService();
+  const storage = options.objectStorage ?? getObjectStorage(env);
+  const encryptionKey = parseDataKey(env.DATA_ENCRYPTION_KEY);
   const documentService =
     options.documentService ??
     createDocumentService({
-      storage: options.objectStorage ?? getObjectStorage(env),
+      storage,
       scanner: options.malwareScanner ?? new NoopMalwareScanner(),
       driver: driverService,
-      encryptionKey: parseDataKey(env.DATA_ENCRYPTION_KEY),
+      encryptionKey,
       signedUrlTtlSeconds: env.STORAGE_SIGNED_URL_TTL,
     });
+  const adminTokens = createAdminTokenService({
+    secret: env.ADMIN_JWT_SECRET,
+    ttlSeconds: durationToSeconds(env.ADMIN_ACCESS_TTL),
+  });
+  const adminAuthService = createAdminAuthService({ tokens: adminTokens, limiter });
   mountRoutes(
     app,
     createRouteRegistry({
@@ -151,6 +162,24 @@ export function createApp(options: CreateAppOptions = {}): Express {
       },
       users: { profile: options.profileService ?? createProfileService(), authenticate },
       driver: { driver: driverService, authenticate },
+      adminAuth: {
+        service: adminAuthService,
+        authenticateAllowingPasswordChange: createAuthenticateAdmin(
+          { tokens: adminTokens },
+          { allowPasswordChangePending: true },
+        ),
+        limiter,
+        ipLimitPerMinute: env.AUTH_IP_LIMIT_PER_MINUTE,
+      },
+      driverReview: {
+        review: createReviewService({
+          storage,
+          driver: driverService,
+          encryptionKey,
+          signedUrlTtlSeconds: env.STORAGE_SIGNED_URL_TTL,
+        }),
+        authenticateAdmin: createAuthenticateAdmin({ tokens: adminTokens }),
+      },
       driverDocuments: {
         documents: documentService,
         authenticate,

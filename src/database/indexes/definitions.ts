@@ -306,4 +306,16 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
       ),
     ],
   },
+  {
+    version: 9,
+    description: 'Driver review queue: drivers by review status, oldest change first (C08)',
+    create: [
+      // Matches the queue's sort (oldest change first, then id), so a page is read from the index without sorting.
+      index('driverProfiles', 'kycStatus_updatedAt_id', {
+        kycStatus: asc,
+        updatedAt: asc,
+        _id: asc,
+      }),
+    ],
+  },
 ];

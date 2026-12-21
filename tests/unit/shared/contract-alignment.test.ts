@@ -6,6 +6,7 @@ import {
   BookingStatus,
   Gender,
   KycStatus,
+  ReviewReasonCode,
   Language,
   RideStatus,
   UserRole,
@@ -37,6 +38,7 @@ describe('shared primitives match openapi.yaml', () => {
     ['BookingPaymentStatus', BookingPaymentStatus],
     ['Gender', Gender],
     ['KycStatus', KycStatus],
+    ['ReviewReasonCode', ReviewReasonCode],
     ['Language', Language],
   ])('%s enum values are identical in code and contract', (name, definition) => {
     expect(schemas[name].enum).toEqual([...definition.values]);
