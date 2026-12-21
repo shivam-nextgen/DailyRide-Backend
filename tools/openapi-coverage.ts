@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { inertAuthDependencies } from '../src/modules/auth/auth.routes.js';
+import { inertUsersDependencies } from '../src/modules/users/users.routes.js';
 import { createRouteRegistry } from '../src/modules/index.js';
 import { listRoutes, toOpenApiPath, type RouteEntry } from '../src/modules/route-inventory.js';
 import { loadOpenApiFile } from './openapi-lint.js';
@@ -66,7 +67,11 @@ export function checkRouteCoverage(routes: readonly RouteEntry[], document: unkn
 
 function main(): void {
   const routes = listRoutes(
-    createRouteRegistry({ readinessChecks: [], auth: inertAuthDependencies() }),
+    createRouteRegistry({
+      readinessChecks: [],
+      auth: inertAuthDependencies(),
+      users: inertUsersDependencies(),
+    }),
   );
   const problems = checkRouteCoverage(routes, loadOpenApiFile());
   if (problems.length > 0) {

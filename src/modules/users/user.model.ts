@@ -6,15 +6,20 @@ import {
   enumField,
   lockFields,
 } from '../../database/schema-conventions.js';
-import { Language, UserRole, UserStatus } from '../../types/enums.js';
+import { Gender, Language, UserRole, UserStatus } from '../../types/enums.js';
 
 /**
  * A passenger or a driver. A mobile number belongs to exactly one account and one role (unique index
- * `mobile_unique`). Profile fields (email, gender, date of birth, photo) arrive with the profile tasks.
+ * `mobile_unique`). The profile photo arrives with the file-storage task (C07).
  */
 export interface User {
   role: UserRole;
   name?: string | undefined;
+  /** Not verified. Stored lowercase. */
+  email?: string | undefined;
+  gender?: Gender | undefined;
+  /** Date of birth as a UTC midnight date. */
+  dob?: Date | undefined;
   countryCode: '+91';
   /** E.164, for example +919876543210. Never changes. */
   mobile: string;
@@ -34,6 +39,9 @@ const userSchema = createSchema(
     // Never changes through the application (see lockFields below). immutable covers documents, lockFields covers queries.
     role: { ...enumField(UserRole), immutable: true },
     name: { type: String, trim: true, maxlength: 100 },
+    email: { type: String, trim: true, lowercase: true, maxlength: 254 },
+    gender: enumField(Gender, { required: false }),
+    dob: { type: Date },
     countryCode: { type: String, required: true, enum: ['+91'], default: '+91' },
     mobile: { type: String, required: true, immutable: true, match: /^\+91[6-9]\d{9}$/ },
     language: enumField(Language, { default: 'en' }),

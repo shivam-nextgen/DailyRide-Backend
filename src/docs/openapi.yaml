@@ -239,6 +239,99 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /users/me:
+    get:
+      operationId: getMyProfile
+      tags: [Users]
+      summary: Get my profile
+      description: |
+        The signed-in person's own profile. The person is taken from the access token, so there is no id to send and
+        nobody else's profile can be read. Roles: passenger, driver.
+        `profileComplete` is false until a name has been given.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The profile
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updateMyProfile
+      tags: [Users]
+      summary: Update my profile
+      description: |
+        Changes only the fields that are sent. `null` clears email, gender or dob; the name cannot be cleared.
+        At least one field is required. Role, mobile number, status and ratings cannot be changed here, and sending
+        them is a 422. Email is stored in lowercase and is not verified. Roles: passenger, driver.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: The updated profile
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /users/me/language:
+    put:
+      operationId: updateMyLanguage
+      tags: [Users]
+      summary: Change my language
+      description: 'Language of notifications and messages for the signed-in person. Roles: passenger, driver.'
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLanguageRequest'
+      responses:
+        '200':
+          description: The updated profile
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
     BearerAuth:
@@ -550,6 +643,109 @@ components:
           type: string
         data:
           type: object
+    Language:
+      type: string
+      enum: [en, hi, gu]
+    Gender:
+      type: string
+      enum: [male, female, other]
+    Profile:
+      type: object
+      required:
+        [
+          id,
+          role,
+          mobile,
+          name,
+          email,
+          gender,
+          dob,
+          language,
+          profileComplete,
+          ratingAvg,
+          ratingCount,
+          createdAt,
+        ]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        role:
+          $ref: '#/components/schemas/UserRole'
+        mobile:
+          type: string
+          pattern: '^\+91[6-9]\d{9}$'
+          description: The signed-in person's own number in E.164 form.
+        name:
+          type: [string, 'null']
+          maxLength: 100
+        email:
+          type: [string, 'null']
+          maxLength: 254
+        gender:
+          oneOf:
+            - $ref: '#/components/schemas/Gender'
+            - type: 'null'
+        dob:
+          type: [string, 'null']
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Date of birth, YYYY-MM-DD.
+        language:
+          $ref: '#/components/schemas/Language'
+        profileComplete:
+          type: boolean
+          description: False until a name has been given.
+        ratingAvg:
+          type: number
+          minimum: 0
+          maximum: 5
+        ratingCount:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+    ProfileResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Profile'
+    UpdateProfileRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Surrounding spaces are removed and runs of spaces become one. Letters of any script are fine.
+          examples: ['Asha Patel']
+        email:
+          type: [string, 'null']
+          maxLength: 254
+          examples: ['asha@example.com']
+        gender:
+          oneOf:
+            - $ref: '#/components/schemas/Gender'
+            - type: 'null'
+        dob:
+          type: [string, 'null']
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: A real date from 1900-01-01 up to today, YYYY-MM-DD.
+          examples: ['1994-08-17']
+    UpdateLanguageRequest:
+      type: object
+      required: [language]
+      additionalProperties: false
+      properties:
+        language:
+          $ref: '#/components/schemas/Language'
     HealthLiveResponse:
       type: object
       required: [success, message, data]

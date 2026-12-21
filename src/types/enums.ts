@@ -22,6 +22,9 @@ export type UserStatus = (typeof UserStatus.values)[number];
 
 export const Language = defineEnum(['en', 'hi', 'gu'] as const);
 export type Language = (typeof Language.values)[number];
+/** Optional profile field. Women-only rides (later task) depend on it, so it is a fixed list, not free text. */
+export const Gender = defineEnum(['male', 'female', 'other'] as const);
+export type Gender = (typeof Gender.values)[number];
 
 /** Whether a country, state or city can currently be used for rides. Catalog entries are never deleted. */
 export const ActivationStatus = defineEnum(['active', 'inactive'] as const);

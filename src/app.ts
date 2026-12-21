@@ -9,6 +9,7 @@ import { errorHandler } from './middlewares/error-handler.js';
 import { createHttpLogger } from './middlewares/http-logger.js';
 import { notFound } from './middlewares/not-found.js';
 import { createAuthenticate } from './middlewares/authenticate.js';
+import { createProfileService, type ProfileService } from './modules/users/profile.service.js';
 import { createRateLimiter } from './middlewares/rate-limit.js';
 import { requestContext } from './middlewares/request-context.js';
 import { createCors, createHelmet } from './middlewares/security.js';
@@ -44,6 +45,8 @@ export interface CreateAppOptions {
   loginService?: LoginService;
   /** Store of ended sessions. Defaults to Redis. Tests inject an in-memory one. */
   sessionRevocations?: SessionRevocations;
+  /** Replaces the profile service. For tests of other layers. */
+  profileService?: ProfileService;
 }
 
 /**
@@ -109,6 +112,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         },
       }),
     });
+  const authenticate = createAuthenticate({ accessTokens, revocations });
   mountRoutes(
     app,
     createRouteRegistry({
@@ -116,11 +120,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
       auth: {
         service: authService,
         login: loginService,
-        authenticate: createAuthenticate({ accessTokens, revocations }),
+        authenticate,
         limiter,
         ipLimitPerMinute: env.AUTH_IP_LIMIT_PER_MINUTE,
         refreshIpLimitPerMinute: env.REFRESH_IP_LIMIT_PER_MINUTE,
       },
+      users: { profile: options.profileService ?? createProfileService(), authenticate },
     }),
     env.API_PREFIX,
   );

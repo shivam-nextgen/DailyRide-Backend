@@ -158,6 +158,14 @@ MSG91 and Twilio adapters are not written yet. Selecting them stops the server a
 - Two sign-ins racing for a new number, even from the two apps, end with one account: the unique index lets one insert win and the other is judged against it.
 - `role` and `mobile` are immutable and locked in the model, so no update, replace, bulk write or `save()` in the application can change them. There is no role-switch endpoint. An admin correction will be a separate audited operation (task H02).
 
+### Profile
+
+- `GET /users/me` and `PUT /users/me` (name, email, gender, dob) and `PUT /users/me/language` work for the signed-in passenger or driver. The user comes from the access token. There is no user id in any path or body, so one person cannot read or change another's profile.
+- `PUT` changes only the fields that are sent. `null` clears email, gender or dob. The name cannot be cleared. At least one field is required. Unknown fields, including role, mobile, status and ratings, are a 422, so they cannot be set here.
+- Name: letters of any script, spaces folded, 1 to 100 characters, no control characters. Email: lowercased, not verified. Gender: `male`, `female` or `other`. Dob: `YYYY-MM-DD`, a real date from 1900-01-01 to today.
+- A blocked or deleted account gets 403 on these endpoints even with a valid token; an account that no longer exists gets 401.
+- Email and dob are redacted in logs.
+
 ## Model conventions
 
 Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:

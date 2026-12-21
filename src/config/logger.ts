@@ -14,6 +14,8 @@ const SENSITIVE_KEYS = [
   'access_token',
   'refresh_token',
   'fcm_token',
+  'email',
+  'dob',
   'authorization',
   'cookie',
   'secret',

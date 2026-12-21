@@ -88,6 +88,7 @@ describe('enums', () => {
         'ConfigVersionStatus',
         'Currency',
         'DocumentStatus',
+        'Gender',
         'GatewayPaymentStatus',
         'KycStatus',
         'Language',
