@@ -3,6 +3,11 @@ import { z } from 'zod';
 const DEV_JWT_ACCESS_SECRET = 'dev-only-access-secret-do-not-use-in-production-0001';
 const DEV_JWT_REFRESH_SECRET = 'dev-only-refresh-secret-do-not-use-in-production-0002';
 const DEV_ADMIN_JWT_SECRET = 'dev-only-admin-secret-do-not-use-in-production-0003';
+/** Development only: 32 bytes of base64. Production must set its own (see PRODUCTION_REQUIRED_SECRETS). */
+const DEV_DATA_ENCRYPTION_KEY = 'ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMzItYnl0ZXM=';
+function isValidDataKey(value: string): boolean {
+  return /^[A-Za-z0-9+/]{43}=$/.test(value) && Buffer.from(value, 'base64').length === 32;
+}
 const DEV_OTP_HASH_SECRET = 'dev-only-otp-hash-secret-do-not-use-in-production-0004';
 
 const MIN_SECRET_LENGTH = 32;
@@ -112,9 +117,19 @@ const rawEnvSchema = z.object({
 
   FCM_SERVICE_ACCOUNT_JSON: optionalString,
 
-  AWS_REGION: z.string().min(1).default('ap-south-1'),
-  S3_BUCKET: optionalString,
-  S3_SIGNED_URL_TTL: intFromString(30, 3600).default(300),
+  // Private file storage (KYC documents). `fake` keeps files in memory for development and tests.
+  STORAGE_PROVIDER: z.enum(['fake', 'r2']).default('fake'),
+  R2_ACCOUNT_ID: optionalString,
+  R2_ACCESS_KEY_ID: optionalString,
+  R2_SECRET_ACCESS_KEY: optionalString,
+  R2_BUCKET: optionalString,
+  /** Overrides the endpoint derived from R2_ACCOUNT_ID, for example the EU jurisdiction or a local S3 server. */
+  R2_ENDPOINT: z.preprocess(emptyToUndefined, z.url().optional()),
+  /** How long a download link for a stored file works. */
+  STORAGE_SIGNED_URL_TTL: intFromString(30, 3600).default(300),
+  DOCUMENT_UPLOAD_LIMIT_PER_HOUR: intFromString(1, 1000).default(20),
+  /** 32 random bytes as base64. Encrypts sensitive fields (document numbers) before they are stored. */
+  DATA_ENCRYPTION_KEY: optionalString,
 
   SWAGGER_ENABLED: z.preprocess(emptyToUndefined, booleanString.optional()),
   SENTRY_DSN: optionalString,
@@ -131,7 +146,7 @@ const PRODUCTION_REQUIRED_SECRETS = [
   'RAZORPAY_KEY_SECRET',
   'RAZORPAY_WEBHOOK_SECRET',
   'FCM_SERVICE_ACCOUNT_JSON',
-  'S3_BUCKET',
+  'DATA_ENCRYPTION_KEY',
 ] as const;
 
 const JWT_SECRET_KEYS = [
@@ -143,6 +158,30 @@ const JWT_SECRET_KEYS = [
 
 const envSchema = rawEnvSchema
   .superRefine((env, ctx) => {
+    // The key must be 32 bytes of base64 in every environment, so a bad key fails at startup, not at the first upload.
+    if (env.DATA_ENCRYPTION_KEY !== undefined && !isValidDataKey(env.DATA_ENCRYPTION_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DATA_ENCRYPTION_KEY'],
+        message: 'Must be 32 random bytes encoded as base64 (44 characters)',
+      });
+    }
+    if (env.STORAGE_PROVIDER === 'r2') {
+      for (const key of [
+        'R2_ACCOUNT_ID',
+        'R2_ACCESS_KEY_ID',
+        'R2_SECRET_ACCESS_KEY',
+        'R2_BUCKET',
+      ] as const) {
+        if (env[key] === undefined && !(key === 'R2_ACCOUNT_ID' && env.R2_ENDPOINT)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'Required when STORAGE_PROVIDER=r2',
+          });
+        }
+      }
+    }
     if (env.MONGODB_MIN_POOL_SIZE > env.MONGODB_MAX_POOL_SIZE) {
       ctx.addIssue({
         code: 'custom',
@@ -190,6 +229,13 @@ const envSchema = rawEnvSchema
       });
     }
 
+    if (env.STORAGE_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORAGE_PROVIDER'],
+        message: 'The fake storage is not allowed in production',
+      });
+    }
     if (env.SMS_PROVIDER === 'fake') {
       ctx.addIssue({
         code: 'custom',
@@ -206,6 +252,7 @@ const envSchema = rawEnvSchema
       JWT_REFRESH_SECRET: env.JWT_REFRESH_SECRET ?? DEV_JWT_REFRESH_SECRET,
       ADMIN_JWT_SECRET: env.ADMIN_JWT_SECRET ?? DEV_ADMIN_JWT_SECRET,
       OTP_HASH_SECRET: env.OTP_HASH_SECRET ?? DEV_OTP_HASH_SECRET,
+      DATA_ENCRYPTION_KEY: env.DATA_ENCRYPTION_KEY ?? DEV_DATA_ENCRYPTION_KEY,
       TRUST_PROXY: env.TRUST_PROXY ?? 0,
       // Quiet during tests unless a level is set explicitly.
       LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),

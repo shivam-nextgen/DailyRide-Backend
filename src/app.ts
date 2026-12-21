@@ -9,6 +9,7 @@ import { errorHandler } from './middlewares/error-handler.js';
 import { createHttpLogger } from './middlewares/http-logger.js';
 import { notFound } from './middlewares/not-found.js';
 import { createAuthenticate } from './middlewares/authenticate.js';
+import { createDocumentService, type DocumentService } from './modules/driver/document.service.js';
 import { createDriverService, type DriverService } from './modules/driver/driver.service.js';
 import { createProfileService, type ProfileService } from './modules/users/profile.service.js';
 import { createRateLimiter } from './middlewares/rate-limit.js';
@@ -25,7 +26,11 @@ import {
 import { createSessionService } from './modules/auth/session.service.js';
 import { createRouteRegistry, mountRoutes } from './modules/index.js';
 import { RedisRateLimiter, type RateLimiter } from './services/rate-limiter.js';
+import { NoopMalwareScanner, type MalwareScanner } from './services/malware-scan.js';
 import { getSmsProvider } from './services/sms/index.js';
+import { getObjectStorage } from './services/storage/index.js';
+import type { ObjectStorage } from './services/storage/object-storage.js';
+import { parseDataKey } from './utils/field-encryption.js';
 import { durationToSeconds } from './utils/duration.js';
 import type { SmsProvider } from './services/sms/sms-provider.js';
 
@@ -50,6 +55,12 @@ export interface CreateAppOptions {
   profileService?: ProfileService;
   /** Replaces the driver service. For tests of other layers. */
   driverService?: DriverService;
+  /** Private file storage. Defaults to the one chosen by STORAGE_PROVIDER. Tests inject the in-memory one. */
+  objectStorage?: ObjectStorage;
+  /** Checks uploads for malware. Defaults to none (files are stored as unscanned). */
+  malwareScanner?: MalwareScanner;
+  /** Replaces the document service. For tests of other layers. */
+  documentService?: DocumentService;
 }
 
 /**
@@ -116,6 +127,16 @@ export function createApp(options: CreateAppOptions = {}): Express {
       }),
     });
   const authenticate = createAuthenticate({ accessTokens, revocations });
+  const driverService = options.driverService ?? createDriverService();
+  const documentService =
+    options.documentService ??
+    createDocumentService({
+      storage: options.objectStorage ?? getObjectStorage(env),
+      scanner: options.malwareScanner ?? new NoopMalwareScanner(),
+      driver: driverService,
+      encryptionKey: parseDataKey(env.DATA_ENCRYPTION_KEY),
+      signedUrlTtlSeconds: env.STORAGE_SIGNED_URL_TTL,
+    });
   mountRoutes(
     app,
     createRouteRegistry({
@@ -129,7 +150,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
         refreshIpLimitPerMinute: env.REFRESH_IP_LIMIT_PER_MINUTE,
       },
       users: { profile: options.profileService ?? createProfileService(), authenticate },
-      driver: { driver: options.driverService ?? createDriverService(), authenticate },
+      driver: { driver: driverService, authenticate },
+      driverDocuments: {
+        documents: documentService,
+        authenticate,
+        limiter,
+        uploadsPerHour: env.DOCUMENT_UPLOAD_LIMIT_PER_HOUR,
+      },
     }),
     env.API_PREFIX,
   );

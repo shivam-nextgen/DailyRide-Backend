@@ -11,7 +11,12 @@ const goodProduction = {
   RAZORPAY_KEY_SECRET: 'razorpay-secret-value',
   RAZORPAY_WEBHOOK_SECRET: 'razorpay-webhook-value',
   FCM_SERVICE_ACCOUNT_JSON: '/secrets/firebase.json',
-  S3_BUCKET: 'dailyride-private',
+  DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  STORAGE_PROVIDER: 'r2',
+  R2_ACCOUNT_ID: 'abc123accountid',
+  R2_ACCESS_KEY_ID: 'r2-access-key',
+  R2_SECRET_ACCESS_KEY: 'r2-secret-access-key',
+  R2_BUCKET: 'dailyride-private',
   SMS_PROVIDER: 'msg91',
   TRUST_PROXY: '1',
 };
@@ -151,7 +156,8 @@ describe('parseEnv in production', () => {
         'RAZORPAY_KEY_SECRET',
         'RAZORPAY_WEBHOOK_SECRET',
         'FCM_SERVICE_ACCOUNT_JSON',
-        'S3_BUCKET',
+        'DATA_ENCRYPTION_KEY',
+        'STORAGE_PROVIDER',
         'TRUST_PROXY',
       ]),
     );
@@ -206,5 +212,95 @@ describe('getEnv', () => {
     process.env['PORT'] = 'not-a-port';
     resetEnvCache();
     expect(() => getEnv()).toThrow(EnvValidationError);
+  });
+});
+
+describe('file storage and encryption settings', () => {
+  const r2 = {
+    STORAGE_PROVIDER: 'r2',
+    R2_ACCOUNT_ID: 'abc123accountid',
+    R2_ACCESS_KEY_ID: 'key',
+    R2_SECRET_ACCESS_KEY: 'secret',
+    R2_BUCKET: 'bucket',
+  };
+
+  it('uses the in-memory storage, a development key and a 5 minute link by default', () => {
+    const env = parseEnv({ NODE_ENV: 'development' });
+    expect(env.STORAGE_PROVIDER).toBe('fake');
+    expect(env.STORAGE_SIGNED_URL_TTL).toBe(300);
+    expect(env.DOCUMENT_UPLOAD_LIMIT_PER_HOUR).toBe(20);
+    expect(Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64')).toHaveLength(32);
+  });
+
+  it('accepts a complete R2 configuration', () => {
+    const env = parseEnv({ NODE_ENV: 'development', ...r2 });
+    expect(env.STORAGE_PROVIDER).toBe('r2');
+    expect(env.R2_BUCKET).toBe('bucket');
+  });
+
+  it.each(['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'])(
+    'needs %s when R2 is chosen',
+    (missing) => {
+      expect(issuePaths({ NODE_ENV: 'development', ...r2, [missing]: undefined })).toEqual([
+        missing,
+      ]);
+    },
+  );
+
+  it('does not need the account id when a full endpoint is given', () => {
+    const { R2_ACCOUNT_ID: _omitted, ...rest } = r2;
+    const env = parseEnv({
+      NODE_ENV: 'development',
+      ...rest,
+      R2_ENDPOINT: 'https://abc.eu.r2.cloudflarestorage.com',
+    });
+    expect(env.R2_ENDPOINT).toBe('https://abc.eu.r2.cloudflarestorage.com');
+  });
+
+  it('refuses an endpoint that is not a URL', () => {
+    expect(issuePaths({ NODE_ENV: 'development', ...r2, R2_ENDPOINT: 'not a url' })).toEqual([
+      'R2_ENDPOINT',
+    ]);
+  });
+
+  it('refuses an unknown storage provider', () => {
+    expect(issuePaths({ NODE_ENV: 'development', STORAGE_PROVIDER: 's3' })).toEqual([
+      'STORAGE_PROVIDER',
+    ]);
+  });
+
+  it('refuses the in-memory storage in production', () => {
+    expect(issuePaths({ ...goodProduction, STORAGE_PROVIDER: 'fake' })).toEqual([
+      'STORAGE_PROVIDER',
+    ]);
+  });
+
+  it('needs the encryption key in production and no placeholder', () => {
+    expect(issuePaths({ ...goodProduction, DATA_ENCRYPTION_KEY: undefined })).toEqual([
+      'DATA_ENCRYPTION_KEY',
+    ]);
+  });
+
+  it.each([
+    ['too short', Buffer.alloc(16, 1).toString('base64')],
+    ['too long', Buffer.alloc(48, 1).toString('base64')],
+    ['not base64', '!'.repeat(44)],
+    ['a plain word', 'change_me'],
+  ])('refuses an encryption key that is %s, in any environment', (_name, key) => {
+    expect(issuePaths({ NODE_ENV: 'development', DATA_ENCRYPTION_KEY: key })).toEqual([
+      'DATA_ENCRYPTION_KEY',
+    ]);
+  });
+
+  it('bounds the link lifetime and the upload limit', () => {
+    expect(issuePaths({ NODE_ENV: 'development', STORAGE_SIGNED_URL_TTL: '10' })).toEqual([
+      'STORAGE_SIGNED_URL_TTL',
+    ]);
+    expect(issuePaths({ NODE_ENV: 'development', STORAGE_SIGNED_URL_TTL: '7200' })).toEqual([
+      'STORAGE_SIGNED_URL_TTL',
+    ]);
+    expect(issuePaths({ NODE_ENV: 'development', DOCUMENT_UPLOAD_LIMIT_PER_HOUR: '0' })).toEqual([
+      'DOCUMENT_UPLOAD_LIMIT_PER_HOUR',
+    ]);
   });
 });

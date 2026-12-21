@@ -1,0 +1,394 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { Types } from 'mongoose';
+import { getLogger } from '../../config/logger.js';
+import { inTransaction } from '../../database/transaction.js';
+import { AppError } from '../../errors/app-error.js';
+import type { MalwareScanner, ScanVerdict } from '../../services/malware-scan.js';
+import { StorageError, type ObjectStorage } from '../../services/storage/object-storage.js';
+import type { DocumentStatus, KycStatus } from '../../types/enums.js';
+import { systemClock, type Clock } from '../../utils/date.js';
+import { encryptField } from '../../utils/field-encryption.js';
+import {
+  detectImageType,
+  IMAGE_EXTENSIONS,
+  type AllowedImageType,
+} from '../../utils/image-type.js';
+import { runWithActor } from '../audit/actor.js';
+import {
+  DocumentTypeModel,
+  DriverDocumentModel,
+  type DocumentTypeDocument,
+  type DriverDocumentRecord,
+  type StoredFile,
+} from './document.model.js';
+import type { UploadDocumentFields } from './document.validation.js';
+import type { DriverService } from './driver.service.js';
+
+const DUPLICATE_KEY = 11000;
+const SCAN_TIMEOUT_MS = 15_000;
+/** A driver has a handful of document types, so this is far above any real list. It only bounds the query. */
+const LIST_LIMIT = 100;
+const SERVICE_UNAVAILABLE = 'Service temporarily unavailable. Please try again shortly.';
+
+/** The largest file accepted, in bytes. Also the limit enforced while the upload is read. */
+export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+
+export interface DocumentTypeView {
+  id: string;
+  code: string;
+  name: string;
+  isRequired: boolean;
+  hasExpiry: boolean;
+  hasNumber: boolean;
+  sortOrder: number;
+}
+
+export interface DriverDocumentView {
+  id: string;
+  documentTypeId: string;
+  documentTypeCode: string;
+  status: DocumentStatus;
+  rejectionReason: string | null;
+  /** `YYYY-MM-DD`. */
+  expiryDate: string | null;
+  /** For example `****1234`. The full number is never returned. */
+  documentNumberMasked: string | null;
+  /** Download links that stop working after `urlExpiresInSeconds`. */
+  frontUrl: string;
+  backUrl: string | null;
+  urlExpiresInSeconds: number;
+  uploadedAt: string;
+  reviewedAt: string | null;
+}
+
+export interface UploadDocumentInput {
+  userId: string;
+  fields: UploadDocumentFields;
+  front: Buffer;
+  back?: Buffer | undefined;
+}
+
+export interface DocumentService {
+  listTypes(userId: string): Promise<DocumentTypeView[]>;
+  upload(
+    input: UploadDocumentInput,
+  ): Promise<{ document: DriverDocumentView; submittedForReview: boolean }>;
+  list(userId: string): Promise<DriverDocumentView[]>;
+}
+
+export interface DocumentServiceDependencies {
+  storage: ObjectStorage;
+  scanner: MalwareScanner;
+  driver: DriverService;
+  /** DATA_ENCRYPTION_KEY, decoded. */
+  encryptionKey: Buffer;
+  signedUrlTtlSeconds: number;
+  clock?: Clock;
+}
+
+const fieldError = (path: string, message: string): AppError =>
+  new AppError('VALIDATION_ERROR', message, { errors: [{ path, message }] });
+
+const unavailable = (cause?: unknown): AppError =>
+  new AppError('SERVICE_UNAVAILABLE', SERVICE_UNAVAILABLE, {
+    retryAfterSeconds: 5,
+    ...(cause === undefined ? {} : { cause }),
+  });
+
+function toTypeView(type: DocumentTypeDocument): DocumentTypeView {
+  return {
+    id: type._id.toHexString(),
+    code: type.code,
+    name: type.name,
+    isRequired: type.isRequired,
+    hasExpiry: type.hasExpiry,
+    hasNumber: type.hasNumber,
+    sortOrder: type.sortOrder,
+  };
+}
+
+export function createDocumentService(deps: DocumentServiceDependencies): DocumentService {
+  const { storage, scanner, driver, encryptionKey } = deps;
+  const clock = deps.clock ?? systemClock;
+
+  async function view(doc: DriverDocumentRecord, code: string): Promise<DriverDocumentView> {
+    const ttl = deps.signedUrlTtlSeconds;
+    const [frontUrl, backUrl] = await Promise.all([
+      storage.getSignedUrl(doc.fileFront.key, { ttlSeconds: ttl }),
+      doc.fileBack
+        ? storage.getSignedUrl(doc.fileBack.key, { ttlSeconds: ttl })
+        : Promise.resolve(null),
+    ]);
+    return {
+      id: doc._id.toHexString(),
+      documentTypeId: doc.documentTypeId.toHexString(),
+      documentTypeCode: code,
+      status: doc.status,
+      rejectionReason: doc.rejectionReason ?? null,
+      expiryDate: doc.expiryDate ? doc.expiryDate.toISOString().slice(0, 10) : null,
+      documentNumberMasked: doc.documentNumberLast4 ? `****${doc.documentNumberLast4}` : null,
+      frontUrl,
+      backUrl,
+      urlExpiresInSeconds: ttl,
+      uploadedAt: doc.createdAt.toISOString(),
+      reviewedAt: doc.reviewedAt ? doc.reviewedAt.toISOString() : null,
+    };
+  }
+
+  async function scan(body: Buffer, contentType: string): Promise<ScanVerdict> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        scanner.scan({ body, contentType }),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error('Malware scan timed out'));
+          }, SCAN_TIMEOUT_MS);
+        }),
+      ]);
+    } catch (error) {
+      // Fail closed: a file that could not be checked is not stored.
+      getLogger().error({ err: error, scanner: scanner.name }, 'Malware scan failed');
+      throw unavailable(error);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function removeFiles(keys: readonly string[]): Promise<void> {
+    await Promise.all(
+      keys.map((key) =>
+        storage.delete(key).catch((error: unknown) => {
+          // A leftover file is harmless (private, unreferenced), so this must not turn a result into an error.
+          getLogger().warn({ err: error, key }, 'Could not remove a stored file');
+        }),
+      ),
+    );
+  }
+
+  /** When every required document is present, the driver goes into review. Only from the states a driver may submit from. */
+  async function submitIfComplete(userId: string, status: KycStatus): Promise<boolean> {
+    if (status !== 'incomplete' && status !== 'rejected') return false;
+    const driverId = new Types.ObjectId(userId);
+    const required = (await DocumentTypeModel.find({
+      appliesTo: 'driver',
+      isRequired: true,
+      isActive: true,
+    })
+      .select('_id')
+      .lean()) as unknown as { _id: Types.ObjectId }[];
+    // At most one current document exists per type, so this is as short as the list of types.
+    const current = (await DriverDocumentModel.find({
+      driverId,
+      status: { $in: ['pending', 'approved'] },
+    })
+      .select('documentTypeId')
+      .limit(LIST_LIMIT)
+      .lean()) as unknown as { documentTypeId: Types.ObjectId }[];
+    const present = new Set(current.map((doc) => doc.documentTypeId.toHexString()));
+    if (required.length === 0 || !required.every((type) => present.has(type._id.toHexString()))) {
+      return false;
+    }
+    try {
+      await runWithActor({ type: 'user', id: userId }, () =>
+        // `onlyFrom` makes sure the status did not change to something else (for example a suspension) meanwhile.
+        driver.transitionKycStatus({ userId, to: 'pending', onlyFrom: ['incomplete', 'rejected'] }),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'CONFLICT') return false;
+      // The upload itself succeeded. The next upload checks again, so this is logged and not shown as a failure.
+      getLogger().error({ err: error, userId }, 'Could not submit the driver for review');
+      return false;
+    }
+  }
+
+  return {
+    async listTypes(userId) {
+      await driver.getVerificationStatus(userId); // the caller must be a registered, active driver
+      const types = (await DocumentTypeModel.find({ appliesTo: 'driver', isActive: true })
+        .sort({ sortOrder: 1, code: 1 })
+        .limit(LIST_LIMIT)
+        .lean()) as unknown as DocumentTypeDocument[];
+      return types.map(toTypeView);
+    },
+
+    async upload({ userId, fields, front, back }) {
+      const { kycStatus } = await driver.getVerificationStatus(userId);
+
+      const type = (await DocumentTypeModel.findOne({
+        _id: fields.document_type_id,
+        appliesTo: 'driver',
+        isActive: true,
+      }).lean()) as unknown as DocumentTypeDocument | null;
+      if (!type) throw fieldError('document_type_id', 'Unknown document type');
+
+      // The fields that this type needs, and only those.
+      if (type.hasExpiry && !fields.expiry_date)
+        throw fieldError('expiry_date', 'The expiry date is required');
+      if (!type.hasExpiry && fields.expiry_date) {
+        throw fieldError('expiry_date', 'This document has no expiry date');
+      }
+      if (type.hasNumber && !fields.document_number) {
+        throw fieldError('document_number', 'The document number is required');
+      }
+      if (!type.hasNumber && fields.document_number) {
+        throw fieldError('document_number', 'This document has no number');
+      }
+
+      // What the files really are comes from their bytes. The declared type and file name are ignored.
+      const files: { field: string; body: Buffer; contentType: AllowedImageType }[] = [];
+      for (const [field, body] of [
+        ['file_front', front],
+        ['file_back', back],
+      ] as const) {
+        if (!body) continue;
+        const contentType = detectImageType(body);
+        if (!contentType) throw fieldError(field, 'Only JPEG, PNG or WebP images are accepted');
+        files.push({ field, body, contentType });
+      }
+
+      const driverId = new Types.ObjectId(userId);
+      const approved = await DriverDocumentModel.exists({
+        driverId,
+        documentTypeId: type._id,
+        status: 'approved',
+      });
+      if (approved) {
+        throw new AppError(
+          'CONFLICT',
+          'This document is already approved. Contact support to change it.',
+        );
+      }
+
+      // Check every file before anything is stored.
+      const scannerName = scanner.name;
+      let scanStatus: 'clean' | 'skipped' = 'skipped';
+      for (const file of files) {
+        const verdict = await scan(file.body, file.contentType);
+        if (verdict.status === 'infected') {
+          getLogger().warn(
+            { userId, scanner: scannerName, signature: verdict.signature },
+            'Upload rejected: malware',
+          );
+          throw fieldError(file.field, 'The file was rejected by the security check');
+        }
+        if (verdict.status === 'clean') scanStatus = 'clean';
+      }
+      const scannedAt = clock.now();
+
+      // Store the files under names made here, never from the client's file name.
+      const stored: StoredFile[] = [];
+      const keys: string[] = [];
+      try {
+        for (const file of files) {
+          const key = `kyc/${userId}/${randomUUID()}.${IMAGE_EXTENSIONS[file.contentType]}`;
+          await storage.put({ key, body: file.body, contentType: file.contentType });
+          keys.push(key);
+          stored.push({
+            key,
+            contentType: file.contentType,
+            sizeBytes: file.body.length,
+            sha256: createHash('sha256').update(file.body).digest('hex'),
+          });
+        }
+      } catch (error) {
+        await removeFiles(keys);
+        throw error instanceof StorageError ? unavailable(error) : error;
+      }
+
+      const [fileFront, fileBack] = stored;
+      if (!fileFront) throw new Error('The front file was not stored');
+      let replacedKeys: string[] = [];
+      let created: DriverDocumentRecord;
+      try {
+        created = await inTransaction(async (session) => {
+          // A document that is still waiting for review is replaced by the new one.
+          const previous = (await DriverDocumentModel.findOne({
+            driverId,
+            documentTypeId: type._id,
+            status: 'pending',
+          })
+            .session(session)
+            .lean()) as unknown as DriverDocumentRecord | null;
+          if (previous) {
+            const removed = await DriverDocumentModel.deleteOne(
+              { _id: previous._id, status: 'pending' },
+              { session },
+            );
+            // A reviewer decided on it a moment ago: do not replace a decision.
+            if (removed.deletedCount !== 1) {
+              throw new AppError('CONFLICT', 'This document was just reviewed. Try again.');
+            }
+            replacedKeys = [
+              previous.fileFront.key,
+              ...(previous.fileBack ? [previous.fileBack.key] : []),
+            ];
+          }
+          const [doc] = await DriverDocumentModel.create(
+            [
+              {
+                driverId,
+                documentTypeId: type._id,
+                ...(fields.document_number
+                  ? {
+                      documentNumberEncrypted: encryptField(
+                        encryptionKey,
+                        fields.document_number,
+                        `driverDocuments.documentNumber:${userId}`,
+                      ),
+                      documentNumberLast4: fields.document_number.slice(-4),
+                    }
+                  : {}),
+                fileFront,
+                ...(fileBack ? { fileBack } : {}),
+                ...(fields.expiry_date
+                  ? { expiryDate: new Date(`${fields.expiry_date}T00:00:00.000Z`) }
+                  : {}),
+                status: 'pending',
+                scan: { status: scanStatus, scanner: scannerName, scannedAt },
+              },
+            ],
+            { session },
+          );
+          if (!doc) throw new Error('The document was not created');
+          return doc.toObject() as unknown as DriverDocumentRecord;
+        });
+      } catch (error) {
+        await removeFiles(keys);
+        if ((error as { code?: number }).code === DUPLICATE_KEY) {
+          // Two uploads of the same document raced and the other one won.
+          throw new AppError(
+            'CONFLICT',
+            'Another upload of this document is in progress. Try again.',
+          );
+        }
+        throw error;
+      }
+
+      await removeFiles(replacedKeys);
+      const submittedForReview = await submitIfComplete(userId, kycStatus);
+      getLogger().info(
+        { userId, documentType: type.code, replaced: replacedKeys.length > 0, submittedForReview },
+        'Driver document uploaded',
+      );
+      return { document: await view(created, type.code), submittedForReview };
+    },
+
+    async list(userId) {
+      await driver.getVerificationStatus(userId);
+      const docs = (await DriverDocumentModel.find({ driverId: new Types.ObjectId(userId) })
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(LIST_LIMIT)
+        .lean()) as unknown as DriverDocumentRecord[];
+      if (docs.length === 0) return [];
+      const types = (await DocumentTypeModel.find({
+        _id: { $in: [...new Set(docs.map((d) => d.documentTypeId.toHexString()))] },
+      }).lean()) as unknown as DocumentTypeDocument[];
+      const codes = new Map(types.map((t) => [t._id.toHexString(), t.code]));
+      return Promise.all(
+        docs.map((doc) => view(doc, codes.get(doc.documentTypeId.toHexString()) ?? 'UNKNOWN')),
+      );
+    },
+  };
+}

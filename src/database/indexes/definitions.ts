@@ -285,4 +285,25 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
       index('userDevices', 'fcmToken_sparse', { fcmToken: asc }, { sparse: true }),
     ],
   },
+  {
+    version: 8,
+    description:
+      'Driver documents: document type codes, one current document per driver and type (C07)',
+    create: [
+      index('documentTypes', 'code_unique', { code: asc }, unique),
+      // The list shown to the driver: active types of one kind in display order.
+      index('documentTypes', 'appliesTo_isActive_sortOrder', {
+        appliesTo: asc,
+        isActive: asc,
+        sortOrder: asc,
+      }),
+      // At most one pending or approved document per driver and type. Rejected and expired ones stay as history.
+      index(
+        'driverDocuments',
+        'driverId_documentTypeId_current_unique',
+        { driverId: asc, documentTypeId: asc },
+        { unique: true, partialFilterExpression: { status: { $in: ['pending', 'approved'] } } },
+      ),
+    ],
+  },
 ];

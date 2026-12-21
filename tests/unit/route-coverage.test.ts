@@ -10,6 +10,7 @@ import {
   type RegisteredRouter,
 } from '../../src/modules/index.js';
 import { inertAuthDependencies } from '../../src/modules/auth/auth.routes.js';
+import { inertDriverDocumentsDependencies } from '../../src/modules/driver/document.routes.js';
 import { inertDriverDependencies } from '../../src/modules/driver/driver.routes.js';
 import { inertUsersDependencies } from '../../src/modules/users/users.routes.js';
 import { listRoutes, toOpenApiPath } from '../../src/modules/route-inventory.js';
@@ -24,6 +25,7 @@ const baseRegistry = () =>
     auth: inertAuthDependencies(),
     users: inertUsersDependencies(),
     driver: inertDriverDependencies(),
+    driverDocuments: inertDriverDocumentsDependencies(),
   });
 const doc = () => structuredClone(loadOpenApiFile()) as Record<string, any>;
 
@@ -40,6 +42,9 @@ describe('route inventory', () => {
       { method: 'POST', path: '/auth/refresh-token', scope: 'api' },
       { method: 'POST', path: '/auth/send-otp', scope: 'api' },
       { method: 'POST', path: '/auth/verify-otp', scope: 'api' },
+      { method: 'GET', path: '/driver/document-types', scope: 'api' },
+      { method: 'GET', path: '/driver/documents', scope: 'api' },
+      { method: 'POST', path: '/driver/documents', scope: 'api' },
       { method: 'POST', path: '/driver/register', scope: 'api' },
       { method: 'GET', path: '/driver/verification-status', scope: 'api' },
       { method: 'GET', path: '/users/me', scope: 'api' },
@@ -112,6 +117,9 @@ describe('contract coverage', () => {
       { method: 'PUT', path: '/users/me/language', scope: 'api' },
       { method: 'POST', path: '/driver/register', scope: 'api' },
       { method: 'GET', path: '/driver/verification-status', scope: 'api' },
+      { method: 'GET', path: '/driver/document-types', scope: 'api' },
+      { method: 'GET', path: '/driver/documents', scope: 'api' },
+      { method: 'POST', path: '/driver/documents', scope: 'api' },
     ]);
   });
 
@@ -137,6 +145,8 @@ describe('contract coverage', () => {
     const routes = listRoutes([extra('api', (r) => r.get('/bookings/:id', ok))]);
     const problems = checkRouteCoverage(routes, document);
     expect(problems).toEqual([
+      'Stale documentation: GET /api/v1/driver/document-types is in openapi.yaml but no route implements it',
+      'Stale documentation: GET /api/v1/driver/documents is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/driver/verification-status is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/users/me is in openapi.yaml but no route implements it',
       'Stale documentation: GET /health is in openapi.yaml but no route implements it',
@@ -145,6 +155,7 @@ describe('contract coverage', () => {
       'Stale documentation: POST /api/v1/auth/refresh-token is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/send-otp is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/verify-otp is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/driver/documents is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/driver/register is in openapi.yaml but no route implements it',
       'Stale documentation: PUT /api/v1/users/me is in openapi.yaml but no route implements it',
       'Stale documentation: PUT /api/v1/users/me/language is in openapi.yaml but no route implements it',

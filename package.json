@@ -36,6 +36,8 @@
     "service-area:build": "node --import tsx tools/build-service-area.ts",
     "seed:service-areas": "node --use-system-ca --import tsx tools/seed-service-areas.ts",
     "seed:city-configs": "node --use-system-ca --import tsx tools/seed-city-configs.ts",
+    "seed:document-types": "node --use-system-ca --import tsx tools/seed-document-types.ts",
+    "storage:check": "node --use-system-ca --import tsx tools/storage-check.ts",
     "city-config": "node --use-system-ca --import tsx tools/city-config.ts"
   },
   "repository": {
@@ -49,6 +51,7 @@
     "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
+    "@types/multer": "2.3.0",
     "@types/node": "24.19.5",
     "@types/supertest": "7.2.1",
     "@types/swagger-ui-express": "4.1.8",
@@ -66,6 +69,8 @@
     "typescript-eslint": "8.76.0"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1194.0",
+    "@aws-sdk/s3-request-presigner": "3.1194.0",
     "cors": "2.8.6",
     "express": "5.3.0",
     "express-rate-limit": "8.7.6",
@@ -73,6 +78,7 @@
     "ioredis": "6.2.0",
     "jose": "6.3.1",
     "mongoose": "9.13.6",
+    "multer": "2.5.0",
     "pino": "10.4.0",
     "pino-http": "11.0.0",
     "swagger-ui-express": "5.0.1",

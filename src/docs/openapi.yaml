@@ -410,6 +410,122 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /driver/document-types:
+    get:
+      operationId: listDriverDocumentTypes
+      tags: [Driver]
+      summary: List the documents a driver must upload
+      description: |
+        The active document types for drivers, in display order. `isRequired` types must all be uploaded before the
+        review starts. `hasExpiry` types need an `expiry_date`, `hasNumber` types need a `document_number`.
+        The driver must have registered (`POST /driver/register`). Roles: driver.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The document types
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTypesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /driver/documents:
+    get:
+      operationId: listMyDriverDocuments
+      tags: [Driver]
+      summary: List my uploaded documents
+      description: |
+        The signed-in driver's documents, newest first (at most 100), including rejected and expired ones as
+        history. `frontUrl` and `backUrl` are private download links that stop working after `urlExpiresInSeconds`;
+        ask again for a new link instead of saving them. The document number is never returned in full.
+        Roles: driver.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The documents
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverDocumentsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: uploadDriverDocument
+      tags: [Driver]
+      summary: Upload a KYC document
+      description: |
+        Uploads one document as `multipart/form-data`. Files: `file_front` (required) and `file_back` (optional),
+        each a JPEG, PNG or WebP image of at most 5 MB. The type is found from the file's own bytes; the file name
+        and the declared type are ignored. Files are checked for malware, then stored privately.
+        Text fields: `document_type_id`, plus `expiry_date` (`YYYY-MM-DD`, in the future) and/or `document_number`
+        when the type asks for them (see `GET /driver/document-types`). Unknown fields are refused.
+        A document that is still pending for the same type is replaced by the new one. An approved document is not
+        replaced (409). When the last required document is uploaded, a driver whose status is `incomplete` or
+        `rejected` moves to `pending` and `submittedForReview` is true.
+        Limited per driver (default 20 uploads an hour, 429 `RATE_LIMITED`). Roles: driver.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadDriverDocumentRequest'
+            encoding:
+              file_front:
+                contentType: image/jpeg, image/png, image/webp
+              file_back:
+                contentType: image/jpeg, image/png, image/webp
+      responses:
+        '201':
+          description: The document was stored and is waiting for review
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadDriverDocumentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The document is already approved, or another upload of it is in progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
     BearerAuth:
@@ -896,6 +1012,149 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DriverVerificationStatus'
+    DocumentStatus:
+      type: string
+      enum: [pending, approved, rejected, expired]
+    DocumentType:
+      type: object
+      required: [id, code, name, isRequired, hasExpiry, hasNumber, sortOrder]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        code:
+          type: string
+          examples: [DRIVING_LICENCE]
+        name:
+          type: string
+        isRequired:
+          type: boolean
+        hasExpiry:
+          type: boolean
+          description: An `expiry_date` must be sent with the upload.
+        hasNumber:
+          type: boolean
+          description: A `document_number` must be sent with the upload.
+        sortOrder:
+          type: integer
+          minimum: 0
+    DocumentTypesResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentType'
+    DriverDocument:
+      type: object
+      required:
+        - id
+        - documentTypeId
+        - documentTypeCode
+        - status
+        - rejectionReason
+        - expiryDate
+        - documentNumberMasked
+        - frontUrl
+        - backUrl
+        - urlExpiresInSeconds
+        - uploadedAt
+        - reviewedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        documentTypeId:
+          $ref: '#/components/schemas/ObjectId'
+        documentTypeCode:
+          type: string
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+        rejectionReason:
+          type: [string, 'null']
+          maxLength: 500
+        expiryDate:
+          type: [string, 'null']
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        documentNumberMasked:
+          type: [string, 'null']
+          pattern: '^\*{4}[A-Z0-9]{1,4}$'
+          description: Only the last four characters, for example `****2345`.
+        frontUrl:
+          type: string
+          format: uri
+          description: Private download link. Works until `urlExpiresInSeconds` have passed.
+        backUrl:
+          type: [string, 'null']
+          format: uri
+        urlExpiresInSeconds:
+          type: integer
+          minimum: 1
+        uploadedAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type: [string, 'null']
+          format: date-time
+    DriverDocumentsResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DriverDocument'
+    UploadDriverDocumentRequest:
+      type: object
+      required: [document_type_id, file_front]
+      additionalProperties: false
+      properties:
+        document_type_id:
+          $ref: '#/components/schemas/ObjectId'
+        document_number:
+          type: string
+          description: Letters and digits (spaces and dashes are ignored), 4 to 32 characters. Stored encrypted.
+          examples: ['GJ05 20110012345']
+        expiry_date:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: The last valid day, `YYYY-MM-DD`. Must be in the future and within 50 years.
+        file_front:
+          type: string
+          format: binary
+          description: JPEG, PNG or WebP, at most 5 MB.
+        file_back:
+          type: string
+          format: binary
+          description: Optional. JPEG, PNG or WebP, at most 5 MB.
+    UploadDriverDocumentResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          allOf:
+            - $ref: '#/components/schemas/DriverDocument'
+            - type: object
+              required: [submittedForReview]
+              properties:
+                submittedForReview:
+                  type: boolean
+                  description: True when this upload completed the required documents and started the review.
     HealthLiveResponse:
       type: object
       required: [success, message, data]

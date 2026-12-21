@@ -4,6 +4,8 @@ import { createApp } from '../../src/app.js';
 import { createLogger } from '../../src/config/logger.js';
 import type { AuthService } from '../../src/modules/auth/auth.service.js';
 import type { SessionRevocations } from '../../src/modules/auth/session-revocations.js';
+import type { MalwareScanner } from '../../src/services/malware-scan.js';
+import type { ObjectStorage } from '../../src/services/storage/object-storage.js';
 import type { RateLimiter } from '../../src/services/rate-limiter.js';
 import type { SmsProvider } from '../../src/services/sms/sms-provider.js';
 import type { ReadinessCheck } from '../../src/modules/health/health.routes.js';
@@ -31,6 +33,8 @@ export interface TestAppOptions {
   smsProvider?: SmsProvider;
   authService?: AuthService;
   sessionRevocations?: SessionRevocations;
+  objectStorage?: ObjectStorage;
+  malwareScanner?: MalwareScanner;
 }
 
 /** Express app with test configuration and a silent logger. Does not listen on a port. */
@@ -43,5 +47,7 @@ export function createTestApp(options: TestAppOptions = {}): Express {
     ...(options.smsProvider ? { smsProvider: options.smsProvider } : {}),
     ...(options.authService ? { authService: options.authService } : {}),
     ...(options.sessionRevocations ? { sessionRevocations: options.sessionRevocations } : {}),
+    ...(options.objectStorage ? { objectStorage: options.objectStorage } : {}),
+    ...(options.malwareScanner ? { malwareScanner: options.malwareScanner } : {}),
   });
 }

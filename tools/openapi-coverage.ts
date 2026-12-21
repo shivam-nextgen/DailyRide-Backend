@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { inertAuthDependencies } from '../src/modules/auth/auth.routes.js';
+import { inertDriverDocumentsDependencies } from '../src/modules/driver/document.routes.js';
 import { inertDriverDependencies } from '../src/modules/driver/driver.routes.js';
 import { inertUsersDependencies } from '../src/modules/users/users.routes.js';
 import { createRouteRegistry } from '../src/modules/index.js';
@@ -73,6 +74,7 @@ function main(): void {
       auth: inertAuthDependencies(),
       users: inertUsersDependencies(),
       driver: inertDriverDependencies(),
+      driverDocuments: inertDriverDocumentsDependencies(),
     }),
   );
   const problems = checkRouteCoverage(routes, loadOpenApiFile());

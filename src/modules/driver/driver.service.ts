@@ -37,6 +37,11 @@ export interface KycTransitionInput {
   to: KycStatus;
   /** Required for `rejected` and `suspended`. */
   reason?: string | undefined;
+  /**
+   * Only move the driver if the current state is one of these (as well as being a state the arrow allows). A caller
+   * that decided from a status it read earlier uses this, so a change made in between is not overridden.
+   */
+  onlyFrom?: readonly KycStatus[] | undefined;
 }
 
 export interface DriverService {
@@ -153,7 +158,7 @@ export function createDriverService(deps: { clock?: Clock } = {}): DriverService
       };
     },
 
-    async transitionKycStatus({ userId, to, reason }) {
+    async transitionKycStatus({ userId, to, reason, onlyFrom }) {
       const actor = requireActor();
       const trimmed = reason?.trim();
       if (REASON_REQUIRED.includes(to)) {
@@ -195,7 +200,12 @@ export function createDriverService(deps: { clock?: Clock } = {}): DriverService
         // The state check and the write are one conditional update, so two admins deciding at the same moment
         // cannot both succeed, and nobody can skip a state.
         const before = (await DriverProfileModel.findOneAndUpdate(
-          { userId: driverId, kycStatus: { $in: allowedPredecessors(to) } },
+          {
+            userId: driverId,
+            kycStatus: {
+              $in: allowedPredecessors(to).filter((from) => !onlyFrom || onlyFrom.includes(from)),
+            },
+          },
           {
             $set: set,
             ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}),
