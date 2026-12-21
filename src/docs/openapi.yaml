@@ -421,6 +421,14 @@ paths:
         The driver must have registered (`POST /driver/register`). Roles: driver.
       security:
         - BearerAuth: []
+      parameters:
+        - name: applies_to
+          in: query
+          description: "`driver` (default) for the driver's own documents, `vehicle` for the documents of a vehicle."
+          schema:
+            type: string
+            enum: [driver, vehicle]
+            default: driver
       responses:
         '200':
           description: The document types
@@ -821,6 +829,470 @@ paths:
           required: true
           schema:
             $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectRequest'
+      responses:
+        '200':
+          description: The document is rejected
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDecisionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The document was already reviewed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /driver/vehicle-types:
+    get:
+      operationId: listVehicleTypes
+      tags: [Driver]
+      summary: List the vehicle types a driver can register
+      description: |
+        Only switched-on types are listed. Bike stays off until its legal approval, so it is not listed and cannot be
+        registered. `maxPassengerSeats` never counts the driver; a bike always has 1. Roles: driver (registered).
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The vehicle types
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleTypesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /driver/vehicles:
+    get:
+      operationId: listMyVehicles
+      tags: [Driver]
+      summary: List my vehicles
+      description: "The signed-in driver's vehicles, oldest first (at most 5). Roles: driver (registered)."
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The vehicles
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehiclesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: addVehicle
+      tags: [Driver]
+      summary: Add a vehicle
+      description: |
+        Registers a vehicle with status `incomplete`. Upload its documents (`GET /driver/document-types?applies_to=vehicle`)
+        with `POST /driver/vehicles/{vehicleId}/documents`; when all required ones are there it goes to review
+        (`pending`). The registration number is normalised (`GJ 05 AB 1234` becomes `GJ05AB1234`) and must be unique:
+        a number that is already registered gives 409. `passenger_seats` is what the driver declares (the driver is not
+        counted; a bike has exactly 1). The reviewer sets the verified number when approving. A switched-off type
+        (Bike until its legal approval) gives 422. At most 5 vehicles per driver (409). The first vehicle becomes the
+        default. Roles: driver (registered).
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVehicleRequest'
+      responses:
+        '201':
+          description: The vehicle was added
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The registration number is already registered, or the driver has 5 vehicles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /driver/vehicles/{vehicleId}:
+    get:
+      operationId: getMyVehicle
+      tags: [Driver]
+      summary: Get one of my vehicles
+      description: "Another driver's vehicle answers 404, like one that does not exist. Roles: driver (registered)."
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VehicleIdParam'
+      responses:
+        '200':
+          description: The vehicle
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updateMyVehicle
+      tags: [Driver]
+      summary: Change one of my vehicles
+      description: |
+        Only the fields sent change. Colour, air conditioning and `is_default: true` can always change. Make, model,
+        year, registration number and seats only while the vehicle is `incomplete` or `rejected`; in review or after
+        approval they answer 409. Roles: driver (registered).
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VehicleIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVehicleRequest'
+      responses:
+        '200':
+          description: The updated vehicle
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: A key field cannot change in this status, or the registration number is already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /driver/vehicles/{vehicleId}/documents:
+    post:
+      operationId: uploadVehicleDocument
+      tags: [Driver]
+      summary: Upload a document of one of my vehicles
+      description: |
+        Like `POST /driver/documents` (same files, limits and checks), for one vehicle of the signed-in driver and a
+        document type with `appliesTo: vehicle` (RC, insurance, PUC, photo). When the last required document of the
+        vehicle arrives, an `incomplete` or `rejected` vehicle goes to review and `submittedForReview` is true.
+        Another driver's vehicle answers 404. Roles: driver (registered).
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VehicleIdParam'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadDriverDocumentRequest'
+            encoding:
+              file_front:
+                contentType: image/jpeg, image/png, image/webp
+              file_back:
+                contentType: image/jpeg, image/png, image/webp
+      responses:
+        '201':
+          description: The document was stored and is waiting for review
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadDriverDocumentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The document is already approved, or another upload of it is in progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/vehicles:
+    get:
+      operationId: adminListVehicles
+      tags: [Admin]
+      summary: List vehicles by review status
+      description: Vehicles with the given status (default `pending`), oldest change first. Needs `vehicles.review`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/VehicleStatus'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: One page of vehicles
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewVehicleListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/vehicles/{vehicleId}:
+    get:
+      operationId: adminGetVehicle
+      tags: [Admin]
+      summary: Get a vehicle with its documents
+      description: |
+        The vehicle, its owner and its documents with private links and full numbers. Looking is written to the audit
+        log. `typeIsActive` false means the type is switched off (Bike before its legal approval) and the vehicle
+        cannot be approved. Needs `vehicles.review`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VehicleIdParam'
+      responses:
+        '200':
+          description: The vehicle
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewVehicleDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/vehicles/{vehicleId}/approve:
+    post:
+      operationId: adminApproveVehicle
+      tags: [Admin]
+      summary: Approve a vehicle with its verified seats
+      description: |
+        Moves a `pending` vehicle to `approved`. `passenger_seats` is the number the reviewer verified on the RC; it
+        becomes `passengerSeatCapacity`, the only number rides use. It may not exceed the type's maximum, and a bike is
+        always 1 (422). Every required vehicle document must be approved and not expired, and the type must be switched
+        on (409 otherwise, and nothing changes). Audited. Needs `vehicles.review`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VehicleIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveVehicleRequest'
+      responses:
+        '200':
+          description: The vehicle is approved
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Not in review, a document is not in order, or the vehicle type is switched off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/vehicles/{vehicleId}/reject:
+    post:
+      operationId: adminRejectVehicle
+      tags: [Admin]
+      summary: Reject a vehicle
+      description: Moves a `pending` vehicle to `rejected` with a reason code and note. Audited. Needs `vehicles.review`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/VehicleIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectRequest'
+      responses:
+        '200':
+          description: The vehicle is rejected
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The vehicle is not in review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/vehicle-documents/{documentId}/approve:
+    post:
+      operationId: adminApproveVehicleDocument
+      tags: [Admin]
+      summary: Approve a vehicle document
+      description: Like the driver documents, for a vehicle's document. Needs `vehicles.review`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      responses:
+        '200':
+          description: The document is approved
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDecisionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The document was already reviewed, or it has expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/vehicle-documents/{documentId}/reject:
+    post:
+      operationId: adminRejectVehicleDocument
+      tags: [Admin]
+      summary: Reject a vehicle document
+      description: |
+        Like the driver documents, for a vehicle's document. A vehicle in review is rejected too, with the same
+        reason, so the replacement upload puts it back in review; `vehicleStatus` shows the result. Needs
+        `vehicles.review`.
+      security:
+        - AdminBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
       requestBody:
         required: true
         content:
@@ -1397,6 +1869,7 @@ components:
         - id
         - documentTypeId
         - documentTypeCode
+        - vehicleId
         - status
         - rejectionReason
         - rejectionReasonCode
@@ -1414,6 +1887,11 @@ components:
           $ref: '#/components/schemas/ObjectId'
         documentTypeCode:
           type: string
+        vehicleId:
+          oneOf:
+            - $ref: '#/components/schemas/ObjectId'
+            - type: 'null'
+          description: The vehicle the document belongs to. Null for the driver's own documents.
         status:
           $ref: '#/components/schemas/DocumentStatus'
         rejectionReason:
@@ -1787,6 +2265,8 @@ components:
             - rejectionReasonCode
             - reviewedAt
             - driverKycStatus
+            - vehicleId
+            - vehicleStatus
           properties:
             id:
               $ref: '#/components/schemas/ObjectId'
@@ -1805,6 +2285,287 @@ components:
               format: date-time
             driverKycStatus:
               $ref: '#/components/schemas/KycStatus'
+            vehicleId:
+              oneOf:
+                - $ref: '#/components/schemas/ObjectId'
+                - type: 'null'
+            vehicleStatus:
+              oneOf:
+                - $ref: '#/components/schemas/VehicleStatus'
+                - type: 'null'
+    VehicleStatus:
+      type: string
+      enum: [incomplete, pending, approved, rejected, suspended]
+    VehicleTypeView:
+      type: object
+      required: [code, name, maxPassengerSeats]
+      properties:
+        code:
+          $ref: '#/components/schemas/VehicleTypeCode'
+        name:
+          type: string
+        maxPassengerSeats:
+          type: integer
+          minimum: 1
+          maximum: 8
+          description: Passenger seats at most. The driver is not counted. A bike is always 1.
+    VehicleTypesResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleTypeView'
+    Vehicle:
+      type: object
+      required:
+        - id
+        - vehicleTypeCode
+        - make
+        - model
+        - color
+        - year
+        - plateNumber
+        - declaredPassengerSeats
+        - passengerSeatCapacity
+        - acAvailable
+        - status
+        - rejectionReason
+        - rejectionReasonCode
+        - approvedAt
+        - isDefault
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        vehicleTypeCode:
+          $ref: '#/components/schemas/VehicleTypeCode'
+        make:
+          type: string
+        model:
+          type: string
+        color:
+          type: string
+        year:
+          type: integer
+        plateNumber:
+          type: string
+          pattern: '^[A-Z0-9]{4,15}$'
+          examples: [GJ05AB1234]
+        declaredPassengerSeats:
+          type: integer
+          minimum: 1
+          description: What the driver declared.
+        passengerSeatCapacity:
+          type: [integer, 'null']
+          minimum: 1
+          description: The verified number, set when the vehicle is approved. The only number rides use.
+        acAvailable:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/VehicleStatus'
+        rejectionReason:
+          type: [string, 'null']
+        rejectionReasonCode:
+          oneOf:
+            - $ref: '#/components/schemas/ReviewReasonCode'
+            - type: 'null'
+        approvedAt:
+          type: [string, 'null']
+          format: date-time
+        isDefault:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    VehicleResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Vehicle'
+    VehiclesResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/Vehicle'
+    CreateVehicleRequest:
+      type: object
+      required: [vehicle_type_code, make, model, color, year, plate_number, passenger_seats]
+      additionalProperties: false
+      properties:
+        vehicle_type_code:
+          $ref: '#/components/schemas/VehicleTypeCode'
+        make:
+          type: string
+          minLength: 1
+          maxLength: 50
+          examples: [Maruti Suzuki]
+        model:
+          type: string
+          minLength: 1
+          maxLength: 50
+          examples: [Swift]
+        color:
+          type: string
+          minLength: 1
+          maxLength: 30
+        year:
+          type: integer
+          minimum: 1980
+          description: Model year, at most next year.
+        plate_number:
+          type: string
+          maxLength: 20
+          description: Indian registration number, any common spelling (GJ 05 AB 1234, 22BH1234AA).
+        passenger_seats:
+          type: integer
+          minimum: 1
+          maximum: 8
+          description: Passenger seats, the driver not counted. A bike has exactly 1.
+        ac_available:
+          type: boolean
+    UpdateVehicleRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        make:
+          type: string
+          minLength: 1
+          maxLength: 50
+        model:
+          type: string
+          minLength: 1
+          maxLength: 50
+        color:
+          type: string
+          minLength: 1
+          maxLength: 30
+        year:
+          type: integer
+          minimum: 1980
+        plate_number:
+          type: string
+          maxLength: 20
+        passenger_seats:
+          type: integer
+          minimum: 1
+          maximum: 8
+        ac_available:
+          type: boolean
+        is_default:
+          type: boolean
+          const: true
+          description: Make this the default vehicle. The previous default stops being one.
+    ApproveVehicleRequest:
+      type: object
+      required: [passenger_seats]
+      additionalProperties: false
+      properties:
+        passenger_seats:
+          type: integer
+          minimum: 1
+          description: The passenger seats verified on the registration certificate. A bike is always 1.
+    ReviewVehicleItem:
+      allOf:
+        - $ref: '#/components/schemas/Vehicle'
+        - type: object
+          required: [driverId, driverName, driverMobile]
+          properties:
+            driverId:
+              $ref: '#/components/schemas/ObjectId'
+            driverName:
+              type: [string, 'null']
+            driverMobile:
+              type: [string, 'null']
+    ReviewVehicleListResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [items, pagination]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReviewVehicleItem'
+            pagination:
+              $ref: '#/components/schemas/PaginationMeta'
+    ReviewVehicleDetailResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [vehicle, driver, documents]
+          properties:
+            vehicle:
+              allOf:
+                - $ref: '#/components/schemas/Vehicle'
+                - type: object
+                  required: [driverId, maxPassengerSeats, typeIsActive]
+                  properties:
+                    driverId:
+                      $ref: '#/components/schemas/ObjectId'
+                    maxPassengerSeats:
+                      type: integer
+                      minimum: 1
+                    typeIsActive:
+                      type: boolean
+            driver:
+              type: object
+              required: [id, name, mobile, dob, language, status]
+              properties:
+                id:
+                  $ref: '#/components/schemas/ObjectId'
+                name:
+                  type: [string, 'null']
+                mobile:
+                  type: string
+                dob:
+                  type: [string, 'null']
+                language:
+                  $ref: '#/components/schemas/Language'
+                status:
+                  type: string
+                  enum: [active, blocked, deleted]
+            documents:
+              type: array
+              maxItems: 100
+              items:
+                $ref: '#/components/schemas/ReviewDocument'
     HealthLiveResponse:
       type: object
       required: [success, message, data]
@@ -1868,6 +2629,18 @@ components:
         minimum: 1
         maximum: 100
         default: 20
+    VehicleIdParam:
+      name: vehicleId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ObjectId'
+    DocumentIdParam:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ObjectId'
     CursorParam:
       name: cursor
       in: query

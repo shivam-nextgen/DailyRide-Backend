@@ -6,11 +6,13 @@ import {
   type Response,
 } from 'express';
 import multer, { MulterError } from 'multer';
+import { z } from 'zod';
 import { AppError } from '../../errors/app-error.js';
 import { requireUserRole } from '../../middlewares/authorize.js';
 import { createRouteLimit } from '../../middlewares/rate-limit.js';
 import { validate } from '../../middlewares/validate.js';
 import { InMemoryRateLimiter, type RateLimiter } from '../../services/rate-limiter.js';
+import { idSchema } from '../../types/ids.js';
 import { successBody } from '../../utils/response.js';
 import { uploadDocumentFieldsSchema, type UploadDocumentFields } from './document.validation.js';
 import { MAX_DOCUMENT_BYTES, type DocumentService } from './document.service.js';
@@ -25,6 +27,11 @@ export interface DriverDocumentsRouterDependencies {
 }
 
 const FILE_FIELDS = ['file_front', 'file_back'] as const;
+
+const typesQuerySchema = z
+  .object({ applies_to: z.enum(['driver', 'vehicle']).default('driver') })
+  .strict();
+const vehicleParamsSchema = z.object({ vehicleId: idSchema<'Vehicle'>() });
 
 /** Two files plus room for the text fields and the multipart framing. Nothing larger is read. */
 const MAX_REQUEST_BYTES = FILE_FIELDS.length * MAX_DOCUMENT_BYTES + 64 * 1024;
@@ -120,55 +127,82 @@ export function createDriverDocumentsRouter({
   const driversOnly = requireUserRole('driver');
   const fieldsSchema = uploadDocumentFieldsSchema();
 
-  router.get('/driver/document-types', authenticate, driversOnly, async (req, res) => {
-    res.status(200).json(successBody(await documents.listTypes(currentUserId(req.auth)), 'OK'));
-  });
-
+  router.get(
+    '/driver/document-types',
+    authenticate,
+    driversOnly,
+    validate({ query: typesQuerySchema }),
+    async (req, res) => {
+      const { applies_to: appliesTo } = req.query as unknown as z.output<typeof typesQuerySchema>;
+      res
+        .status(200)
+        .json(successBody(await documents.listTypes(currentUserId(req.auth), appliesTo), 'OK'));
+    },
+  );
   router.get('/driver/documents', authenticate, driversOnly, async (req, res) => {
     res.status(200).json(successBody(await documents.list(currentUserId(req.auth)), 'OK'));
   });
+
+  const uploadLimit = createRouteLimit(limiter, {
+    name: 'driver-document-upload',
+    limit: uploadsPerHour,
+    windowSeconds: 3600,
+    key: (req) => currentUserId(req.auth),
+  });
+
+  /** One handler for both: the driver's own documents and the documents of one of their vehicles. */
+  const handleUpload: RequestHandler = async (req, res) => {
+    const files = (req.files ?? {}) as Partial<
+      Record<(typeof FILE_FIELDS)[number], Express.Multer.File[]>
+    >;
+    const front = files.file_front?.[0];
+    if (!front) {
+      throw new AppError('VALIDATION_ERROR', 'The front of the document is required.', {
+        errors: [{ path: 'file_front', message: 'The front of the document is required' }],
+      });
+    }
+    const result = await documents.upload({
+      userId: currentUserId(req.auth),
+      fields: req.body as UploadDocumentFields,
+      front: front.buffer,
+      back: files.file_back?.[0]?.buffer,
+      vehicleId: req.params['vehicleId'] as string | undefined,
+    });
+    res
+      .status(201)
+      .json(
+        successBody(
+          { ...result.document, submittedForReview: result.submittedForReview },
+          'Document uploaded',
+        ),
+      );
+  };
 
   router.post(
     '/driver/documents',
     limitRequestSize,
     authenticate,
     driversOnly,
-    createRouteLimit(limiter, {
-      name: 'driver-document-upload',
-      limit: uploadsPerHour,
-      windowSeconds: 3600,
-      key: (req) => currentUserId(req.auth),
-    }),
+    uploadLimit,
     readUpload,
     plainFields,
     validate({ body: fieldsSchema }),
-    async (req, res) => {
-      const files = (req.files ?? {}) as Partial<
-        Record<(typeof FILE_FIELDS)[number], Express.Multer.File[]>
-      >;
-      const front = files.file_front?.[0];
-      if (!front) {
-        throw new AppError('VALIDATION_ERROR', 'The front of the document is required.', {
-          errors: [{ path: 'file_front', message: 'The front of the document is required' }],
-        });
-      }
-      const result = await documents.upload({
-        userId: currentUserId(req.auth),
-        fields: req.body as UploadDocumentFields,
-        front: front.buffer,
-        back: files.file_back?.[0]?.buffer,
-      });
-      res
-        .status(201)
-        .json(
-          successBody(
-            { ...result.document, submittedForReview: result.submittedForReview },
-            'Document uploaded',
-          ),
-        );
-    },
+    handleUpload,
   );
 
+  router.post(
+    '/driver/vehicles/:vehicleId/documents',
+    limitRequestSize,
+    authenticate,
+    driversOnly,
+    // The id is checked before the body is read, so a malformed path costs nothing.
+    validate({ params: vehicleParamsSchema }),
+    uploadLimit,
+    readUpload,
+    plainFields,
+    validate({ body: fieldsSchema }),
+    handleUpload,
+  );
   return router;
 }
 

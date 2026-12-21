@@ -14,6 +14,7 @@ import { inertAdminAuthDependencies } from '../../src/modules/admin/admin-auth.r
 import { inertDriverReviewDependencies } from '../../src/modules/driver/review.routes.js';
 import { inertDriverDocumentsDependencies } from '../../src/modules/driver/document.routes.js';
 import { inertDriverDependencies } from '../../src/modules/driver/driver.routes.js';
+import { inertVehicleDependencies } from '../../src/modules/vehicles/vehicle.routes.js';
 import { inertUsersDependencies } from '../../src/modules/users/users.routes.js';
 import { listRoutes, toOpenApiPath } from '../../src/modules/route-inventory.js';
 import { createTestApp } from '../support/fixtures.js';
@@ -30,6 +31,7 @@ const baseRegistry = () =>
     driverDocuments: inertDriverDocumentsDependencies(),
     adminAuth: inertAdminAuthDependencies(),
     driverReview: inertDriverReviewDependencies(),
+    vehicles: inertVehicleDependencies(),
   });
 const doc = () => structuredClone(loadOpenApiFile()) as Record<string, any>;
 
@@ -50,6 +52,12 @@ describe('route inventory', () => {
       { method: 'GET', path: '/admin/drivers/:userId', scope: 'api' },
       { method: 'POST', path: '/admin/drivers/:userId/approve', scope: 'api' },
       { method: 'POST', path: '/admin/drivers/:userId/reject', scope: 'api' },
+      { method: 'POST', path: '/admin/vehicle-documents/:documentId/approve', scope: 'api' },
+      { method: 'POST', path: '/admin/vehicle-documents/:documentId/reject', scope: 'api' },
+      { method: 'GET', path: '/admin/vehicles', scope: 'api' },
+      { method: 'GET', path: '/admin/vehicles/:vehicleId', scope: 'api' },
+      { method: 'POST', path: '/admin/vehicles/:vehicleId/approve', scope: 'api' },
+      { method: 'POST', path: '/admin/vehicles/:vehicleId/reject', scope: 'api' },
       { method: 'POST', path: '/auth/logout', scope: 'api' },
       { method: 'POST', path: '/auth/refresh-token', scope: 'api' },
       { method: 'POST', path: '/auth/send-otp', scope: 'api' },
@@ -58,6 +66,12 @@ describe('route inventory', () => {
       { method: 'GET', path: '/driver/documents', scope: 'api' },
       { method: 'POST', path: '/driver/documents', scope: 'api' },
       { method: 'POST', path: '/driver/register', scope: 'api' },
+      { method: 'GET', path: '/driver/vehicle-types', scope: 'api' },
+      { method: 'GET', path: '/driver/vehicles', scope: 'api' },
+      { method: 'POST', path: '/driver/vehicles', scope: 'api' },
+      { method: 'GET', path: '/driver/vehicles/:vehicleId', scope: 'api' },
+      { method: 'PUT', path: '/driver/vehicles/:vehicleId', scope: 'api' },
+      { method: 'POST', path: '/driver/vehicles/:vehicleId/documents', scope: 'api' },
       { method: 'GET', path: '/driver/verification-status', scope: 'api' },
       { method: 'GET', path: '/users/me', scope: 'api' },
       { method: 'PUT', path: '/users/me', scope: 'api' },
@@ -140,6 +154,18 @@ describe('contract coverage', () => {
       { method: 'POST', path: '/admin/drivers/{userId}/reject', scope: 'api' },
       { method: 'POST', path: '/admin/driver-documents/{documentId}/approve', scope: 'api' },
       { method: 'POST', path: '/admin/driver-documents/{documentId}/reject', scope: 'api' },
+      { method: 'GET', path: '/driver/vehicle-types', scope: 'api' },
+      { method: 'GET', path: '/driver/vehicles', scope: 'api' },
+      { method: 'POST', path: '/driver/vehicles', scope: 'api' },
+      { method: 'GET', path: '/driver/vehicles/{vehicleId}', scope: 'api' },
+      { method: 'PUT', path: '/driver/vehicles/{vehicleId}', scope: 'api' },
+      { method: 'POST', path: '/driver/vehicles/{vehicleId}/documents', scope: 'api' },
+      { method: 'GET', path: '/admin/vehicles', scope: 'api' },
+      { method: 'GET', path: '/admin/vehicles/{vehicleId}', scope: 'api' },
+      { method: 'POST', path: '/admin/vehicles/{vehicleId}/approve', scope: 'api' },
+      { method: 'POST', path: '/admin/vehicles/{vehicleId}/reject', scope: 'api' },
+      { method: 'POST', path: '/admin/vehicle-documents/{documentId}/approve', scope: 'api' },
+      { method: 'POST', path: '/admin/vehicle-documents/{documentId}/reject', scope: 'api' },
     ]);
   });
 
@@ -167,8 +193,13 @@ describe('contract coverage', () => {
     expect(problems).toEqual([
       'Stale documentation: GET /api/v1/admin/drivers is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/admin/drivers/{userId} is in openapi.yaml but no route implements it',
+      'Stale documentation: GET /api/v1/admin/vehicles is in openapi.yaml but no route implements it',
+      'Stale documentation: GET /api/v1/admin/vehicles/{vehicleId} is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/driver/document-types is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/driver/documents is in openapi.yaml but no route implements it',
+      'Stale documentation: GET /api/v1/driver/vehicle-types is in openapi.yaml but no route implements it',
+      'Stale documentation: GET /api/v1/driver/vehicles is in openapi.yaml but no route implements it',
+      'Stale documentation: GET /api/v1/driver/vehicles/{vehicleId} is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/driver/verification-status is in openapi.yaml but no route implements it',
       'Stale documentation: GET /api/v1/users/me is in openapi.yaml but no route implements it',
       'Stale documentation: GET /health is in openapi.yaml but no route implements it',
@@ -179,12 +210,19 @@ describe('contract coverage', () => {
       'Stale documentation: POST /api/v1/admin/driver-documents/{documentId}/reject is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/admin/drivers/{userId}/approve is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/admin/drivers/{userId}/reject is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/admin/vehicle-documents/{documentId}/approve is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/admin/vehicle-documents/{documentId}/reject is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/admin/vehicles/{vehicleId}/approve is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/admin/vehicles/{vehicleId}/reject is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/logout is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/refresh-token is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/send-otp is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/auth/verify-otp is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/driver/documents is in openapi.yaml but no route implements it',
       'Stale documentation: POST /api/v1/driver/register is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/driver/vehicles is in openapi.yaml but no route implements it',
+      'Stale documentation: POST /api/v1/driver/vehicles/{vehicleId}/documents is in openapi.yaml but no route implements it',
+      'Stale documentation: PUT /api/v1/driver/vehicles/{vehicleId} is in openapi.yaml but no route implements it',
       'Stale documentation: PUT /api/v1/users/me is in openapi.yaml but no route implements it',
       'Stale documentation: PUT /api/v1/users/me/language is in openapi.yaml but no route implements it',
     ]);

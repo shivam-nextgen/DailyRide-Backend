@@ -319,12 +319,7 @@ describe('GET /driver/document-types', () => {
   it('hides inactive types and vehicle types', async () => {
     const driver = await registeredDriver();
     await DocumentTypeModel.updateOne({ code: 'GOVERNMENT_ID' }, { $set: { isActive: false } });
-    await DocumentTypeModel.create({
-      code: 'VEHICLE_RC',
-      name: 'RC',
-      appliesTo: 'vehicle',
-      isRequired: true,
-    });
+    // The vehicle types are seeded (C09) and must not be offered here.
     const res = await request(server).get('/api/v1/driver/document-types').set(auth(driver));
     expect(res.body.data.map((t: any) => t.code)).toEqual(['DRIVING_LICENCE']);
   });
@@ -335,8 +330,18 @@ describe('GET /driver/document-types', () => {
       { $set: { name: 'Licence (edited)', isRequired: false } },
     );
     const second = await seedDocumentTypes();
-    expect(second).toEqual({ created: [], existing: ['DRIVING_LICENCE', 'GOVERNMENT_ID'] });
-    expect(await DocumentTypeModel.countDocuments()).toBe(2);
+    expect(second).toEqual({
+      created: [],
+      existing: [
+        'DRIVING_LICENCE',
+        'GOVERNMENT_ID',
+        'VEHICLE_RC',
+        'VEHICLE_INSURANCE',
+        'VEHICLE_PUC',
+        'VEHICLE_PHOTO',
+      ],
+    });
+    expect(await DocumentTypeModel.countDocuments()).toBe(6);
     expect(await DocumentTypeModel.findOne({ code: 'DRIVING_LICENCE' }).lean()).toMatchObject({
       name: 'Licence (edited)',
       isRequired: false,
@@ -635,12 +640,7 @@ describe('POST /driver/documents: what is checked about the request', () => {
     const driver = await registeredDriver();
     await DocumentTypeModel.updateOne({ code: 'GOVERNMENT_ID' }, { $set: { isActive: false } });
     expect((await uploadId(driver)).status).toBe(422);
-    const vehicle = await DocumentTypeModel.create({
-      code: 'VEHICLE_RC',
-      name: 'RC',
-      appliesTo: 'vehicle',
-      isRequired: true,
-    });
+    const vehicle = (await DocumentTypeModel.findOne({ code: 'VEHICLE_RC' }))!;
     expect(
       (await upload(driver, { typeId: vehicle._id.toHexString(), number: null, expiry: null }))
         .status,

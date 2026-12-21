@@ -3,7 +3,12 @@ import { getLogger } from '../../config/logger.js';
 import { inTransaction } from '../../database/transaction.js';
 import { AppError } from '../../errors/app-error.js';
 import type { ObjectStorage } from '../../services/storage/object-storage.js';
-import type { DocumentStatus, KycStatus, ReviewReasonCode } from '../../types/enums.js';
+import type {
+  DocumentStatus,
+  KycStatus,
+  ReviewReasonCode,
+  VehicleStatus,
+} from '../../types/enums.js';
 import {
   buildPageMeta,
   toSkipLimit,
@@ -24,6 +29,7 @@ import {
 import { DriverProfileModel, type DriverProfileDocument } from './driver.model.js';
 import type { DriverProfileView, DriverService } from './driver.service.js';
 import { reasonText } from './review-reasons.js';
+import type { VehicleService, VehicleView } from '../vehicles/vehicle.service.js';
 
 /** A driver has a handful of document types, so this is far above any real list. It only bounds the query. */
 const DOCUMENT_LIMIT = 100;
@@ -76,6 +82,25 @@ export interface DocumentDecisionView {
   reviewedAt: string;
   /** The driver's status after this decision (a rejection can send a driver in review back to `rejected`). */
   driverKycStatus: KycStatus;
+  /** Set for a vehicle's document. */
+  vehicleId: string | null;
+  /** The vehicle's status after this decision, for a vehicle's document. */
+  vehicleStatus: VehicleStatus | null;
+}
+
+/** Whose document a decision is about: the driver's own, or one of a vehicle. Each needs its own permission. */
+export type DocumentScope = 'driver' | 'vehicle';
+
+export interface ReviewVehicleItem extends VehicleView {
+  driverId: string;
+  driverName: string | null;
+  driverMobile: string | null;
+}
+
+export interface ReviewVehicleDetail {
+  vehicle: VehicleView & { driverId: string; maxPassengerSeats: number; typeIsActive: boolean };
+  driver: UserForAdmin;
+  documents: ReviewDocumentView[];
 }
 
 export interface RejectInput {
@@ -93,11 +118,22 @@ export interface ReviewService {
   rejectDocument(documentId: string, input: RejectInput): Promise<DocumentDecisionView>;
   approveDriver(userId: string): Promise<DriverProfileView>;
   rejectDriver(userId: string, input: RejectInput): Promise<DriverProfileView>;
+  listVehicles(input: { status: VehicleStatus; page: PageQuery }): Promise<{
+    items: ReviewVehicleItem[];
+    pagination: PageMeta;
+  }>;
+  getVehicle(vehicleId: string): Promise<ReviewVehicleDetail>;
+  approveVehicleDocument(documentId: string): Promise<DocumentDecisionView>;
+  rejectVehicleDocument(documentId: string, input: RejectInput): Promise<DocumentDecisionView>;
+  /** `passengerSeats` is the number the reviewer verified on the registration certificate. */
+  approveVehicle(vehicleId: string, passengerSeats: number): Promise<VehicleView>;
+  rejectVehicle(vehicleId: string, input: RejectInput): Promise<VehicleView>;
 }
 
 export interface ReviewServiceDependencies {
   storage: ObjectStorage;
   driver: DriverService;
+  vehicles: VehicleService;
   /** DATA_ENCRYPTION_KEY, decoded. */
   encryptionKey: Buffer;
   signedUrlTtlSeconds: number;
@@ -106,6 +142,7 @@ export interface ReviewServiceDependencies {
 
 const noDriver = (): AppError => new AppError('NOT_FOUND', 'Driver not found.');
 const noDocument = (): AppError => new AppError('NOT_FOUND', 'Document not found.');
+const noVehicle = (): AppError => new AppError('NOT_FOUND', 'Vehicle not found.');
 
 /**
  * The review of drivers by admins. Every function must run inside an audit actor (the `actorContext`
@@ -120,7 +157,7 @@ const noDocument = (): AppError => new AppError('NOT_FOUND', 'Document not found
  *   happen in one transaction, so a document rejected at the same moment cannot slip through.
  */
 export function createReviewService(deps: ReviewServiceDependencies): ReviewService {
-  const { storage, driver, encryptionKey } = deps;
+  const { storage, driver, vehicles, encryptionKey } = deps;
   const clock = deps.clock ?? systemClock;
 
   function admin(): string {
@@ -179,6 +216,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
   async function decide(
     documentId: string,
     decision: { to: 'approved' } | { to: 'rejected'; input: RejectInput },
+    scope: DocumentScope,
   ): Promise<DocumentDecisionView> {
     const adminId = admin();
     const now = clock.now();
@@ -187,7 +225,13 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     return inTransaction(async (session) => {
       const rejected = decision.to === 'rejected' ? decision.input : undefined;
       const text = rejected ? reasonText(rejected.code, rejected.note) : undefined;
-      const filter: Record<string, unknown> = { _id: id, status: 'pending' };
+      // A driver document is never decided through the vehicle routes (and the reverse): they need other permissions.
+      const vehicleFilter = scope === 'vehicle' ? { $ne: null } : null;
+      const filter: Record<string, unknown> = {
+        _id: id,
+        status: 'pending',
+        vehicleId: vehicleFilter,
+      };
       // A document that expired before it was approved cannot be approved. The last valid day is still valid.
       if (decision.to === 'approved') {
         filter['$or'] = [
@@ -208,7 +252,10 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
       ).lean()) as unknown as DriverDocumentRecord | null;
 
       if (!before) {
-        const existing = (await DriverDocumentModel.findById(id)
+        const existing = (await DriverDocumentModel.findOne({
+          _id: id,
+          vehicleId: vehicleFilter,
+        })
           .session(session)
           .select('status expiryDate')
           .lean()) as { status: DocumentStatus } | null;
@@ -237,6 +284,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
           newValue: {
             status: decision.to,
             driverId: userId,
+            ...(before.vehicleId ? { vehicleId: before.vehicleId.toHexString() } : {}),
             documentType: type?.code ?? 'UNKNOWN',
             ...(rejected && text ? { reasonCode: rejected.code, reason: text } : {}),
           },
@@ -245,7 +293,24 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
       );
 
       let driverStatus = await currentStatus(before.driverId, session);
-      if (decision.to === 'rejected' && driverStatus === 'pending' && rejected && text) {
+      let vehicleStatus: VehicleStatus | null = null;
+      if (scope === 'vehicle' && before.vehicleId) {
+        const vehicleId = before.vehicleId.toHexString();
+        vehicleStatus = (await vehicles.getForReview(vehicleId))?.status ?? null;
+        // Same idea as for drivers: a vehicle in review with a rejected document is rejected too, so that the
+        // replacement upload puts it back in review.
+        if (decision.to === 'rejected' && vehicleStatus === 'pending' && rejected && text) {
+          const updated = await vehicles.transitionStatus({
+            vehicleId,
+            to: 'rejected',
+            reason: `${type?.name ?? 'Document'}: ${text}`.slice(0, 500),
+            reasonCode: rejected.code,
+            session,
+            onlyFrom: ['pending'],
+          });
+          vehicleStatus = updated.status;
+        }
+      } else if (decision.to === 'rejected' && driverStatus === 'pending' && rejected && text) {
         await driver.transitionKycStatus({
           userId,
           to: 'rejected',
@@ -265,6 +330,8 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
         rejectionReasonCode: rejected?.code ?? null,
         reviewedAt: now.toISOString(),
         driverKycStatus: driverStatus ?? 'incomplete',
+        vehicleId: before.vehicleId ? before.vehicleId.toHexString() : null,
+        vehicleStatus,
       };
     });
   }
@@ -273,9 +340,10 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
   async function approvalProblems(
     userId: Types.ObjectId,
     session: ClientSession,
+    vehicleId?: Types.ObjectId,
   ): Promise<string[]> {
     const required = (await DocumentTypeModel.find({
-      appliesTo: 'driver',
+      appliesTo: vehicleId ? 'vehicle' : 'driver',
       isRequired: true,
       isActive: true,
     })
@@ -285,6 +353,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
       .lean()) as unknown as DocumentTypeDocument[];
     const approved = (await DriverDocumentModel.find({
       driverId: userId,
+      vehicleId: vehicleId ?? null,
       documentTypeId: { $in: required.map((type) => type._id) },
       status: 'approved',
     })
@@ -300,6 +369,41 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
         problems.push(`${type.name} has expired`);
     }
     return problems;
+  }
+
+  /** The reviewer's view of documents: type, links that expire, the full number and the scan result. */
+  async function reviewDocuments(
+    docs: (DriverDocumentRecord & { documentNumberEncrypted?: string })[],
+    userId: string,
+  ): Promise<ReviewDocumentView[]> {
+    const types = (await DocumentTypeModel.find({
+      _id: { $in: [...new Set(docs.map((doc) => doc.documentTypeId.toHexString()))] },
+    }).lean()) as unknown as DocumentTypeDocument[];
+    const byId = new Map(types.map((type) => [type._id.toHexString(), type]));
+    return Promise.all(
+      docs.map(async (doc): Promise<ReviewDocumentView> => {
+        const type = byId.get(doc.documentTypeId.toHexString());
+        const links = await documentLinks(doc);
+        return {
+          id: doc._id.toHexString(),
+          documentTypeId: doc.documentTypeId.toHexString(),
+          documentTypeCode: type?.code ?? 'UNKNOWN',
+          documentTypeName: type?.name ?? 'Unknown document',
+          status: doc.status,
+          rejectionReason: doc.rejectionReason ?? null,
+          rejectionReasonCode: doc.rejectionReasonCode ?? null,
+          expiryDate: doc.expiryDate ? doc.expiryDate.toISOString().slice(0, 10) : null,
+          documentNumber: readNumber(doc, userId),
+          frontUrl: links.front,
+          backUrl: links.back,
+          urlExpiresInSeconds: deps.signedUrlTtlSeconds,
+          scan: { status: doc.scan.status, scanner: doc.scan.scanner },
+          uploadedAt: doc.createdAt.toISOString(),
+          reviewedAt: doc.reviewedAt ? doc.reviewedAt.toISOString() : null,
+          reviewedBy: doc.reviewedBy ? doc.reviewedBy.toHexString() : null,
+        };
+      }),
+    );
   }
 
   return {
@@ -341,16 +445,11 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
       const user = await getUserForAdmin(userId);
       if (!profile || !user) throw noDriver();
 
-      const docs = (await DriverDocumentModel.find({ driverId })
+      const docs = (await DriverDocumentModel.find({ driverId, vehicleId: null })
         .select('+documentNumberEncrypted')
         .sort({ createdAt: -1, _id: -1 })
         .limit(DOCUMENT_LIMIT)
         .lean()) as unknown as (DriverDocumentRecord & { documentNumberEncrypted?: string })[];
-      const types = (await DocumentTypeModel.find({
-        _id: { $in: [...new Set(docs.map((doc) => doc.documentTypeId.toHexString()))] },
-      }).lean()) as unknown as DocumentTypeDocument[];
-      const byId = new Map(types.map((type) => [type._id.toHexString(), type]));
-
       // Looking at a driver's identity documents and numbers is recorded: who saw whose, and when.
       await recordAudit({
         action: 'driver.kyc_viewed',
@@ -363,30 +462,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
         },
       });
 
-      const documents = await Promise.all(
-        docs.map(async (doc): Promise<ReviewDocumentView> => {
-          const type = byId.get(doc.documentTypeId.toHexString());
-          const links = await documentLinks(doc);
-          return {
-            id: doc._id.toHexString(),
-            documentTypeId: doc.documentTypeId.toHexString(),
-            documentTypeCode: type?.code ?? 'UNKNOWN',
-            documentTypeName: type?.name ?? 'Unknown document',
-            status: doc.status,
-            rejectionReason: doc.rejectionReason ?? null,
-            rejectionReasonCode: doc.rejectionReasonCode ?? null,
-            expiryDate: doc.expiryDate ? doc.expiryDate.toISOString().slice(0, 10) : null,
-            documentNumber: readNumber(doc, userId),
-            frontUrl: links.front,
-            backUrl: links.back,
-            urlExpiresInSeconds: deps.signedUrlTtlSeconds,
-            scan: { status: doc.scan.status, scanner: doc.scan.scanner },
-            uploadedAt: doc.createdAt.toISOString(),
-            reviewedAt: doc.reviewedAt ? doc.reviewedAt.toISOString() : null,
-            reviewedBy: doc.reviewedBy ? doc.reviewedBy.toHexString() : null,
-          };
-        }),
-      );
+      const documents = await reviewDocuments(docs, userId);
 
       return {
         profile: {
@@ -406,9 +482,14 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
       };
     },
 
-    approveDocument: (documentId) => decide(documentId, { to: 'approved' }),
+    approveDocument: (documentId) => decide(documentId, { to: 'approved' }, 'driver'),
 
-    rejectDocument: (documentId, input) => decide(documentId, { to: 'rejected', input }),
+    rejectDocument: (documentId, input) => decide(documentId, { to: 'rejected', input }, 'driver'),
+
+    approveVehicleDocument: (documentId) => decide(documentId, { to: 'approved' }, 'vehicle'),
+
+    rejectVehicleDocument: (documentId, input) =>
+      decide(documentId, { to: 'rejected', input }, 'vehicle'),
 
     async approveDriver(userId) {
       admin();
@@ -441,6 +522,104 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
         to: 'rejected',
         reason: reasonText(code, note),
         reasonCode: code,
+      });
+    },
+
+    async listVehicles({ status, page }) {
+      admin();
+      const result = await vehicles.listForReview({ status, page });
+      const owners = await getUsersForAdmin([
+        ...new Set(result.items.map((item) => item.driverId)),
+      ]);
+      return {
+        items: result.items.map((item) => ({
+          ...item,
+          driverName: owners.get(item.driverId)?.name ?? null,
+          driverMobile: owners.get(item.driverId)?.mobile ?? null,
+        })),
+        pagination: result.pagination,
+      };
+    },
+
+    async getVehicle(vehicleId) {
+      const adminId = admin();
+      const vehicle = await vehicles.getForReview(vehicleId);
+      if (!vehicle) throw noVehicle();
+      const owner = await getUserForAdmin(vehicle.driverId);
+      if (!owner) throw noVehicle();
+      const docs = (await DriverDocumentModel.find({
+        driverId: new Types.ObjectId(vehicle.driverId),
+        vehicleId: new Types.ObjectId(vehicleId),
+      })
+        .select('+documentNumberEncrypted')
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(DOCUMENT_LIMIT)
+        .lean()) as unknown as (DriverDocumentRecord & { documentNumberEncrypted?: string })[];
+      await recordAudit({
+        action: 'vehicle.documents_viewed',
+        entity: 'vehicle',
+        entityId: vehicleId,
+        newValue: {
+          driverId: vehicle.driverId,
+          documentIds: docs.map((doc) => doc._id.toHexString()),
+          viewedBy: adminId,
+        },
+      });
+      return { vehicle, driver: owner, documents: await reviewDocuments(docs, vehicle.driverId) };
+    },
+
+    async approveVehicle(vehicleId, passengerSeats) {
+      admin();
+      const vehicle = await vehicles.getForReview(vehicleId);
+      if (!vehicle) throw noVehicle();
+      // The legal switch: a type that is off (Bike until it is approved) cannot get approved vehicles.
+      if (!vehicle.typeIsActive) {
+        throw new AppError(
+          'CONFLICT',
+          `${vehicle.vehicleTypeCode === 'BIKE' ? 'Bikes are' : 'This vehicle type is'} not enabled, so the vehicle cannot be approved.`,
+        );
+      }
+      if (passengerSeats > vehicle.maxPassengerSeats) {
+        const message =
+          vehicle.vehicleTypeCode === 'BIKE'
+            ? 'A bike carries exactly one passenger'
+            : `This vehicle type allows at most ${String(vehicle.maxPassengerSeats)} passenger seats`;
+        throw new AppError('VALIDATION_ERROR', message, {
+          errors: [{ path: 'passenger_seats', message }],
+        });
+      }
+      return inTransaction(async (session) => {
+        // Approve first (one conditional update on the state), then check the documents. If any is not in order,
+        // the whole transaction, approval and audit entry included, is undone.
+        const view = await vehicles.transitionStatus({
+          vehicleId,
+          to: 'approved',
+          approvedSeats: passengerSeats,
+          session,
+          onlyFrom: ['pending'],
+        });
+        const problems = await approvalProblems(
+          new Types.ObjectId(vehicle.driverId),
+          session,
+          new Types.ObjectId(vehicleId),
+        );
+        if (problems.length > 0) {
+          throw new AppError('CONFLICT', 'The vehicle cannot be approved yet.', {
+            errors: problems.map((message) => ({ path: 'documents', message })),
+          });
+        }
+        return view;
+      });
+    },
+
+    async rejectVehicle(vehicleId, { code, note }) {
+      admin();
+      return vehicles.transitionStatus({
+        vehicleId,
+        to: 'rejected',
+        reason: reasonText(code, note),
+        reasonCode: code,
+        onlyFrom: ['pending'],
       });
     },
   };

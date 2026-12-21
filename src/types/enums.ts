@@ -110,7 +110,14 @@ export type KycStatus = (typeof KycStatus.values)[number];
 export const DocumentStatus = defineEnum(['pending', 'approved', 'rejected', 'expired'] as const);
 export type DocumentStatus = (typeof DocumentStatus.values)[number];
 
-export const VehicleStatus = defineEnum(['pending', 'approved', 'rejected', 'suspended'] as const);
+/** Review state of a vehicle. `incomplete` until every required vehicle document is uploaded. */
+export const VehicleStatus = defineEnum([
+  'incomplete',
+  'pending',
+  'approved',
+  'rejected',
+  'suspended',
+] as const);
 export type VehicleStatus = (typeof VehicleStatus.values)[number];
 
 export const WalletStatus = defineEnum(['active', 'frozen', 'closed'] as const);

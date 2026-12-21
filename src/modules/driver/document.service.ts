@@ -23,6 +23,7 @@ import {
 } from './document.model.js';
 import type { UploadDocumentFields } from './document.validation.js';
 import type { DriverService } from './driver.service.js';
+import type { VehicleService } from '../vehicles/vehicle.service.js';
 
 const DUPLICATE_KEY = 11000;
 const SCAN_TIMEOUT_MS = 15_000;
@@ -47,6 +48,8 @@ export interface DriverDocumentView {
   id: string;
   documentTypeId: string;
   documentTypeCode: string;
+  /** The vehicle this document belongs to. Null for the driver's own documents. */
+  vehicleId: string | null;
   status: DocumentStatus;
   rejectionReason: string | null;
   rejectionReasonCode: ReviewReasonCode | null;
@@ -67,10 +70,12 @@ export interface UploadDocumentInput {
   fields: UploadDocumentFields;
   front: Buffer;
   back?: Buffer | undefined;
+  /** Upload for this vehicle of the driver (RC, insurance, PUC, photo). Without it the document is the driver's. */
+  vehicleId?: string | undefined;
 }
 
 export interface DocumentService {
-  listTypes(userId: string): Promise<DocumentTypeView[]>;
+  listTypes(userId: string, appliesTo?: 'driver' | 'vehicle'): Promise<DocumentTypeView[]>;
   upload(
     input: UploadDocumentInput,
   ): Promise<{ document: DriverDocumentView; submittedForReview: boolean }>;
@@ -81,6 +86,7 @@ export interface DocumentServiceDependencies {
   storage: ObjectStorage;
   scanner: MalwareScanner;
   driver: DriverService;
+  vehicles: VehicleService;
   /** DATA_ENCRYPTION_KEY, decoded. */
   encryptionKey: Buffer;
   signedUrlTtlSeconds: number;
@@ -109,7 +115,7 @@ function toTypeView(type: DocumentTypeDocument): DocumentTypeView {
 }
 
 export function createDocumentService(deps: DocumentServiceDependencies): DocumentService {
-  const { storage, scanner, driver, encryptionKey } = deps;
+  const { storage, scanner, driver, vehicles, encryptionKey } = deps;
   const clock = deps.clock ?? systemClock;
 
   async function view(doc: DriverDocumentRecord, code: string): Promise<DriverDocumentView> {
@@ -124,6 +130,7 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
       id: doc._id.toHexString(),
       documentTypeId: doc.documentTypeId.toHexString(),
       documentTypeCode: code,
+      vehicleId: doc.vehicleId ? doc.vehicleId.toHexString() : null,
       status: doc.status,
       rejectionReason: doc.rejectionReason ?? null,
       rejectionReasonCode: doc.rejectionReasonCode ?? null,
@@ -182,6 +189,7 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
     // At most one current document exists per type, so this is as short as the list of types.
     const current = (await DriverDocumentModel.find({
       driverId,
+      vehicleId: null,
       status: { $in: ['pending', 'approved'] },
     })
       .select('documentTypeId')
@@ -205,22 +213,71 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
     }
   }
 
+  /** When every required vehicle document of a vehicle is present, the vehicle goes into review. */
+  async function submitVehicleIfComplete(
+    userId: string,
+    vehicleId: string,
+    status: string,
+  ): Promise<boolean> {
+    if (status !== 'incomplete' && status !== 'rejected') return false;
+    const required = (await DocumentTypeModel.find({
+      appliesTo: 'vehicle',
+      isRequired: true,
+      isActive: true,
+    })
+      .select('_id')
+      .lean()) as unknown as { _id: Types.ObjectId }[];
+    const current = (await DriverDocumentModel.find({
+      driverId: new Types.ObjectId(userId),
+      vehicleId: new Types.ObjectId(vehicleId),
+      status: { $in: ['pending', 'approved'] },
+    })
+      .select('documentTypeId')
+      .limit(LIST_LIMIT)
+      .lean()) as unknown as { documentTypeId: Types.ObjectId }[];
+    const present = new Set(current.map((doc) => doc.documentTypeId.toHexString()));
+    if (required.length === 0 || !required.every((type) => present.has(type._id.toHexString()))) {
+      return false;
+    }
+    try {
+      await runWithActor({ type: 'user', id: userId }, () =>
+        vehicles.transitionStatus({
+          vehicleId,
+          to: 'pending',
+          onlyFrom: ['incomplete', 'rejected'],
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'CONFLICT') return false;
+      getLogger().error(
+        { err: error, userId, vehicleId },
+        'Could not submit the vehicle for review',
+      );
+      return false;
+    }
+  }
+
   return {
-    async listTypes(userId) {
+    async listTypes(userId, appliesTo = 'driver') {
       await driver.getVerificationStatus(userId); // the caller must be a registered, active driver
-      const types = (await DocumentTypeModel.find({ appliesTo: 'driver', isActive: true })
+      const types = (await DocumentTypeModel.find({ appliesTo, isActive: true })
         .sort({ sortOrder: 1, code: 1 })
         .limit(LIST_LIMIT)
         .lean()) as unknown as DocumentTypeDocument[];
       return types.map(toTypeView);
     },
 
-    async upload({ userId, fields, front, back }) {
+    async upload({ userId, fields, front, back, vehicleId }) {
       const { kycStatus } = await driver.getVerificationStatus(userId);
+      // A vehicle document is for one of the driver's own vehicles (another driver's vehicle is a 404).
+      const vehicle = vehicleId ? await vehicles.requireOwned(userId, vehicleId) : undefined;
+      const scope = vehicle ? 'vehicle' : 'driver';
+      const vehicleKey = vehicle ? new Types.ObjectId(vehicle.id) : null;
 
       const type = (await DocumentTypeModel.findOne({
         _id: fields.document_type_id,
-        appliesTo: 'driver',
+        appliesTo: scope,
         isActive: true,
       }).lean()) as unknown as DocumentTypeDocument | null;
       if (!type) throw fieldError('document_type_id', 'Unknown document type');
@@ -253,6 +310,7 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
       const driverId = new Types.ObjectId(userId);
       const approved = await DriverDocumentModel.exists({
         driverId,
+        vehicleId: vehicleKey,
         documentTypeId: type._id,
         status: 'approved',
       });
@@ -284,7 +342,8 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
       const keys: string[] = [];
       try {
         for (const file of files) {
-          const key = `kyc/${userId}/${randomUUID()}.${IMAGE_EXTENSIONS[file.contentType]}`;
+          const folder = vehicle ? `kyc/${userId}/vehicles/${vehicle.id}` : `kyc/${userId}`;
+          const key = `${folder}/${randomUUID()}.${IMAGE_EXTENSIONS[file.contentType]}`;
           await storage.put({ key, body: file.body, contentType: file.contentType });
           keys.push(key);
           stored.push({
@@ -308,6 +367,7 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
           // A document that is still waiting for review is replaced by the new one.
           const previous = (await DriverDocumentModel.findOne({
             driverId,
+            vehicleId: vehicleKey,
             documentTypeId: type._id,
             status: 'pending',
           })
@@ -331,6 +391,7 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
             [
               {
                 driverId,
+                ...(vehicleKey ? { vehicleId: vehicleKey } : {}),
                 documentTypeId: type._id,
                 ...(fields.document_number
                   ? {
@@ -369,9 +430,17 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
       }
 
       await removeFiles(replacedKeys);
-      const submittedForReview = await submitIfComplete(userId, kycStatus);
+      const submittedForReview = vehicle
+        ? await submitVehicleIfComplete(userId, vehicle.id, vehicle.status)
+        : await submitIfComplete(userId, kycStatus);
       getLogger().info(
-        { userId, documentType: type.code, replaced: replacedKeys.length > 0, submittedForReview },
+        {
+          userId,
+          vehicleId: vehicle?.id,
+          documentType: type.code,
+          replaced: replacedKeys.length > 0,
+          submittedForReview,
+        },
         'Driver document uploaded',
       );
       return { document: await view(created, type.code), submittedForReview };

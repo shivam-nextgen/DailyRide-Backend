@@ -318,4 +318,30 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
       }),
     ],
   },
+  {
+    version: 10,
+    description:
+      'Vehicles: vehicle types, a vehicle limit and one default per driver, vehicle documents, review queue (C09)',
+    create: [
+      index('vehicleTypes', 'code_unique', { code: asc }, unique),
+      // Each vehicle of a driver takes one of a few slots, which caps the number of vehicles under parallel requests.
+      index('vehicles', 'driverId_slot_unique', { driverId: asc, slot: asc }, unique),
+      index(
+        'vehicles',
+        'driverId_default_unique',
+        { driverId: asc },
+        { unique: true, partialFilterExpression: { isDefault: true } },
+      ),
+      index('vehicles', 'status_updatedAt_id', { status: asc, updatedAt: asc, _id: asc }),
+      // One current document per driver, vehicle and type. Driver documents have no vehicleId (indexed as null).
+      index(
+        'driverDocuments',
+        'driverId_vehicleId_documentTypeId_current_unique',
+        { driverId: asc, vehicleId: asc, documentTypeId: asc },
+        { unique: true, partialFilterExpression: { status: { $in: ['pending', 'approved'] } } },
+      ),
+    ],
+    // Replaced by the index above, which also tells the documents of different vehicles apart.
+    drop: [{ collection: 'driverDocuments', name: 'driverId_documentTypeId_current_unique' }],
+  },
 ];

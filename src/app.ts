@@ -15,6 +15,7 @@ import { createAdminTokenService } from './modules/admin/admin-token.js';
 import { createReviewService } from './modules/driver/review.service.js';
 import { createDocumentService, type DocumentService } from './modules/driver/document.service.js';
 import { createDriverService, type DriverService } from './modules/driver/driver.service.js';
+import { createVehicleService, type VehicleService } from './modules/vehicles/vehicle.service.js';
 import { createProfileService, type ProfileService } from './modules/users/profile.service.js';
 import { createRateLimiter } from './middlewares/rate-limit.js';
 import { requestContext } from './middlewares/request-context.js';
@@ -65,6 +66,8 @@ export interface CreateAppOptions {
   malwareScanner?: MalwareScanner;
   /** Replaces the document service. For tests of other layers. */
   documentService?: DocumentService;
+  /** Replaces the vehicle service. For tests of other layers. */
+  vehicleService?: VehicleService;
 }
 
 /**
@@ -132,6 +135,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     });
   const authenticate = createAuthenticate({ accessTokens, revocations });
   const driverService = options.driverService ?? createDriverService();
+  const vehicleService = options.vehicleService ?? createVehicleService({ driver: driverService });
   const storage = options.objectStorage ?? getObjectStorage(env);
   const encryptionKey = parseDataKey(env.DATA_ENCRYPTION_KEY);
   const documentService =
@@ -140,6 +144,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       storage,
       scanner: options.malwareScanner ?? new NoopMalwareScanner(),
       driver: driverService,
+      vehicles: vehicleService,
       encryptionKey,
       signedUrlTtlSeconds: env.STORAGE_SIGNED_URL_TTL,
     });
@@ -162,6 +167,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       },
       users: { profile: options.profileService ?? createProfileService(), authenticate },
       driver: { driver: driverService, authenticate },
+      vehicles: { vehicles: vehicleService, authenticate },
       adminAuth: {
         service: adminAuthService,
         authenticateAllowingPasswordChange: createAuthenticateAdmin(
@@ -175,6 +181,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         review: createReviewService({
           storage,
           driver: driverService,
+          vehicles: vehicleService,
           encryptionKey,
           signedUrlTtlSeconds: env.STORAGE_SIGNED_URL_TTL,
         }),

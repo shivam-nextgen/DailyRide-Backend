@@ -17,9 +17,13 @@ export function loadOpenApiDocument(file: URL | string = OPENAPI_FILE): OpenApiD
  * `openapi.yaml` is the single source of truth. When disabled (the production default),
  * neither route exists and requests fall through to the 404 handler.
  */
+/** The contract does not change while the process runs, so it is read and parsed once, not for every app. */
+let cached: OpenApiDocument | undefined;
+
 export function registerSwagger(app: Express, options: { enabled: boolean }): void {
   if (!options.enabled) return;
-  const document = loadOpenApiDocument();
+  cached ??= loadOpenApiDocument();
+  const document = cached;
 
   app.get('/docs.json', (_req, res) => {
     res.json(document);

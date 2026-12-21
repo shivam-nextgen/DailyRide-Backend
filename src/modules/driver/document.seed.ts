@@ -7,7 +7,7 @@ import { DocumentTypeModel, type DocumentType } from './document.model.js';
  *
  * Which documents Daily Ride must collect is a legal and operational decision that still has to be confirmed.
  * Aadhaar numbers must not be stored, which is why the government ID has no number field. The vehicle
- * documents (RC, insurance, PUC) come with the vehicle task (C09).
+ * documents (RC, insurance, PUC, photo) are asked for each vehicle.
  */
 export const DEFAULT_DRIVER_DOCUMENT_TYPES: readonly DocumentType[] = [
   {
@@ -29,6 +29,46 @@ export const DEFAULT_DRIVER_DOCUMENT_TYPES: readonly DocumentType[] = [
     hasNumber: false,
     isActive: true,
     sortOrder: 2,
+  },
+  {
+    code: 'VEHICLE_RC',
+    name: 'Registration certificate (RC)',
+    appliesTo: 'vehicle',
+    isRequired: true,
+    hasExpiry: true,
+    hasNumber: true,
+    isActive: true,
+    sortOrder: 11,
+  },
+  {
+    code: 'VEHICLE_INSURANCE',
+    name: 'Insurance certificate',
+    appliesTo: 'vehicle',
+    isRequired: true,
+    hasExpiry: true,
+    hasNumber: true,
+    isActive: true,
+    sortOrder: 12,
+  },
+  {
+    code: 'VEHICLE_PUC',
+    name: 'Pollution under control (PUC) certificate',
+    appliesTo: 'vehicle',
+    isRequired: true,
+    hasExpiry: true,
+    hasNumber: false,
+    isActive: true,
+    sortOrder: 13,
+  },
+  {
+    code: 'VEHICLE_PHOTO',
+    name: 'Photo of the vehicle with the number plate visible',
+    appliesTo: 'vehicle',
+    isRequired: true,
+    hasExpiry: false,
+    hasNumber: false,
+    isActive: true,
+    sortOrder: 14,
   },
 ];
 

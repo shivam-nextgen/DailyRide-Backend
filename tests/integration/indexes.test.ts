@@ -46,9 +46,13 @@ describe('applying the real index definitions', () => {
     const result = await applyIndexMigrations(db());
     expect(result).toEqual({
       appliedVersions: INDEX_MIGRATIONS.map((m) => m.version),
-      createdIndexes: expectedIndexes().length,
-      droppedIndexes: 0,
+      // A later migration may drop an index an earlier one created: both are counted.
+      createdIndexes: INDEX_MIGRATIONS.reduce((n, m) => n + m.create.length, 0),
+      droppedIndexes: INDEX_MIGRATIONS.reduce((n, m) => n + (m.drop?.length ?? 0), 0),
     });
+    expect(expectedIndexes()).toHaveLength(
+      INDEX_MIGRATIONS.reduce((n, m) => n + m.create.length - (m.drop?.length ?? 0), 0),
+    );
     const ledger = await col(INDEX_LEDGER_COLLECTION).find().toArray();
     expect(ledger.map((entry) => entry['_id'])).toEqual(INDEX_MIGRATIONS.map((m) => m.version));
   });

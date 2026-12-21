@@ -22,7 +22,10 @@ describe('index definitions', () => {
 
   it('start at version 1, increase by one, and contain the indexes of every migration', () => {
     expect(INDEX_MIGRATIONS.map((m) => m.version)).toEqual(INDEX_MIGRATIONS.map((_m, i) => i + 1));
-    expect(all).toHaveLength(INDEX_MIGRATIONS.reduce((n, m) => n + m.create.length, 0));
+    // Every index created by a migration, minus the ones a later migration dropped.
+    expect(all).toHaveLength(
+      INDEX_MIGRATIONS.reduce((n, m) => n + m.create.length - (m.drop?.length ?? 0), 0),
+    );
     expect(v1.create.length).toBeGreaterThanOrEqual(50);
   });
 

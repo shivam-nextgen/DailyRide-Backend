@@ -71,12 +71,14 @@ export interface ScanResult {
 /**
  * One uploaded document of a driver. `driverId` is the driver's user id.
  *
- * At most one document per driver and type is "current" (pending or approved), enforced by the unique partial
- * index `driverId_documentTypeId_current_unique`. Rejected and expired documents stay as history. The review
+ * At most one document per driver, vehicle and type is "current" (pending or approved), enforced by the unique
+ * partial index `driverId_vehicleId_documentTypeId_current_unique`. Rejected and expired documents stay as history. The review
  * (status, reason, reviewer) is changed by the admin review task (C08).
  */
 export interface DriverDocument {
   driverId: Types.ObjectId;
+  /** Set for a vehicle's document (RC, insurance, PUC, photo). Absent for the driver's own documents. */
+  vehicleId?: Types.ObjectId | undefined;
   documentTypeId: Types.ObjectId;
   /** AES-256-GCM, bound to the driver. Excluded from queries unless asked for. */
   documentNumberEncrypted?: string | undefined;
@@ -113,6 +115,7 @@ const storedFileSchema = new Schema(
 const driverDocumentSchema = createSchema(
   {
     driverId: { ...refField('users'), immutable: true },
+    vehicleId: { ...refField('vehicles', { required: false }), immutable: true },
     documentTypeId: { ...refField('documentTypes'), immutable: true },
     documentNumberEncrypted: { type: String, select: false },
     documentNumberLast4: { type: String, match: /^[A-Z0-9]{1,4}$/ },
@@ -142,6 +145,7 @@ const driverDocumentSchema = createSchema(
 // What was uploaded, by whom and for which type, never changes. A new upload is a new document.
 lockFields(driverDocumentSchema, [
   'driverId',
+  'vehicleId',
   'documentTypeId',
   'fileFront',
   'fileBack',

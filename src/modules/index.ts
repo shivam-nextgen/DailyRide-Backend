@@ -15,6 +15,7 @@ import {
 import { createDriverRouter, type DriverRouterDependencies } from './driver/driver.routes.js';
 import { createHealthRouter, type ReadinessCheck } from './health/health.routes.js';
 import { createUsersRouter, type UsersRouterDependencies } from './users/users.routes.js';
+import { createVehicleRouter, type VehicleRouterDependencies } from './vehicles/vehicle.routes.js';
 
 /**
  * `root` routers are mounted at `/` (infrastructure such as health probes).
@@ -35,6 +36,7 @@ export interface RouteRegistryDependencies {
   driverDocuments: DriverDocumentsRouterDependencies;
   adminAuth: AdminAuthRouterDependencies;
   driverReview: DriverReviewRouterDependencies;
+  vehicles: VehicleRouterDependencies;
 }
 
 /**
@@ -54,6 +56,7 @@ export function createRouteRegistry(deps: RouteRegistryDependencies): Registered
     { scope: 'api', router: createDriverDocumentsRouter(deps.driverDocuments) },
     { scope: 'api', router: createAdminAuthRouter(deps.adminAuth) },
     { scope: 'api', router: createDriverReviewRouter(deps.driverReview) },
+    { scope: 'api', router: createVehicleRouter(deps.vehicles) },
   ];
 }
 

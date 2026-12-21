@@ -4,6 +4,7 @@ import { inertAdminAuthDependencies } from '../src/modules/admin/admin-auth.rout
 import { inertDriverReviewDependencies } from '../src/modules/driver/review.routes.js';
 import { inertDriverDocumentsDependencies } from '../src/modules/driver/document.routes.js';
 import { inertDriverDependencies } from '../src/modules/driver/driver.routes.js';
+import { inertVehicleDependencies } from '../src/modules/vehicles/vehicle.routes.js';
 import { inertUsersDependencies } from '../src/modules/users/users.routes.js';
 import { createRouteRegistry } from '../src/modules/index.js';
 import { listRoutes, toOpenApiPath, type RouteEntry } from '../src/modules/route-inventory.js';
@@ -79,6 +80,7 @@ function main(): void {
       driverDocuments: inertDriverDocumentsDependencies(),
       adminAuth: inertAdminAuthDependencies(),
       driverReview: inertDriverReviewDependencies(),
+      vehicles: inertVehicleDependencies(),
     }),
   );
   const problems = checkRouteCoverage(routes, loadOpenApiFile());

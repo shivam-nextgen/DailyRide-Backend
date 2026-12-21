@@ -37,6 +37,7 @@
     "seed:service-areas": "node --use-system-ca --import tsx tools/seed-service-areas.ts",
     "seed:city-configs": "node --use-system-ca --import tsx tools/seed-city-configs.ts",
     "seed:document-types": "node --use-system-ca --import tsx tools/seed-document-types.ts",
+    "vehicle-types": "node --use-system-ca --import tsx tools/vehicle-types.ts",
     "storage:check": "node --use-system-ca --import tsx tools/storage-check.ts",
     "city-config": "node --use-system-ca --import tsx tools/city-config.ts"
   },
