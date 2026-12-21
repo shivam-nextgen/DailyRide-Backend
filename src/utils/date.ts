@@ -109,3 +109,16 @@ export const isoDateTimeSchema = z.string().transform((value, ctx) => {
     return z.NEVER;
   }
 });
+
+/**
+ * Whole years between two dates, by UTC calendar date. A birthday counts on its own date; someone born on 29 February
+ * turns a year older on 1 March in years without a 29 February.
+ */
+export function fullYearsBetween(from: Date, to: Date): number {
+  let years = to.getUTCFullYear() - from.getUTCFullYear();
+  const beforeBirthday =
+    to.getUTCMonth() < from.getUTCMonth() ||
+    (to.getUTCMonth() === from.getUTCMonth() && to.getUTCDate() < from.getUTCDate());
+  if (beforeBirthday) years -= 1;
+  return years;
+}

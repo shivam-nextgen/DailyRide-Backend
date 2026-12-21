@@ -1,5 +1,6 @@
 import type { Express, Router } from 'express';
 import { createAuthRouter, type AuthRouterDependencies } from './auth/auth.routes.js';
+import { createDriverRouter, type DriverRouterDependencies } from './driver/driver.routes.js';
 import { createHealthRouter, type ReadinessCheck } from './health/health.routes.js';
 import { createUsersRouter, type UsersRouterDependencies } from './users/users.routes.js';
 
@@ -18,6 +19,7 @@ export interface RouteRegistryDependencies {
   readinessChecks: readonly ReadinessCheck[];
   auth: AuthRouterDependencies;
   users: UsersRouterDependencies;
+  driver: DriverRouterDependencies;
 }
 
 /**
@@ -33,6 +35,7 @@ export function createRouteRegistry(deps: RouteRegistryDependencies): Registered
     { scope: 'root', router: createHealthRouter(deps.readinessChecks) },
     { scope: 'api', router: createAuthRouter(deps.auth) },
     { scope: 'api', router: createUsersRouter(deps.users) },
+    { scope: 'api', router: createDriverRouter(deps.driver) },
   ];
 }
 

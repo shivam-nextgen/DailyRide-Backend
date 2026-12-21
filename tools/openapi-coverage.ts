@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { inertAuthDependencies } from '../src/modules/auth/auth.routes.js';
+import { inertDriverDependencies } from '../src/modules/driver/driver.routes.js';
 import { inertUsersDependencies } from '../src/modules/users/users.routes.js';
 import { createRouteRegistry } from '../src/modules/index.js';
 import { listRoutes, toOpenApiPath, type RouteEntry } from '../src/modules/route-inventory.js';
@@ -71,6 +72,7 @@ function main(): void {
       readinessChecks: [],
       auth: inertAuthDependencies(),
       users: inertUsersDependencies(),
+      driver: inertDriverDependencies(),
     }),
   );
   const problems = checkRouteCoverage(routes, loadOpenApiFile());

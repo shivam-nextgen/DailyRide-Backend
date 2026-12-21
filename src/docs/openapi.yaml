@@ -332,6 +332,84 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /driver/register:
+    post:
+      operationId: registerDriver
+      tags: [Driver]
+      summary: Register as a driver
+      description: |
+        Creates the signed-in driver's driver profile with review status `incomplete`. Calling it again returns the
+        existing profile (200), so it is safe to retry. Only accounts of the driver app can call it (a passenger
+        account gets 403), and the call is about the owner of the access token: there is no driver id to send.
+        The body must be empty or `{}`.
+        The account needs a name and a date of birth that makes the person at least 18 years old; otherwise 422
+        with one error per field (`name`, `dob`). Add them with `PUT /users/me`. Roles: driver.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: The driver was already registered. This is the existing profile.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfileResponse'
+        '201':
+          description: The driver profile was created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /driver/verification-status:
+    get:
+      operationId: getDriverVerificationStatus
+      tags: [Driver]
+      summary: Get my verification status
+      description: |
+        The review state of the signed-in driver. `rejectionReason` is set while the status is `rejected` or
+        `suspended`. A driver who has not called `POST /driver/register` yet gets 404. Roles: driver.
+        States: `incomplete` (documents not submitted), `pending` (waiting for review), `approved`, `rejected`
+        (can submit again), `suspended`.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The verification status
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverVerificationStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
     BearerAuth:
@@ -746,6 +824,78 @@ components:
       properties:
         language:
           $ref: '#/components/schemas/Language'
+    KycStatus:
+      type: string
+      enum: [incomplete, pending, approved, rejected, suspended]
+    DriverProfile:
+      type: object
+      required:
+        [
+          id,
+          kycStatus,
+          rejectionReason,
+          approvedAt,
+          totalRides,
+          totalEarningsPaise,
+          cancellationStrikeCount,
+          createdAt,
+        ]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        kycStatus:
+          $ref: '#/components/schemas/KycStatus'
+        rejectionReason:
+          type: [string, 'null']
+          maxLength: 500
+        approvedAt:
+          type: [string, 'null']
+          format: date-time
+        totalRides:
+          type: integer
+          minimum: 0
+        totalEarningsPaise:
+          $ref: '#/components/schemas/Paise'
+        cancellationStrikeCount:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+    DriverProfileResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DriverProfile'
+    DriverVerificationStatus:
+      type: object
+      required: [kycStatus, rejectionReason, approvedAt]
+      properties:
+        kycStatus:
+          $ref: '#/components/schemas/KycStatus'
+        rejectionReason:
+          type: [string, 'null']
+          maxLength: 500
+        approvedAt:
+          type: [string, 'null']
+          format: date-time
+    DriverVerificationStatusResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DriverVerificationStatus'
     HealthLiveResponse:
       type: object
       required: [success, message, data]

@@ -166,6 +166,15 @@ MSG91 and Twilio adapters are not written yet. Selecting them stops the server a
 - A blocked or deleted account gets 403 on these endpoints even with a valid token; an account that no longer exists gets 401.
 - Email and dob are redacted in logs.
 
+### Driver profile and review status
+
+- `POST /driver/register` creates the driver profile (collection `driverProfiles`, one per driver, unique on `userId`) with review status `incomplete`. Calling it again returns the same profile (200), also when called in parallel. `GET /driver/verification-status` shows the review state and, for `rejected` and `suspended`, the reason (404 before registering).
+- Only driver-app accounts get in (a passenger gets 403), and the driver is always the owner of the access token: there is no driver id in any path or body, and a body with fields is refused.
+- To register, the account needs a name and a date of birth that makes the person at least 18 (`MIN_DRIVER_AGE` in `driver.service.ts`). Otherwise 422 with one error per field, fixed through `PUT /users/me`.
+- Review status is a state machine (`kyc-status.ts`): `incomplete -> pending -> approved | rejected`, `rejected -> pending`, `approved -> suspended`, `suspended -> approved | pending`. Nothing else is allowed, a repeated decision is a 409, and rejecting or suspending needs a written reason (max 500 characters).
+- The only way to change the status is `transitionKycStatus` in the driver service. It needs an audit actor, applies the state check and the write as one conditional update (so two admins deciding at once cannot both win), and writes the audit entry in the same transaction. Only an admin actor can approve; a system job (document expiry) can suspend. The document upload (C07) and admin review (C08) tasks call it. There is no HTTP endpoint for it yet.
+- Not here yet: documents (C07), vehicles (C09) and bank details (payout task). Counters (rides, earnings, strikes) exist and start at 0; later tasks update them.
+
 ## Model conventions
 
 Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:

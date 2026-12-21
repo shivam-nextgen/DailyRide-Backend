@@ -80,6 +80,30 @@ export async function findOrCreateUserForLogin(input: {
     return admit(winner, false);
   }
 }
+/** Facts about an account that other modules may need to decide something. Not a profile: it has no contact details. */
+export interface UserAccount {
+  id: string;
+  role: UserRole;
+  status: UserStatus;
+  name: string | null;
+  /** Date of birth as a UTC date, or null when not given. */
+  dob: Date | null;
+}
+
+export async function getUserAccount(userId: string): Promise<UserAccount | null> {
+  const doc = (await UserModel.findById(userId)
+    .select('role status name dob')
+    .lean()) as UserDocument | null;
+  if (!doc) return null;
+  return {
+    id: doc._id.toHexString(),
+    role: doc.role,
+    status: doc.status,
+    name: doc.name ?? null,
+    dob: doc.dob ?? null,
+  };
+}
+
 export async function getUserSummary(userId: string): Promise<UserSummary | null> {
   const doc = (await UserModel.findById(userId).lean()) as UserDocument | null;
   return doc ? summarize(doc) : null;

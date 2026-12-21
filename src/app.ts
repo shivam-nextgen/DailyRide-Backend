@@ -9,6 +9,7 @@ import { errorHandler } from './middlewares/error-handler.js';
 import { createHttpLogger } from './middlewares/http-logger.js';
 import { notFound } from './middlewares/not-found.js';
 import { createAuthenticate } from './middlewares/authenticate.js';
+import { createDriverService, type DriverService } from './modules/driver/driver.service.js';
 import { createProfileService, type ProfileService } from './modules/users/profile.service.js';
 import { createRateLimiter } from './middlewares/rate-limit.js';
 import { requestContext } from './middlewares/request-context.js';
@@ -47,6 +48,8 @@ export interface CreateAppOptions {
   sessionRevocations?: SessionRevocations;
   /** Replaces the profile service. For tests of other layers. */
   profileService?: ProfileService;
+  /** Replaces the driver service. For tests of other layers. */
+  driverService?: DriverService;
 }
 
 /**
@@ -126,6 +129,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         refreshIpLimitPerMinute: env.REFRESH_IP_LIMIT_PER_MINUTE,
       },
       users: { profile: options.profileService ?? createProfileService(), authenticate },
+      driver: { driver: options.driverService ?? createDriverService(), authenticate },
     }),
     env.API_PREFIX,
   );
