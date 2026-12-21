@@ -40,7 +40,7 @@ let sms: FakeSmsProvider;
 beforeAll(async () => {
   await connectRedis(buildTestEnv());
   await applyIndexMigrations(mongoose.connection.db!);
-});
+}, 120_000); // building every index on a new database can be slow on Atlas
 
 beforeEach(() => {
   sms = new FakeSmsProvider();

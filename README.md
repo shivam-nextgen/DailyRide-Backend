@@ -151,6 +151,13 @@ MSG91 and Twilio adapters are not written yet. Selecting them stops the server a
 - Used refresh tokens stay for 7 days (their expiry is shortened when they are used) so a replay can be recognised, then MongoDB's TTL index removes them. A replay of a token older than that is just an unknown token (401).
 - A push token belongs to one user: when someone else signs in on the same phone it moves to them.
 
+### One number, one role
+
+- A mobile number is one account with one role, passenger or driver. The unique index `mobile_unique` makes a second account impossible, and the numbers are always stored in the normalised form (`+91` and ten digits), so every way of writing a number is the same account.
+- The first sign-in creates the account with the role of the app (`app_role`). Later sign-ins must use the same role. The other app gets 403 `ROLE_MISMATCH` after the code is verified, so the response does not tell anyone whether a number is registered or with which role. A refused attempt uses up the code and writes nothing to the account.
+- Two sign-ins racing for a new number, even from the two apps, end with one account: the unique index lets one insert win and the other is judged against it.
+- `role` and `mobile` are immutable and locked in the model, so no update, replace, bulk write or `save()` in the application can change them. There is no role-switch endpoint. An admin correction will be a separate audited operation (task H02).
+
 ## Model conventions
 
 Build every collection schema with `createSchema()` (mutable) or `createAppendOnlySchema()` (ledgers, audit logs) from `src/database/schema-conventions.ts`:

@@ -25,58 +25,61 @@ function summarize(user: UserDocument): UserSummary {
 }
 
 /**
- * Finds the account for a verified mobile number, or creates it with the role of the app that is signing in.
+ * One mobile number is one account with one role (passenger or driver). This is the only place an account is
+ * created, and it enforces the rule:
  *
- * The create is one atomic upsert on the unique mobile index, so two simultaneous first logins end up with
- * one account. A number registered with the other role is refused (ROLE_MISMATCH), and so is an account that
- * is blocked or deleted. Role handling is finalised in task C04.
+ * - An existing number signs in with the role it was registered with. The other app gets ROLE_MISMATCH, and
+ *   the refused attempt writes nothing, so the account is exactly as it was.
+ * - An unknown number gets an account with the role of the app that is signing in. Two first sign-ins racing
+ *   (even from different apps) cannot create two accounts: the unique index on `mobile` lets one insert win,
+ *   and the loser reads the winner's account and is judged by the same rule.
+ * - A blocked or deleted account cannot sign in.
+ *
+ * Nothing changes the role afterwards: the field is immutable and locked in the model. A correction by an
+ * admin is a separate, audited operation (admin task H02).
  */
 export async function findOrCreateUserForLogin(input: {
   mobile: string;
   role: UserRole;
 }): Promise<{ user: UserSummary; created: boolean }> {
   const { mobile, role } = input;
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      const result = (await UserModel.findOneAndUpdate(
-        { mobile },
-        {
-          $setOnInsert: {
-            role,
-            countryCode: '+91',
-            language: 'en',
-            isMobileVerified: true,
-            status: 'active',
-            ratingAvg: 0,
-            ratingCount: 0,
-          },
-        },
-        { upsert: true, returnDocument: 'after', includeResultMetadata: true },
-      ).lean()) as unknown as {
-        value: UserDocument | null;
-        lastErrorObject?: { updatedExisting?: boolean };
-      };
-      const doc = result.value;
-      if (!doc) throw new Error('User upsert returned no document');
-      const user = summarize(doc);
-      if (user.role !== role) {
-        throw new AppError(
-          'ROLE_MISMATCH',
-          'This mobile number is registered for a different app. Use the app you signed up with.',
-        );
-      }
-      if (user.status !== 'active') {
-        throw new AppError('FORBIDDEN', 'This account cannot sign in.');
-      }
-      return { user, created: result.lastErrorObject?.updatedExisting === false };
-    } catch (error) {
-      // Two first logins raced and the other one inserted the document first: read it on the next pass.
-      if ((error as { code?: number }).code === DUPLICATE_KEY && attempt === 0) continue;
-      throw error;
+
+  const admit = (doc: UserDocument, created: boolean) => {
+    const user = summarize(doc);
+    if (user.role !== role) {
+      // The message does not say which role the number has.
+      throw new AppError(
+        'ROLE_MISMATCH',
+        'This mobile number is registered for a different app. Use the app you signed up with.',
+      );
     }
+    if (user.status !== 'active') throw new AppError('FORBIDDEN', 'This account cannot sign in.');
+    return { user, created };
+  };
+
+  const existing = (await UserModel.findOne({ mobile }).lean()) as UserDocument | null;
+  if (existing) return admit(existing, false);
+
+  try {
+    const created = await UserModel.create({
+      role,
+      countryCode: '+91',
+      mobile,
+      language: 'en',
+      isMobileVerified: true,
+      status: 'active',
+      ratingAvg: 0,
+      ratingCount: 0,
+    });
+    return admit(created.toObject() as unknown as UserDocument, true);
+  } catch (error) {
+    if ((error as { code?: number }).code !== DUPLICATE_KEY) throw error;
+    // Another sign-in created the account a moment ago. Judge this one against it.
+    const winner = (await UserModel.findOne({ mobile }).lean()) as UserDocument | null;
+    if (!winner) throw error;
+    return admit(winner, false);
   }
 }
-
 export async function getUserSummary(userId: string): Promise<UserSummary | null> {
   const doc = (await UserModel.findById(userId).lean()) as UserDocument | null;
   return doc ? summarize(doc) : null;

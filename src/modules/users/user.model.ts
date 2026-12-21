@@ -31,10 +31,11 @@ export type UserDocument = User & { _id: Types.ObjectId; createdAt: Date; update
 
 const userSchema = createSchema(
   {
-    role: enumField(UserRole),
+    // Never changes through the application (see lockFields below). immutable covers documents, lockFields covers queries.
+    role: { ...enumField(UserRole), immutable: true },
     name: { type: String, trim: true, maxlength: 100 },
     countryCode: { type: String, required: true, enum: ['+91'], default: '+91' },
-    mobile: { type: String, required: true, match: /^\+[1-9]\d{7,14}$/ },
+    mobile: { type: String, required: true, immutable: true, match: /^\+91[6-9]\d{9}$/ },
     language: enumField(Language, { default: 'en' }),
     isMobileVerified: { type: Boolean, required: true, default: false },
     status: enumField(UserStatus, { default: 'active' }),
@@ -46,7 +47,8 @@ const userSchema = createSchema(
   { collection: 'users' },
 );
 
-// The number identifies the account for good. Role corrections are an audited admin action, not an update here.
-lockFields(userSchema, ['mobile']);
+// One mobile number is one account with one role, for good. Nothing in the application changes either field.
+// A correction by an admin is a deliberate, audited operation of its own (admin task H02), never a plain update.
+lockFields(userSchema, ['mobile', 'role']);
 
 export const UserModel = defineModel<User>('User', userSchema);
