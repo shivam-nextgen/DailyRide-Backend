@@ -1,5 +1,9 @@
 import { Types } from 'mongoose';
-import { VehicleModel, VehicleTypeModel } from '../../src/modules/vehicles/vehicle.model.js';
+import {
+  mayWidenBikeSeats,
+  VehicleModel,
+  VehicleTypeModel,
+} from '../../src/modules/vehicles/vehicle.model.js';
 import {
   BIKE_PASSENGER_SEATS,
   canTransitionVehicle,
@@ -235,5 +239,46 @@ describe('vehicle models', () => {
     for (const path of ['driverId', 'vehicleTypeId', 'vehicleTypeCode']) {
       expect(VehicleModel.schema.path(path).options['immutable']).toBe(true);
     }
+  });
+});
+
+describe('mayWidenBikeSeats', () => {
+  const fields = ['declaredPassengerSeats', 'passengerSeatCapacity'] as const;
+
+  it.each([
+    ['null', null],
+    ['unrelated $set', { $set: { color: 'Red' } }],
+    ['$set to 1', { $set: { passengerSeatCapacity: 1 } }],
+    ['top-level 1', { declaredPassengerSeats: 1 }],
+    ['$unset', { $unset: { passengerSeatCapacity: 1 } }],
+    ['$setOnInsert to 1', { $setOnInsert: { passengerSeatCapacity: 1 } }],
+    ['$inc on unrelated field', { $inc: { year: 1 } }],
+  ])('ignores safe update: %s', (_name, update) => {
+    expect(mayWidenBikeSeats(update, fields)).toEqual({
+      needsExistingBikeCheck: false,
+      invalidOnInsert: false,
+    });
+  });
+
+  it.each([
+    ['$set > 1', { $set: { passengerSeatCapacity: 2 } }],
+    ['$set = 0', { $set: { declaredPassengerSeats: 0 } }],
+    ['top-level > 1', { passengerSeatCapacity: 3 }],
+    ['$inc', { $inc: { passengerSeatCapacity: 1 } }],
+    ['$mul', { $mul: { declaredPassengerSeats: 2 } }],
+    ['$max', { $max: { passengerSeatCapacity: 2 } }],
+    ['$min', { $min: { passengerSeatCapacity: 2 } }],
+    ['$rename targeting a seat field', { $rename: { year: 'passengerSeatCapacity' } }],
+    ['$bit', { $bit: { passengerSeatCapacity: { or: 2 } } }],
+    ['aggregation pipeline update', [{ $set: { passengerSeatCapacity: 4 } }]],
+  ])('flags risky update for DB bike check: %s', (_name, update) => {
+    expect(mayWidenBikeSeats(update, fields).needsExistingBikeCheck).toBe(true);
+  });
+
+  it('flags $setOnInsert widening on a seat field separately', () => {
+    expect(mayWidenBikeSeats({ $setOnInsert: { declaredPassengerSeats: 2 } }, fields)).toEqual({
+      needsExistingBikeCheck: false,
+      invalidOnInsert: true,
+    });
   });
 });

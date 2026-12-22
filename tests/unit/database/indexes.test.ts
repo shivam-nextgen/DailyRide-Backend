@@ -160,7 +160,12 @@ describe('index definitions', () => {
       const ttl = all
         .filter((def) => def.expireAfterSeconds !== undefined)
         .map((d) => `${d.collection}.${d.name}`);
-      expect(ttl.sort()).toEqual(['otpVerifications.expiresAt_ttl', 'refreshTokens.expiresAt_ttl']);
+      expect(ttl.sort()).toEqual([
+        'bookingQuotes.expiresAt_ttl',
+        'otpVerifications.expiresAt_ttl',
+        'refreshTokens.expiresAt_ttl',
+        'rideTrackingPoints.recordedAt_ttl',
+      ]);
     });
 
     it('never expires financial, booking or audit collections', () => {

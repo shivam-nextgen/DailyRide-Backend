@@ -22,23 +22,25 @@ const clock = fixedClock('2030-01-01T00:00:00Z');
 const tokens = createAdminTokenService({ secret: SECRET, ttlSeconds: 1800, clock });
 
 describe('admin tokens', () => {
-  it('round-trips the admin id and says when the token was made', async () => {
+  it('round-trips the admin id, token version and issue time', async () => {
     const adminId = fakeObjectId();
-    const { token, expiresInSeconds } = await tokens.sign(adminId);
+    const { token, expiresInSeconds } = await tokens.sign(adminId, 3);
     expect(expiresInSeconds).toBe(1800);
     expect(await tokens.verify(token)).toEqual({
       adminId,
       issuedAtSeconds: Math.floor(clock.now().getTime() / 1000),
+      tokenVersion: 3,
     });
   });
 
-  it('carries nothing but the admin id (no role, no permissions)', async () => {
+  it('carries nothing but the admin id and token version (no role, no permissions)', async () => {
     const { token } = await tokens.sign(fakeObjectId());
     const payload = JSON.parse(
       Buffer.from(token.split('.')[1] ?? '', 'base64url').toString(),
     ) as Record<string, unknown>;
-    expect(Object.keys(payload).sort()).toEqual(['aud', 'exp', 'iat', 'iss', 'jti', 'sub']);
+    expect(Object.keys(payload).sort()).toEqual(['aud', 'exp', 'iat', 'iss', 'jti', 'sub', 'tv']);
     expect(payload['aud']).toBe(ADMIN_TOKEN_AUDIENCE);
+    expect(payload['tv']).toBe(0);
   });
 
   it('is valid until the last second, and not after', async () => {
@@ -76,10 +78,18 @@ describe('admin tokens', () => {
   });
 
   async function signed(
-    overrides: { iss?: string; aud?: string; sub?: string; noJti?: boolean; alg?: string } = {},
+    overrides: {
+      iss?: string;
+      aud?: string;
+      sub?: string;
+      noJti?: boolean;
+      alg?: string;
+      tv?: unknown;
+    } = {},
   ) {
     const now = Math.floor(clock.now().getTime() / 1000);
-    let jwt = new SignJWT({})
+    const claims = overrides.tv === 'omit' ? {} : { tv: overrides.tv ?? 0 };
+    let jwt = new SignJWT(claims)
       .setProtectedHeader({ alg: overrides.alg ?? 'HS256' })
       .setSubject(overrides.sub ?? fakeObjectId())
       .setIssuer(overrides.iss ?? ADMIN_TOKEN_ISSUER)
@@ -100,6 +110,9 @@ describe('admin tokens', () => {
     ['a subject that is not an id', { sub: 'admin' }],
     ['no token id', { noJti: true }],
     ['another algorithm', { alg: 'HS512' }],
+    ['no token version', { tv: 'omit' }],
+    ['a negative token version', { tv: -1 }],
+    ['a non-integer token version', { tv: 1.5 }],
   ])('refuses a token with %s', async (_name, overrides) => {
     await expect(tokens.verify(await signed(overrides))).rejects.toBeInstanceOf(AppError);
   });

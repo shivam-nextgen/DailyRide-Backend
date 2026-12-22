@@ -25,6 +25,56 @@ import {
  * and matches a bike, it throws before it reaches the database. Raw driver access still bypasses it; the rule in
  * vehicle-rules.ts decides in that case.
  */
+/**
+ * Inspects a MongoDB update document and reports whether it could set a guarded seat field on a bike to anything
+ * other than 1. Pure helper so unit tests can cover every operator without a database.
+ */
+export function mayWidenBikeSeats(
+  update: unknown,
+  fields: readonly string[],
+): { needsExistingBikeCheck: boolean; invalidOnInsert: boolean } {
+  if (!update) return { needsExistingBikeCheck: false, invalidOnInsert: false };
+  // An aggregation-pipeline update can compute any value for any field: fail closed if a bike matches.
+  if (Array.isArray(update)) return { needsExistingBikeCheck: true, invalidOnInsert: false };
+  if (typeof update !== 'object') return { needsExistingBikeCheck: false, invalidOnInsert: false };
+
+  const doc = update as Record<string, unknown>;
+  const fieldSet = new Set(fields);
+  const widensValue = (value: unknown): boolean =>
+    value !== BIKE_PASSENGER_SEATS && value !== undefined;
+
+  let needsExistingBikeCheck = false;
+  let invalidOnInsert = false;
+
+  for (const [key, value] of Object.entries(doc)) {
+    if (!key.startsWith('$')) {
+      if (fieldSet.has(key) && widensValue(value)) needsExistingBikeCheck = true;
+      continue;
+    }
+    if (key === '$unset') continue; // clearing an optional seat field does not widen it
+    if (value === null || typeof value !== 'object') continue;
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (key === '$set') {
+      if (entries.some(([field, v]) => fieldSet.has(field) && widensValue(v))) {
+        needsExistingBikeCheck = true;
+      }
+    } else if (key === '$setOnInsert') {
+      if (entries.some(([field, v]) => fieldSet.has(field) && widensValue(v))) {
+        invalidOnInsert = true;
+      }
+    } else if (key === '$rename') {
+      if (entries.some(([, target]) => typeof target === 'string' && fieldSet.has(target))) {
+        needsExistingBikeCheck = true;
+      }
+    } else if (entries.some(([field]) => fieldSet.has(field))) {
+      // Any other operator ($inc, $mul, $max, $min, $bit, etc.) touching a seat field can produce a value != 1.
+      needsExistingBikeCheck = true;
+    }
+  }
+
+  return { needsExistingBikeCheck, invalidOnInsert };
+}
+
 function guardBikeSeatsOnUpdate(
   schema: Schema,
   codeField: string,
@@ -33,21 +83,24 @@ function guardBikeSeatsOnUpdate(
   schema.pre(
     ['updateOne', 'updateMany', 'findOneAndUpdate'],
     async function (this: Query<unknown, unknown>) {
-      const update = this.getUpdate() as Record<string, unknown> | null;
-      if (!update || Array.isArray(update)) return;
-      const set = {
-        ...update,
-        ...((update['$set'] as Record<string, unknown> | undefined) ?? {}),
-      };
-      const widening = fields.some(
-        (field) => field in set && set[field] !== BIKE_PASSENGER_SEATS && set[field] !== undefined,
-      );
-      if (!widening) return;
+      const update = this.getUpdate();
+      const { needsExistingBikeCheck, invalidOnInsert } = mayWidenBikeSeats(update, fields);
+      if (!needsExistingBikeCheck && !invalidOnInsert) return;
+
+      const filter = this.getFilter() as Record<string, unknown>;
+      if (invalidOnInsert) {
+        const setOnInsert = (update as Record<string, unknown>)['$setOnInsert'] as
+          Record<string, unknown> | undefined;
+        const insertCode: unknown = setOnInsert?.[codeField] ?? filter[codeField];
+        if (insertCode === 'BIKE') throw new Error('A bike carries exactly one passenger');
+      }
+      if (!needsExistingBikeCheck) return;
+
       const session = this.getOptions().session ?? null;
       const bike = await this.model
         // $and keeps the caller's filter intact. Spreading it would let `[codeField]: 'BIKE'` replace a filter on
         // the same field (an update of CAR would then look at the bike).
-        .exists({ $and: [this.getFilter(), { [codeField]: 'BIKE' }] })
+        .exists({ $and: [filter, { [codeField]: 'BIKE' }] })
         .session(session);
       if (bike) throw new Error('A bike carries exactly one passenger');
     },

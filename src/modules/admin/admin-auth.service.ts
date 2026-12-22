@@ -114,7 +114,7 @@ export function createAdminAuthService(deps: {
         recordAudit({ action: 'admin.login', entity: 'admin', entityId: adminId }),
       );
 
-      const { token, expiresInSeconds } = await tokens.sign(adminId);
+      const { token, expiresInSeconds } = await tokens.sign(adminId, admin.tokenVersion ?? 0);
       return {
         accessToken: token,
         tokenType: 'Bearer',
@@ -153,7 +153,7 @@ export function createAdminAuthService(deps: {
       }
 
       const now = clock.now();
-      await AdminModel.updateOne(
+      const updated = await AdminModel.findOneAndUpdate(
         { _id: admin._id },
         {
           $set: {
@@ -161,13 +161,16 @@ export function createAdminAuthService(deps: {
             mustChangePassword: false,
             passwordChangedAt: now,
           },
+          $inc: { tokenVersion: 1 },
         },
-      );
+        { returnDocument: 'after' },
+      ).lean();
+      if (!updated) throw new AppError('UNAUTHORIZED', 'Invalid or expired access token');
       await runWithActor({ type: 'admin', id: adminId, ...(ip ? { ip } : {}) }, () =>
         recordAudit({ action: 'admin.password_changed', entity: 'admin', entityId: adminId }),
       );
-      // The token that was used is now older than the change and stops working: a new one continues the session.
-      const { token, expiresInSeconds } = await tokens.sign(adminId);
+      // Every earlier token carries the old tokenVersion and stops working at once, even within the same second.
+      const { token, expiresInSeconds } = await tokens.sign(adminId, updated.tokenVersion ?? 1);
       return { accessToken: token, tokenType: 'Bearer', expiresInSeconds };
     },
   };

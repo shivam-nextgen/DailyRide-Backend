@@ -319,8 +319,7 @@ describe('an admin who still has the password they were given', () => {
       mustChangePassword: true,
     });
     const oldToken = (await login(admin.email, admin.password)).body.data.accessToken as string;
-    // The token is made in the same second as the change: wait so "older than the change" is visible.
-    await new Promise((resolve) => setTimeout(resolve, 1100));
+    // Bumping tokenVersion ends the old token at once, even inside the exact same second.
     const res = await changePassword(oldToken, {
       current_password: admin.password,
       new_password: NEW_PASSWORD,

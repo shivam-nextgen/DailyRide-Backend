@@ -78,6 +78,18 @@ export interface VehicleTransitionInput {
   session?: ClientSession | undefined;
 }
 
+/** What rides needs from a vehicle when publishing a ride. */
+export interface RideVehicle {
+  id: string;
+  driverId: string;
+  vehicleTypeCode: VehicleTypeCode;
+  status: VehicleStatus;
+  /** Verified passenger seat capacity from the RC. Null until approved. */
+  passengerSeatCapacity: number | null;
+  /** Master-data switch for the vehicle type (e.g. Bike legal approval). */
+  typeIsActive: boolean;
+}
+
 export interface VehicleService {
   listTypes(userId: string): Promise<VehicleTypeView[]>;
   create(userId: string, input: CreateVehicleBody): Promise<VehicleView>;
@@ -86,6 +98,8 @@ export interface VehicleService {
   update(userId: string, vehicleId: string, patch: UpdateVehicleBody): Promise<VehicleView>;
   /** The driver's own active vehicle, or 404. Another driver's vehicle is also 404, so it is not revealed. */
   requireOwned(userId: string, vehicleId: string): Promise<OwnedVehicle>;
+  /** The driver's own vehicle plus verified capacity and master-type switch, or 404. */
+  getForRide(userId: string, vehicleId: string): Promise<RideVehicle>;
   /** Moves a vehicle along the arrows of the state machine (vehicle-rules.ts). Needs an audit actor. */
   transitionStatus(input: VehicleTransitionInput): Promise<VehicleView>;
   /** For the admin review: vehicles in one state, the one that waited longest first. */
@@ -96,6 +110,7 @@ export interface VehicleService {
   /** For the admin review. Null when the vehicle does not exist. */
   getForReview(
     vehicleId: string,
+    session?: ClientSession,
   ): Promise<
     (VehicleView & { driverId: string; maxPassengerSeats: number; typeIsActive: boolean }) | null
   >;
@@ -351,6 +366,21 @@ export function createVehicleService(deps: {
       };
     },
 
+    async getForRide(userId, vehicleId) {
+      const doc = await owned(userId, vehicleId);
+      const type = (await VehicleTypeModel.findById(doc.vehicleTypeId)
+        .select('isActive')
+        .lean()) as unknown as { isActive: boolean } | null;
+      return {
+        id: doc._id.toHexString(),
+        driverId: doc.driverId.toHexString(),
+        vehicleTypeCode: doc.vehicleTypeCode,
+        status: doc.status,
+        passengerSeatCapacity: doc.passengerSeatCapacity ?? null,
+        typeIsActive: type?.isActive ?? false,
+      };
+    },
+
     async transitionStatus({
       vehicleId,
       to,
@@ -453,15 +483,17 @@ export function createVehicleService(deps: {
       };
     },
 
-    async getForReview(vehicleId) {
+    async getForReview(vehicleId, session) {
       const doc = (await VehicleModel.findOne({
         _id: vehicleId,
         isActive: true,
-      }).lean()) as unknown as VehicleDocument | null;
+      })
+        .session(session ?? null)
+        .lean()) as unknown as VehicleDocument | null;
       if (!doc) return null;
-      const type = (await VehicleTypeModel.findById(
-        doc.vehicleTypeId,
-      ).lean()) as unknown as VehicleTypeDocument | null;
+      const type = (await VehicleTypeModel.findById(doc.vehicleTypeId)
+        .session(session ?? null)
+        .lean()) as unknown as VehicleTypeDocument | null;
       return {
         ...toVehicleView(doc),
         driverId: doc.driverId.toHexString(),

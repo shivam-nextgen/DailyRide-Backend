@@ -344,4 +344,88 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
     // Replaced by the index above, which also tells the documents of different vehicles apart.
     drop: [{ collection: 'driverDocuments', name: 'driverId_documentTypeId_current_unique' }],
   },
+  {
+    version: 11,
+    description: 'Rides: multi-city search index by city, status and departure time (D05)',
+    create: [
+      index('rides', 'cityId_status_departureAt', {
+        cityId: asc,
+        status: asc,
+        departureAt: asc,
+      }),
+    ],
+  },
+  {
+    version: 12,
+    description:
+      'Recurring rides: active templates by driver and idempotent ride occurrence key (D06)',
+    create: [
+      index(
+        'rides',
+        'recurringOccurrenceKey_unique_sparse',
+        { recurringOccurrenceKey: asc },
+        sparseUnique,
+      ),
+    ],
+  },
+  {
+    version: 13,
+    description: 'Transactional outbox events for reliable async dispatch (F04)',
+    create: [
+      index('outboxEvents', 'dedupeKey_unique', { dedupeKey: asc }, unique),
+      index('outboxEvents', 'status_createdAt', { status: asc, createdAt: asc }),
+    ],
+  },
+  {
+    version: 14,
+    description: 'Booking quotes: passenger history and TTL cleanup for ephemeral quotes (F05)',
+    create: [
+      index('bookingQuotes', 'passengerId_createdAt', { passengerId: asc, createdAt: desc }),
+      index('bookingQuotes', 'expiresAt_ttl', { expiresAt: asc }, { expireAfterSeconds: 0 }),
+    ],
+  },
+  {
+    version: 15,
+    description: 'Bookings: sparse unique idempotency key for duplicate-safe creation (F06)',
+    create: [
+      index('bookings', 'idempotencyKey_unique_sparse', { idempotencyKey: asc }, sparseUnique),
+    ],
+  },
+  {
+    version: 16,
+    description: 'Tracking retention: 30-day TTL on sampled rideTrackingPoints (G05)',
+    create: [
+      index(
+        'rideTrackingPoints',
+        'recordedAt_ttl',
+        { recordedAt: asc },
+        { expireAfterSeconds: 30 * 24 * 3600 },
+      ),
+    ],
+  },
+  {
+    version: 17,
+    description: 'Reviews: indexed public lookup by reviewee and moderation status (G08)',
+    create: [
+      index('reviews', 'revieweeId_moderationStatus_createdAt', {
+        revieweeId: asc,
+        moderationStatus: asc,
+        createdAt: desc,
+      }),
+    ],
+  },
+  {
+    version: 18,
+    description: 'Support tickets: user history, admin queue, and assignee lookup (G09)',
+    create: [
+      index('supportTickets', 'ticketCode_unique', { ticketCode: asc }, unique),
+      index('supportTickets', 'userId_createdAt', { userId: asc, createdAt: desc }),
+      index('supportTickets', 'status_priority_createdAt', {
+        status: asc,
+        priority: asc,
+        createdAt: asc,
+      }),
+      index('supportTickets', 'assignedAdminId_status', { assignedAdminId: asc, status: asc }),
+    ],
+  },
 ];

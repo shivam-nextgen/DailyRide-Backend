@@ -6,7 +6,9 @@ const goodProduction = {
   JWT_REFRESH_SECRET: 'b'.repeat(40),
   ADMIN_JWT_SECRET: 'c'.repeat(40),
   OTP_HASH_SECRET: 'd'.repeat(40),
+  MAPS_PROVIDER: 'google',
   GOOGLE_MAPS_SERVER_KEY: 'maps-key-value',
+  PAYMENTS_PROVIDER: 'razorpay',
   RAZORPAY_KEY_ID: 'rzp_live_abc',
   RAZORPAY_KEY_SECRET: 'razorpay-secret-value',
   RAZORPAY_WEBHOOK_SECRET: 'razorpay-webhook-value',
@@ -152,6 +154,7 @@ describe('parseEnv in production', () => {
         'ADMIN_JWT_SECRET',
         'OTP_HASH_SECRET',
         'GOOGLE_MAPS_SERVER_KEY',
+        'MAPS_PROVIDER',
         'RAZORPAY_KEY_ID',
         'RAZORPAY_KEY_SECRET',
         'RAZORPAY_WEBHOOK_SECRET',
@@ -188,6 +191,47 @@ describe('parseEnv in production', () => {
 
   it('rejects the fake SMS provider', () => {
     expect(issuePaths({ ...goodProduction, SMS_PROVIDER: 'fake' })).toEqual(['SMS_PROVIDER']);
+  });
+
+  it('rejects the Evolution API WhatsApp provider in production', () => {
+    expect(
+      issuePaths({
+        ...goodProduction,
+        SMS_PROVIDER: 'evolution',
+        EVOLUTION_API_URL: 'https://wa.example.com',
+        EVOLUTION_API_KEY: 'test-key',
+        EVOLUTION_INSTANCE: 'dailyride',
+      }),
+    ).toEqual(['SMS_PROVIDER']);
+  });
+
+  it('requires Evolution API settings when SMS_PROVIDER=evolution', () => {
+    expect(issuePaths({ SMS_PROVIDER: 'evolution' })).toEqual([
+      'EVOLUTION_API_URL',
+      'EVOLUTION_API_KEY',
+      'EVOLUTION_INSTANCE',
+    ]);
+  });
+
+  it('rejects the fake maps provider in production', () => {
+    expect(issuePaths({ ...goodProduction, MAPS_PROVIDER: 'fake' })).toEqual(['MAPS_PROVIDER']);
+  });
+
+  it('requires GOOGLE_MAPS_SERVER_KEY when MAPS_PROVIDER=google', () => {
+    expect(issuePaths({ MAPS_PROVIDER: 'google' })).toEqual(['GOOGLE_MAPS_SERVER_KEY']);
+  });
+
+  it('rejects the fake payments provider in production', () => {
+    expect(issuePaths({ ...goodProduction, PAYMENTS_PROVIDER: 'fake' })).toEqual([
+      'PAYMENTS_PROVIDER',
+    ]);
+  });
+
+  it('requires Razorpay keys when PAYMENTS_PROVIDER=razorpay', () => {
+    expect(issuePaths({ PAYMENTS_PROVIDER: 'razorpay' })).toEqual([
+      'RAZORPAY_KEY_ID',
+      'RAZORPAY_KEY_SECRET',
+    ]);
   });
 });
 

@@ -296,7 +296,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
       let vehicleStatus: VehicleStatus | null = null;
       if (scope === 'vehicle' && before.vehicleId) {
         const vehicleId = before.vehicleId.toHexString();
-        vehicleStatus = (await vehicles.getForReview(vehicleId))?.status ?? null;
+        vehicleStatus = (await vehicles.getForReview(vehicleId, session))?.status ?? null;
         // Same idea as for drivers: a vehicle in review with a rejected document is rejected too, so that the
         // replacement upload puts it back in review.
         if (decision.to === 'rejected' && vehicleStatus === 'pending' && rejected && text) {
@@ -570,25 +570,25 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
 
     async approveVehicle(vehicleId, passengerSeats) {
       admin();
-      const vehicle = await vehicles.getForReview(vehicleId);
-      if (!vehicle) throw noVehicle();
-      // The legal switch: a type that is off (Bike until it is approved) cannot get approved vehicles.
-      if (!vehicle.typeIsActive) {
-        throw new AppError(
-          'CONFLICT',
-          `${vehicle.vehicleTypeCode === 'BIKE' ? 'Bikes are' : 'This vehicle type is'} not enabled, so the vehicle cannot be approved.`,
-        );
-      }
-      if (passengerSeats > vehicle.maxPassengerSeats) {
-        const message =
-          vehicle.vehicleTypeCode === 'BIKE'
-            ? 'A bike carries exactly one passenger'
-            : `This vehicle type allows at most ${String(vehicle.maxPassengerSeats)} passenger seats`;
-        throw new AppError('VALIDATION_ERROR', message, {
-          errors: [{ path: 'passenger_seats', message }],
-        });
-      }
       return inTransaction(async (session) => {
+        const vehicle = await vehicles.getForReview(vehicleId, session);
+        if (!vehicle) throw noVehicle();
+        // The legal switch: a type that is off (Bike until it is approved) cannot get approved vehicles.
+        if (!vehicle.typeIsActive) {
+          throw new AppError(
+            'CONFLICT',
+            `${vehicle.vehicleTypeCode === 'BIKE' ? 'Bikes are' : 'This vehicle type is'} not enabled, so the vehicle cannot be approved.`,
+          );
+        }
+        if (passengerSeats > vehicle.maxPassengerSeats) {
+          const message =
+            vehicle.vehicleTypeCode === 'BIKE'
+              ? 'A bike carries exactly one passenger'
+              : `This vehicle type allows at most ${String(vehicle.maxPassengerSeats)} passenger seats`;
+          throw new AppError('VALIDATION_ERROR', message, {
+            errors: [{ path: 'passenger_seats', message }],
+          });
+        }
         // Approve first (one conditional update on the state), then check the documents. If any is not in order,
         // the whole transaction, approval and audit entry included, is undone.
         const view = await vehicles.transitionStatus({

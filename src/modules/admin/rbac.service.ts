@@ -59,6 +59,7 @@ export interface AdminAccess {
   /** True until the admin has replaced the password they were given. */
   mustChangePassword: boolean;
   passwordChangedAt: Date | undefined;
+  tokenVersion: number;
 }
 
 /**
@@ -81,6 +82,7 @@ export async function loadAdminAccess(adminId: string): Promise<AdminAccess | nu
     },
     mustChangePassword: admin.mustChangePassword,
     passwordChangedAt: admin.passwordChangedAt,
+    tokenVersion: admin.tokenVersion ?? 0,
   };
 }
 

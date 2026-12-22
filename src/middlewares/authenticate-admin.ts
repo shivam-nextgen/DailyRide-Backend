@@ -30,13 +30,14 @@ export function createAuthenticateAdmin(
     try {
       const match = BEARER.exec(req.headers.authorization ?? '');
       if (!match?.[1]) throw new AppError('UNAUTHORIZED', 'Authentication required');
-      const { adminId, issuedAtSeconds } = await deps.tokens.verify(match[1]);
+      const { adminId, issuedAtSeconds, tokenVersion } = await deps.tokens.verify(match[1]);
 
       const access = await loadAdminAccess(adminId);
       if (!access) throw new AppError('UNAUTHORIZED', 'Invalid or expired access token');
       if (
-        access.passwordChangedAt &&
-        issuedAtSeconds < Math.floor(access.passwordChangedAt.getTime() / 1000)
+        tokenVersion !== access.tokenVersion ||
+        (access.passwordChangedAt &&
+          issuedAtSeconds < Math.floor(access.passwordChangedAt.getTime() / 1000))
       ) {
         throw new AppError('UNAUTHORIZED', 'Invalid or expired access token');
       }

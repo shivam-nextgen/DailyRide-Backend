@@ -96,6 +96,7 @@ export function inertVehicleDependencies(): VehicleRouterDependencies {
       get: unavailable,
       update: unavailable,
       requireOwned: unavailable,
+      getForRide: unavailable,
       transitionStatus: unavailable,
       listForReview: unavailable,
       getForReview: unavailable,

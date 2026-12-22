@@ -62,6 +62,7 @@ export type BookingMode = (typeof BookingMode.values)[number];
 
 export const RideStatus = defineEnum([
   'scheduled',
+  'paused',
   'full',
   'started',
   'completed',

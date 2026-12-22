@@ -17,6 +17,8 @@ export interface Admin {
   lastLoginAt?: Date;
   /** Set when the admin changes their password. Tokens issued before it stop working. */
   passwordChangedAt?: Date;
+  /** Incremented whenever old admin tokens must stop working immediately (even within the same second). */
+  tokenVersion?: number;
 }
 
 const adminSchema = createSchema(
@@ -31,6 +33,13 @@ const adminSchema = createSchema(
     twoFactorSecretEncrypted: { type: String, select: false },
     lastLoginAt: { type: Date },
     passwordChangedAt: { type: Date },
+    tokenVersion: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+      validate: { validator: Number.isSafeInteger, message: 'tokenVersion must be an integer' },
+    },
   },
   { collection: 'admins' },
 );

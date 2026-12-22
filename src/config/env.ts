@@ -103,15 +103,26 @@ const rawEnvSchema = z.object({
   AUTH_IP_LIMIT_PER_MINUTE: intFromString(1, 1000).default(10),
   REFRESH_IP_LIMIT_PER_MINUTE: intFromString(1, 10000).default(60),
 
-  SMS_PROVIDER: z.enum(['msg91', 'twilio', 'fake']).default('fake'),
+  SMS_PROVIDER: z.enum(['msg91', 'twilio', 'fake', 'evolution']).default('fake'),
   // Development only: the fake SMS provider prints each OTP to the terminal so you can log in. Default off.
   SMS_FAKE_PRINT: z.preprocess(emptyToUndefined, booleanString.default(false)),
   SMS_API_KEY: optionalString,
   SMS_SENDER_ID: optionalString,
   SMS_DLT_TEMPLATE_OTP: optionalString,
 
-  GOOGLE_MAPS_SERVER_KEY: optionalString,
+  // Testing only: self-hosted Evolution API (unofficial WhatsApp Web wrapper). Rejected in production.
+  EVOLUTION_API_URL: z.preprocess(emptyToUndefined, z.url().optional()),
+  EVOLUTION_API_KEY: optionalString,
+  EVOLUTION_INSTANCE: optionalString,
 
+  MAPS_PROVIDER: z.enum(['google', 'fake']).default('fake'),
+  GOOGLE_MAPS_SERVER_KEY: optionalString,
+  /** Per-user Maps requests allowed per minute (autocomplete, place details, reverse geocode). */
+  MAPS_RATE_LIMIT_PER_MINUTE: intFromString(1, 1000).default(60),
+  /** Optional hard daily cap on total server-side Maps provider calls (UTC day). Unset = tracking only. */
+  MAPS_DAILY_LIMIT: z.preprocess(emptyToUndefined, intFromString(1, 10_000_000).optional()),
+
+  PAYMENTS_PROVIDER: z.enum(['razorpay', 'fake']).default('fake'),
   RAZORPAY_KEY_ID: optionalString,
   RAZORPAY_KEY_SECRET: optionalString,
   RAZORPAY_WEBHOOK_SECRET: optionalString,
@@ -184,6 +195,35 @@ const envSchema = rawEnvSchema
         }
       }
     }
+    if (env.MAPS_PROVIDER === 'google' && env.GOOGLE_MAPS_SERVER_KEY === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_MAPS_SERVER_KEY'],
+        message: 'Required when MAPS_PROVIDER=google',
+      });
+    }
+    if (env.PAYMENTS_PROVIDER === 'razorpay') {
+      for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET'] as const) {
+        if (env[key] === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'Required when PAYMENTS_PROVIDER=razorpay',
+          });
+        }
+      }
+    }
+    if (env.SMS_PROVIDER === 'evolution') {
+      for (const key of ['EVOLUTION_API_URL', 'EVOLUTION_API_KEY', 'EVOLUTION_INSTANCE'] as const) {
+        if (env[key] === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'Required when SMS_PROVIDER=evolution',
+          });
+        }
+      }
+    }
     if (env.MONGODB_MIN_POOL_SIZE > env.MONGODB_MAX_POOL_SIZE) {
       ctx.addIssue({
         code: 'custom',
@@ -231,6 +271,20 @@ const envSchema = rawEnvSchema
       });
     }
 
+    if (env.MAPS_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAPS_PROVIDER'],
+        message: 'The fake maps provider is not allowed in production',
+      });
+    }
+    if (env.PAYMENTS_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENTS_PROVIDER'],
+        message: 'The fake payments provider is not allowed in production',
+      });
+    }
     if (env.STORAGE_PROVIDER === 'fake') {
       ctx.addIssue({
         code: 'custom',
@@ -243,6 +297,32 @@ const envSchema = rawEnvSchema
         code: 'custom',
         path: ['SMS_PROVIDER'],
         message: 'The fake SMS provider is not allowed in production',
+      });
+    }
+    if (env.MAPS_PROVIDER === 'google' && env.GOOGLE_MAPS_SERVER_KEY === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_MAPS_SERVER_KEY'],
+        message: 'Required when MAPS_PROVIDER=google',
+      });
+    }
+    if (env.PAYMENTS_PROVIDER === 'razorpay') {
+      for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET'] as const) {
+        if (env[key] === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'Required when PAYMENTS_PROVIDER=razorpay',
+          });
+        }
+      }
+    }
+    if (env.SMS_PROVIDER === 'evolution') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMS_PROVIDER'],
+        message:
+          'The Evolution API WhatsApp provider is for testing only and not allowed in production',
       });
     }
   })

@@ -32,6 +32,7 @@ tags:
   - name: Payouts
   - name: Tracking
   - name: Notifications
+  - name: Reviews
   - name: Support
   - name: Admin
 paths:
@@ -1325,6 +1326,2540 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /maps/autocomplete:
+    get:
+      operationId: mapsAutocomplete
+      tags: [Maps]
+      summary: Search places in India
+      description: |
+        Server-side proxy for place autocomplete, restricted to India (`IN`). Optionally biased around a
+        coordinate pair (`lat` and `lng` must be sent together). Cached briefly in Redis using hashed keys
+        and rounded bias coordinates to reduce provider latency and cost. Limited per authenticated user.
+        Roles: passenger, driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Search text (2 to 200 characters).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 200
+        - name: lat
+          in: query
+          description: Optional bias latitude (-90 to 90). Must be paired with `lng`.
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: lng
+          in: query
+          description: Optional bias longitude (-180 to 180). Must be paired with `lat`.
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+        - name: radius_m
+          in: query
+          description: Bias radius in meters (100 to 50000).
+          schema:
+            type: integer
+            minimum: 100
+            maximum: 50000
+            default: 25000
+        - name: limit
+          in: query
+          description: Maximum predictions returned (1 to 10).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+            default: 5
+        - name: session_token
+          in: query
+          description: Optional Places billing session token (8 to 128 characters).
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      responses:
+        '200':
+          description: Matching place predictions
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapsAutocompleteResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /maps/place/{placeId}:
+    get:
+      operationId: mapsGetPlaceDetails
+      tags: [Maps]
+      summary: Resolve a place ID to coordinates and address
+      description: |
+        Resolves a provider place ID on the server and returns authoritative GeoJSON `[longitude, latitude]`
+        coordinates. Cached in Redis for 24 hours. Limited per authenticated user.
+        Roles: passenger, driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: placeId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+        - name: session_token
+          in: query
+          description: Optional Places billing session token (8 to 128 characters).
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      responses:
+        '200':
+          description: Place details and coordinates
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapsPlaceDetailsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /maps/reverse-geocode:
+    get:
+      operationId: mapsReverseGeocode
+      tags: [Maps]
+      summary: Look up an address for coordinates
+      description: |
+        Converts latitude/longitude coordinates into a human-readable address on the server. Response returns
+        coordinates in GeoJSON `[longitude, latitude]` order. Cached in Redis by rounded coordinate cell
+        (~11 m) while preserving the requested coordinates in the response. Limited per authenticated user.
+        Roles: passenger, driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: lng
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+      responses:
+        '200':
+          description: Resolved address
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapsReverseGeocodeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /driver/rides:
+    post:
+      operationId: createDriverRide
+      tags: [Driver, Rides]
+      summary: Publish a ride
+      description: |
+        Publishes a commute ride for the signed-in driver. Requires approved driver KYC, an approved owned
+        vehicle, the vehicle category switched on in master data and city configuration (Bike stays gated
+        until legal approval), verified RC seat capacity (Bike = exactly 1 passenger), active service-area
+        eligibility for origin, destination and route corridor, detour limit within the city maximum, price
+        within the city fare band when configured, and no overlapping active ride for the driver.
+        Route geometry, distance, duration, city/service-area version and pricing snapshot are computed
+        server-side. Roles: driver.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRideRequest'
+      responses:
+        '201':
+          description: Ride published
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Driver already has an overlapping active ride
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    get:
+      operationId: listDriverRides
+      tags: [Driver, Rides]
+      summary: List my rides
+      description: |
+        Lists rides published by the signed-in driver, newest departure first. Roles: driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/RideStatus'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated list of driver rides
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /driver/rides/{rideId}:
+    get:
+      operationId: getDriverRide
+      tags: [Driver, Rides]
+      summary: Get one of my rides
+      description: |
+        Returns one ride owned by the signed-in driver. Another driver's ride returns 404. Roles: driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Ride details
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    put:
+      operationId: updateDriverRide
+      tags: [Driver, Rides]
+      summary: Update a scheduled or paused ride
+      description: |
+        Updates permitted non-route fields (`departure_at`, `price_per_seat_full_route_paise`, `booking_mode`,
+        `women_only`, `driver_detour_limit_meters`, `rules`) while the ride is `scheduled` or `paused`.
+        Re-validates detour cap, city fare band and driver overlap. Roles: driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRideRequest'
+      responses:
+        '200':
+          description: Ride updated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ride cannot be edited in its current state or new schedule overlaps
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      operationId: cancelDriverRide
+      tags: [Driver, Rides]
+      summary: Cancel a ride
+      description: |
+        Cancels a `scheduled`, `paused`, `full`, or `started` ride with a required reason. Roles: driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelRideRequest'
+      responses:
+        '200':
+          description: Ride cancelled
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ride cannot be cancelled in its current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /driver/rides/{rideId}/pause:
+    post:
+      operationId: pauseDriverRide
+      tags: [Driver, Rides]
+      summary: Pause a scheduled ride
+      description: 'Moves a `scheduled` ride to `paused`. Roles: driver.'
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Ride paused
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ride cannot be paused in its current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /driver/rides/{rideId}/resume:
+    post:
+      operationId: resumeDriverRide
+      tags: [Driver, Rides]
+      summary: Resume a paused ride
+      description: 'Moves a `paused` ride back to `scheduled` if its departure time is still in the future. Roles: driver.'
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Ride resumed
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ride cannot be resumed in its current state or departure has passed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /driver/rides/{rideId}/start:
+    post:
+      operationId: startDriverRide
+      tags: [Driver, Rides]
+      summary: Start a ride
+      description: 'Moves a `scheduled` or `full` ride to `started` (up to 60 minutes before departure). Roles: driver.'
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Ride started
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ride cannot be started yet or in its current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /driver/rides/{rideId}/end:
+    post:
+      operationId: completeDriverRide
+      tags: [Driver, Rides]
+      summary: Complete a started ride
+      description: 'Moves a `started` ride to `completed`. Roles: driver.'
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Ride completed
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ride cannot be completed in its current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /driver/rides/recurring:
+    post:
+      operationId: createRecurringRide
+      tags: [Driver, Rides]
+      summary: Create a recurring ride template
+      description: |
+        Saves a timezone-aware recurring ride schedule (default `Asia/Kolkata`). Validates approved KYC,
+        approved vehicle, master and city vehicle switches, verified RC seat capacity (Bike = 1 passenger),
+        service-area eligibility, detour limit and city fare band. Individual ride instances are materialized
+        idempotently with a unique occurrence key (`<templateId>:<YYYY-MM-DD>`). Roles: driver.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRecurringRideRequest'
+      responses:
+        '201':
+          description: Recurring ride template created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecurringRideResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /rides/search:
+    post:
+      operationId: searchRides
+      tags: [Rides]
+      summary: Search available rides along a pickup/drop segment
+      description: |
+        Returns non-authoritative matching rides with snapped pickup/drop points, integer-paise
+        segment fare quotes, and availability strictly projected from per-segment capacity bins
+        (never a global seat counter). Rides without initialized bins or sufficient overlapping-bin
+        seats are excluded. Booking re-verifies capacity, fare, and status inside a transaction.
+        Roles: passenger.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRidesRequest'
+      responses:
+        '200':
+          description: Matching rides with projected segment availability
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideSearchResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /wallet/topup/create-order:
+    post:
+      operationId: createWalletTopupOrder
+      tags: [Wallet, Payments]
+      summary: Create a Razorpay order for wallet top-up
+      description: |
+        Creates an idempotent Razorpay top-up order (`₹10` to `₹50,000` in integer paise) and
+        persists a pending `payments` record (`status: created`). Retrying with the same
+        `idempotency_key` and parameters returns the existing order (200) without calling Razorpay
+        again. Roles: passenger.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTopupOrderRequest'
+      responses:
+        '200':
+          description: Existing order replayed idempotently
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopupOrderResponse'
+        '201':
+          description: Pending top-up order created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopupOrderResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Idempotency key conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /wallet/topup/verify:
+    post:
+      operationId: verifyWalletTopup
+      tags: [Wallet, Payments]
+      summary: Verify Razorpay checkout signature and credit wallet
+      description: |
+        Verifies the Razorpay checkout HMAC-SHA256 signature (`order_id|payment_id`) in constant
+        time and atomically marks the payment `captured` and credits the passenger wallet once
+        using a shared idempotency key (`topup:<paymentId>`) with webhook processing.
+        Roles: passenger.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyTopupRequest'
+      responses:
+        '200':
+          description: Payment verified and wallet credited (or replayed idempotently)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyTopupResponse'
+        '400':
+          description: Invalid payment signature
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Payment state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /payments/webhook:
+    post:
+      operationId: handleRazorpayWebhook
+      tags: [Payments]
+      summary: Razorpay webhook receiver
+      description: |
+        Public gateway endpoint. Verifies `X-Razorpay-Signature` against the exact raw JSON body
+        using HMAC-SHA256 in constant time, deduplicates by `(provider, eventId)`, safely handles
+        out-of-order deliveries, credits passenger wallets idempotently via `topup:<paymentId>`,
+        and persists transactional outbox events.
+      security: []
+      parameters:
+        - name: X-Razorpay-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-Razorpay-Event-Id
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Webhook processed, deduplicated, or ignored safely
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookAckResponse'
+        '400':
+          description: Missing raw body, malformed JSON, or invalid signature
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflicting payload reusing an existing event ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /bookings/quote:
+    post:
+      operationId: createBookingQuote
+      tags: [Bookings]
+      summary: Generate an immutable booking fare quote and wallet precondition
+      description: |
+        Computes and persists an append-only fare quote (valid for 5 minutes) using E02 route
+        matching, E03 exact integer-paise pricing, E04/E05 segment capacity, and F01 wallet
+        balance check. Returns exact wallet shortfall so passengers can top up before booking.
+        Does not reserve seats or hold funds. Roles: passenger.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingQuoteRequest'
+      responses:
+        '200':
+          description: Immutable quote generated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingQuoteResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ride not bookable or segment capacity unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /bookings:
+    post:
+      operationId: createBooking
+      tags: [Bookings]
+      summary: Create a booking atomically from a valid quote
+      description: |
+        In a single MongoDB transaction, re-checks ride status and `routeVersion`, reserves
+        overlapping segment capacity bins (E05), places the passenger wallet hold (F02), confirms
+        capacity immediately for `instant` rides (or sets expiry for `awaiting_driver`), and
+        persists the booking. Any failure rolls back every earlier step. Roles: passenger.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+      responses:
+        '200':
+          description: Existing booking replayed idempotently
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResultResponse'
+        '201':
+          description: Booking created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResultResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Insufficient wallet funds, unavailable segment capacity, stale route, or conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      operationId: listPassengerBookings
+      tags: [Bookings]
+      summary: List my bookings
+      description: 'Lists bookings belonging to the signed-in passenger. Roles: passenger.'
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/BookingStatus'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated list of passenger bookings
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /bookings/{id}:
+    get:
+      operationId: getPassengerBooking
+      tags: [Bookings]
+      summary: Get one of my bookings
+      description: 'Returns a single booking owned by the signed-in passenger. Another user returns 404. Roles: passenger.'
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Booking details
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /driver/bookings/requests:
+    get:
+      operationId: listDriverBookingRequests
+      tags: [Driver, Bookings]
+      summary: List pending booking approval requests
+      description: 'Lists non-expired `awaiting_driver` booking requests for the signed-in driver. Roles: driver.'
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated pending requests
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /driver/bookings/{id}/accept:
+    put:
+      operationId: acceptDriverBooking
+      tags: [Driver, Bookings]
+      summary: Accept a pending booking request
+      description: |
+        Atomically transitions `awaiting_driver -> confirmed` (if not expired), confirms held
+        segment capacity, and emits a `booking.confirmed` outbox event. Idempotent on retry.
+        Roles: driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Booking accepted (or already confirmed)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResultResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Booking expired or in non-acceptable state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /driver/bookings/{id}/reject:
+    put:
+      operationId: rejectDriverBooking
+      tags: [Driver, Bookings]
+      summary: Reject a pending booking request
+      description: |
+        Atomically transitions `awaiting_driver -> rejected`, releases held segment capacity and
+        passenger wallet hold, and emits a `booking.rejected` outbox event. Idempotent on retry.
+        Roles: driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: Booking rejected (or already rejected)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResultResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Booking cannot be rejected from current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /bookings/{id}/cancel:
+    put:
+      operationId: cancelPassengerBooking
+      tags: [Bookings]
+      summary: Cancel my booking
+      description: |
+        Cancels a `pending`, `awaiting_driver`, or `confirmed` booking belonging to the signed-in
+        passenger, releases segment capacity, applies the configured time-window cancellation
+        policy (`>= 60 min` free, `15–59 min` 10%, `< 15 min` 25% fee settled from held wallet
+        funds with remainder released), and emits `booking.cancelled_by_passenger`. Roles: passenger.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: Booking cancelled with fee and refund breakdown
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Booking cannot be cancelled from current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /driver/bookings/{id}/cancel:
+    put:
+      operationId: cancelDriverBooking
+      tags: [Driver, Bookings]
+      summary: Cancel a booking as the driver
+      description: |
+        Cancels an `awaiting_driver`, `confirmed`, or `picked_up` booking owned by the signed-in
+        driver, releases segment capacity, releases 100% of the passenger wallet hold, increments
+        the driver cancellation strike count once, and emits both `booking.cancelled_by_driver`
+        and `admin.driver_cancellation_alert` outbox events. Idempotent on retry. Roles: driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: Booking cancelled with 100% hold release and updated strike count
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Booking cannot be cancelled from current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /bookings/{id}/pickup-otp:
+    post:
+      operationId: issueBookingPickupOtp
+      tags: [Bookings]
+      summary: Issue or rotate the 6-digit pickup verification OTP
+      description: |
+        Generates a CSPRNG 6-digit pickup OTP bound via HMAC-SHA256 to the booking and passenger,
+        resets the attempt counter (with 30-second rotation cooldown), and returns the code once
+        to the owning passenger. Roles: passenger.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Pickup OTP issued
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Booking is not confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /driver/bookings/{id}/verify-otp:
+    post:
+      operationId: verifyDriverPickupOtp
+      tags: [Driver, Bookings]
+      summary: Verify a passenger's pickup OTP
+      description: |
+        Verifies the 6-digit booking-bound pickup OTP in constant time (max 5 attempts), transitions
+        `confirmed -> picked_up`, removes the single-use OTP hash, and emits `booking.picked_up`.
+        Roles: driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [otp]
+              properties:
+                otp:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+      responses:
+        '200':
+          description: Pickup verified (or already picked up)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResultResponse'
+        '400':
+          description: Invalid pickup OTP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Booking not in confirmed state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /driver/bookings/{id}/drop:
+    put:
+      operationId: completeDriverBookingDrop
+      tags: [Driver, Bookings]
+      summary: Mark a picked-up passenger as dropped and compute final fare
+      description: |
+        Atomically transitions `picked_up -> completed`, calculates the final integer-paise
+        segment fare snapshot from frozen booking pricing terms (never mutating the original
+        quote snapshot), flags `aboveHoldPaise > 0` for F12 settlement exception handling instead
+        of overdrawing, and emits `booking.completed`. Idempotent on retry. Roles: driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                actual_distance_meters:
+                  type: integer
+                  minimum: 100
+                  maximum: 200000
+      responses:
+        '200':
+          description: Drop recorded with final fare calculation (or replayed idempotently)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Booking is not in picked_up state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /driver/wallet:
+    get:
+      operationId: getDriverWallet
+      tags: [Driver, Wallet]
+      summary: Get my driver wallet balances
+      description: 'Returns the signed-in driver wallet balance snapshot in integer paise. Roles: driver.'
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Driver wallet summary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /driver/payouts:
+    post:
+      operationId: requestDriverPayout
+      tags: [Driver, Wallet]
+      summary: Request a driver wallet payout
+      description: |
+        Requires approved driver KYC, minimum amount `₹100` (`10000` paise), and sufficient
+        available driver wallet balance. Atomically holds the requested amount inside a
+        transaction and creates a `requested` payout awaiting Admin approval. Roles: driver.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount_paise, idempotency_key]
+              properties:
+                amount_paise:
+                  type: integer
+                  minimum: 10000
+                  maximum: 10000000
+                method:
+                  type: string
+                  enum: [bank_transfer, upi]
+                  default: bank_transfer
+                idempotency_key:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+      responses:
+        '200':
+          description: Existing payout request replayed idempotently
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '201':
+          description: Payout request created and funds held
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Insufficient wallet balance or idempotency conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /bookings/{id}/tracking:
+    get:
+      operationId: getBookingTracking
+      tags: [Bookings]
+      summary: Get latest live driver location for an active booking
+      description: |
+        Returns the latest sanitized driver coordinates and age from Redis (`ride:{rideId}:loc`)
+        only for the owning passenger of a `confirmed` or `picked_up` booking. Returns 404 on
+        another passenger's booking (no IDOR) and 409 once the booking is no longer trackable.
+        Roles: passenger.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Latest tracking location (or null if driver has no recent fix)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Tracking not available in current booking status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /reviews:
+    post:
+      operationId: submitReview
+      tags: [Reviews]
+      summary: Submit a review for a completed booking
+      description: Allows either the passenger or driver of a completed booking to submit one review within 7 days. Spam links, contact info, and abusive language are auto-flagged for moderation.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitReviewRequest'
+      responses:
+        '201':
+          description: Review submitted
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ride not completed, review window expired, or duplicate review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /users/{userId}/reviews:
+    get:
+      operationId: listUserReviews
+      tags: [Reviews]
+      summary: List visible reviews for a user
+      description: Returns bounded paginated public reviews (moderationStatus=visible only). Private reviewer and booking identifiers are omitted.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - $ref: '#/components/parameters/PageParam'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Visible user reviews
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReviewsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /support/tickets:
+    post:
+      operationId: createSupportTicket
+      tags: [Support]
+      summary: Create a support ticket
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSupportTicketRequest'
+      responses:
+        '201':
+          description: Support ticket created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      operationId: listMySupportTickets
+      tags: [Support]
+      summary: List caller's support tickets
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Paginated support tickets
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /support/tickets/{ticketId}:
+    get:
+      operationId: getMySupportTicket
+      tags: [Support]
+      summary: Get one support ticket owned by caller
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Support ticket details
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /support/tickets/{ticketId}/messages:
+    post:
+      operationId: addUserSupportMessage
+      tags: [Support]
+      summary: Add a reply to caller's support ticket
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportMessageRequest'
+      responses:
+        '201':
+          description: Message added
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ticket is closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/support/tickets:
+    get:
+      operationId: listAdminSupportTickets
+      tags: [Admin, Support]
+      summary: List support tickets (requires support.read)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, assigned, in_progress, waiting_user, resolved, closed]
+        - name: priority
+          in: query
+          schema:
+            type: string
+            enum: [low, medium, high, urgent]
+        - name: assigned_admin_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated admin support queue
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/support/tickets/{ticketId}/assign:
+    put:
+      operationId: assignSupportTicket
+      tags: [Admin, Support]
+      summary: Assign support ticket to an admin (requires support.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignSupportTicketRequest'
+      responses:
+        '200':
+          description: Ticket assigned
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ticket is already resolved or closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/support/tickets/{ticketId}/status:
+    put:
+      operationId: transitionSupportTicketStatus
+      tags: [Admin, Support]
+      summary: Transition support ticket status (requires support.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionSupportStatusRequest'
+      responses:
+        '200':
+          description: Status updated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Invalid state transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/support/tickets/{ticketId}/messages:
+    post:
+      operationId: addAdminSupportReply
+      tags: [Admin, Support]
+      summary: Reply to a support ticket as admin (requires support.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportMessageRequest'
+      responses:
+        '201':
+          description: Admin reply added
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ticket is closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /sos/alerts:
+    get:
+      operationId: listMySosAlerts
+      tags: [Support]
+      summary: List caller's recent SOS alerts
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Caller's SOS alerts
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: triggerSosAlert
+      tags: [Support]
+      summary: Trigger an emergency SOS alert
+      description: Persists alert immediately before dispatching independent emergency contact and operations alerts.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TriggerSosRequest'
+      responses:
+        '201':
+          description: SOS alert triggered
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/sos/alerts:
+    get:
+      operationId: listAdminSosAlerts
+      tags: [Admin, Support]
+      summary: List SOS alerts for operations (requires sos.read)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [triggered, acknowledged, escalated, resolved, false_alarm]
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated SOS queue
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/sos/alerts/{alertId}/escalate:
+    put:
+      operationId: escalateSosAlert
+      tags: [Admin, Support]
+      summary: Escalate an SOS alert (requires sos.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EscalateSosRequest'
+      responses:
+        '200':
+          description: SOS alert escalated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Terminal SOS alert cannot be escalated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/sos/alerts/{alertId}/resolve:
+    put:
+      operationId: resolveSosAlert
+      tags: [Admin, Support]
+      summary: Resolve or mark false alarm on an SOS alert (requires sos.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveSosRequest'
+      responses:
+        '200':
+          description: SOS alert updated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Invalid SOS state transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/cities:
+    get:
+      operationId: adminListCities
+      tags: [Admin]
+      summary: List cities (requires masterdata.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated cities
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: adminCreateCity
+      tags: [Admin]
+      summary: Create a city (requires masterdata.manage)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '201':
+          description: City created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Duplicate city code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/cities/{cityId}:
+    put:
+      operationId: adminUpdateCity
+      tags: [Admin]
+      summary: Update city details (requires masterdata.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: cityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: City updated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/cities/{cityId}/status:
+    put:
+      operationId: adminSetCityStatus
+      tags: [Admin]
+      summary: Activate or deactivate a city (requires masterdata.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: cityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [active, inactive]
+      responses:
+        '200':
+          description: City status updated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Parent inactive or child active conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/service-areas:
+    get:
+      operationId: adminListServiceAreas
+      tags: [Admin]
+      summary: List service areas (requires masterdata.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated service areas
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: adminCreateServiceArea
+      tags: [Admin]
+      summary: Create a draft service-area polygon (requires masterdata.manage)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '201':
+          description: Service area draft created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/service-areas/{areaId}/activate:
+    post:
+      operationId: adminActivateServiceArea
+      tags: [Admin]
+      summary: Activate a service area version (requires masterdata.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: areaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Service area activated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/service-areas/{areaId}/retire:
+    post:
+      operationId: adminRetireServiceArea
+      tags: [Admin]
+      summary: Retire a service area version (requires masterdata.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: areaId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Service area retired
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/cities/{cityId}/config:
+    get:
+      operationId: adminGetActiveCityConfig
+      tags: [Admin]
+      summary: Get active city config (requires settings.read)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: cityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Active city config
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: adminCreateInitialCityConfig
+      tags: [Admin]
+      summary: Create initial city config version (requires settings.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: cityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '201':
+          description: Initial city config created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Initial config already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: adminPublishCityConfig
+      tags: [Admin]
+      summary: Publish new city config version (requires settings.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: cityId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: New city config version published
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Optimistic expectedVersion conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/settings/booking:
+    get:
+      operationId: adminGetBookingSettings
+      tags: [Admin]
+      summary: Get global booking settings (requires settings.read)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current booking settings
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      operationId: adminUpdateBookingSettings
+      tags: [Admin]
+      summary: Update global booking settings (requires settings.manage)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patch, reason]
+              properties:
+                patch:
+                  type: object
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: Booking settings updated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/rides:
+    get:
+      operationId: adminListRides
+      tags: [Admin]
+      summary: List rides for operations (requires rides.read)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/RideStatus'
+        - name: city_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - name: driver_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated operational rides
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/rides/{rideId}:
+    get:
+      operationId: adminGetRide
+      tags: [Admin]
+      summary: Get operational ride detail (requires rides.read)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Ride detail
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/bookings:
+    get:
+      operationId: adminListBookings
+      tags: [Admin]
+      summary: List bookings for operations (requires bookings.read)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/BookingStatus'
+        - name: ride_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - name: passenger_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - name: driver_id
+          in: query
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated operational bookings (pickup OTP hashes redacted)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/bookings/{bookingId}:
+    get:
+      operationId: adminGetBooking
+      tags: [Admin]
+      summary: Get operational booking detail (requires bookings.read)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Booking detail (pickup OTP hash redacted)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/reviews/{reviewId}/moderate:
+    put:
+      operationId: adminModerateReview
+      tags: [Admin, Reviews]
+      summary: Approve or hide a flagged review (requires reviews.moderate)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [visible, hidden]
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+      responses:
+        '200':
+          description: Review moderated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Concurrent moderation conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/support/tickets/{ticketId}:
+    get:
+      operationId: adminGetSupportTicket
+      tags: [Admin, Support]
+      summary: Get full support ticket detail (requires support.read)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Support ticket detail
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportTicketResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     BearerAuth:
@@ -1456,9 +3991,15 @@ components:
     BookingMode:
       type: string
       enum: [instant, approval]
+    WalletStatus:
+      type: string
+      enum: [active, frozen, closed]
+    GatewayPaymentStatus:
+      type: string
+      enum: [created, authorized, captured, failed, refunded]
     RideStatus:
       type: string
-      enum: [scheduled, full, started, completed, cancelled, expired]
+      enum: [scheduled, paused, full, started, completed, cancelled, expired]
     BookingStatus:
       type: string
       enum:
@@ -2611,6 +5152,1553 @@ components:
               additionalProperties:
                 type: string
                 const: up
+    LngLat:
+      type: array
+      description: GeoJSON coordinate pair `[longitude, latitude]`.
+      prefixItems:
+        - type: number
+          minimum: -180
+          maximum: 180
+        - type: number
+          minimum: -90
+          maximum: 90
+      minItems: 2
+      maxItems: 2
+    PlacePrediction:
+      type: object
+      required: [placeId, description, mainText]
+      properties:
+        placeId:
+          type: string
+        description:
+          type: string
+        mainText:
+          type: string
+        secondaryText:
+          type: string
+    PlaceDetails:
+      type: object
+      required: [placeId, name, address, location]
+      properties:
+        placeId:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        location:
+          $ref: '#/components/schemas/LngLat'
+    GeocodedAddress:
+      type: object
+      required: [address, location]
+      properties:
+        address:
+          type: string
+        placeId:
+          type: string
+        location:
+          $ref: '#/components/schemas/LngLat'
+    MapsAutocompleteResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlacePrediction'
+    MapsPlaceDetailsResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PlaceDetails'
+    MapsReverseGeocodeResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/GeocodedAddress'
+    RideLocationInput:
+      type: object
+      required: [address, location]
+      additionalProperties: false
+      properties:
+        address:
+          type: string
+          minLength: 1
+          maxLength: 300
+        location:
+          $ref: '#/components/schemas/LngLat'
+    CreateRideRequest:
+      type: object
+      required:
+        - vehicle_id
+        - origin
+        - destination
+        - departure_at
+        - total_passenger_seats
+        - price_per_seat_full_route_paise
+        - booking_mode
+      additionalProperties: false
+      properties:
+        vehicle_id:
+          $ref: '#/components/schemas/ObjectId'
+        origin:
+          $ref: '#/components/schemas/RideLocationInput'
+        destination:
+          $ref: '#/components/schemas/RideLocationInput'
+        waypoints:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/RideLocationInput'
+        departure_at:
+          type: string
+          format: date-time
+        total_passenger_seats:
+          type: integer
+          minimum: 1
+          maximum: 8
+        price_per_seat_full_route_paise:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        booking_mode:
+          $ref: '#/components/schemas/BookingMode'
+        women_only:
+          type: boolean
+          default: false
+        driver_detour_limit_meters:
+          type: integer
+          minimum: 0
+          maximum: 50000
+          default: 0
+        rules:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 120
+    RideWaypoint:
+      type: object
+      required: [sequence, address, location]
+      properties:
+        sequence:
+          type: integer
+          minimum: 1
+        address:
+          type: string
+        location:
+          $ref: '#/components/schemas/LngLat'
+    RideRoute:
+      type: object
+      required:
+        - encodedPolyline
+        - geometry
+        - distanceMeters
+        - durationSeconds
+        - routeProvider
+        - routeVersion
+      properties:
+        encodedPolyline:
+          type: string
+        geometry:
+          type: object
+          required: [type, coordinates]
+          properties:
+            type:
+              type: string
+              const: LineString
+            coordinates:
+              type: array
+              minItems: 2
+              items:
+                $ref: '#/components/schemas/LngLat'
+        distanceMeters:
+          type: integer
+          minimum: 1
+        durationSeconds:
+          type: integer
+          minimum: 1
+        routeProvider:
+          type: string
+        routeVersion:
+          type: integer
+          minimum: 1
+    RidePricingSnapshot:
+      type: object
+      required:
+        - cityConfigId
+        - cityConfigVersion
+        - currency
+        - timezone
+        - minFarePaise
+        - commissionBasisPoints
+      properties:
+        cityConfigId:
+          $ref: '#/components/schemas/ObjectId'
+        cityConfigVersion:
+          type: integer
+          minimum: 1
+        currency:
+          type: string
+          enum: [INR]
+        timezone:
+          type: string
+        minFarePaise:
+          type: integer
+          minimum: 0
+        commissionBasisPoints:
+          type: integer
+          minimum: 0
+    RideView:
+      type: object
+      required:
+        - id
+        - driverId
+        - vehicleId
+        - cityId
+        - cityCode
+        - stateCode
+        - countryCode
+        - serviceAreaId
+        - serviceAreaVersion
+        - vehicleTypeCode
+        - origin
+        - destination
+        - waypoints
+        - route
+        - departureAt
+        - expectedEndAt
+        - totalPassengerSeats
+        - pricePerSeatFullRoutePaise
+        - pricingSnapshot
+        - bookingMode
+        - womenOnly
+        - driverDetourLimitMeters
+        - rules
+        - status
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        driverId:
+          $ref: '#/components/schemas/ObjectId'
+        vehicleId:
+          $ref: '#/components/schemas/ObjectId'
+        cityId:
+          $ref: '#/components/schemas/ObjectId'
+        cityCode:
+          type: string
+        stateCode:
+          type: string
+        countryCode:
+          type: string
+        serviceAreaId:
+          $ref: '#/components/schemas/ObjectId'
+        serviceAreaVersion:
+          type: integer
+          minimum: 1
+        vehicleTypeCode:
+          $ref: '#/components/schemas/VehicleTypeCode'
+        origin:
+          $ref: '#/components/schemas/RideLocationInput'
+        destination:
+          $ref: '#/components/schemas/RideLocationInput'
+        waypoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/RideWaypoint'
+        route:
+          $ref: '#/components/schemas/RideRoute'
+        departureAt:
+          type: string
+          format: date-time
+        expectedEndAt:
+          type: string
+          format: date-time
+        totalPassengerSeats:
+          type: integer
+          minimum: 1
+        pricePerSeatFullRoutePaise:
+          type: integer
+          minimum: 1
+        pricingSnapshot:
+          $ref: '#/components/schemas/RidePricingSnapshot'
+        bookingMode:
+          $ref: '#/components/schemas/BookingMode'
+        womenOnly:
+          type: boolean
+        driverDetourLimitMeters:
+          type: integer
+          minimum: 0
+        rules:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/RideStatus'
+        createdAt:
+          type: string
+          format: date-time
+    RideResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RideView'
+    RideListResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [items, pagination]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/RideView'
+            pagination:
+              $ref: '#/components/schemas/PaginationMeta'
+    UpdateRideRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        departure_at:
+          type: string
+          format: date-time
+        price_per_seat_full_route_paise:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        booking_mode:
+          $ref: '#/components/schemas/BookingMode'
+        women_only:
+          type: boolean
+        driver_detour_limit_meters:
+          type: integer
+          minimum: 0
+          maximum: 50000
+        rules:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 120
+    CancelRideRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    CreateRecurringRideRequest:
+      type: object
+      required:
+        - vehicle_id
+        - origin
+        - destination
+        - days_of_week
+        - local_time
+        - start_date
+        - end_date
+        - total_passenger_seats
+        - price_per_seat_full_route_paise
+        - booking_mode
+      additionalProperties: false
+      properties:
+        vehicle_id:
+          $ref: '#/components/schemas/ObjectId'
+        origin:
+          $ref: '#/components/schemas/RideLocationInput'
+        destination:
+          $ref: '#/components/schemas/RideLocationInput'
+        waypoints:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/RideLocationInput'
+        days_of_week:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+        local_time:
+          type: string
+          pattern: '^([01]\d|2[0-3]):([0-5]\d)$'
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        timezone:
+          type: string
+          default: Asia/Kolkata
+        total_passenger_seats:
+          type: integer
+          minimum: 1
+          maximum: 8
+        price_per_seat_full_route_paise:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        booking_mode:
+          $ref: '#/components/schemas/BookingMode'
+        women_only:
+          type: boolean
+          default: false
+        driver_detour_limit_meters:
+          type: integer
+          minimum: 0
+          maximum: 50000
+          default: 0
+        rules:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 120
+    RecurringRideView:
+      type: object
+      required:
+        - id
+        - driverId
+        - vehicleId
+        - cityId
+        - vehicleTypeCode
+        - daysOfWeek
+        - localTime
+        - startDate
+        - endDate
+        - timezone
+        - bookingMode
+        - totalPassengerSeats
+        - pricePerSeatFullRoutePaise
+        - driverDetourLimitMeters
+        - isActive
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        driverId:
+          $ref: '#/components/schemas/ObjectId'
+        vehicleId:
+          $ref: '#/components/schemas/ObjectId'
+        cityId:
+          $ref: '#/components/schemas/ObjectId'
+        vehicleTypeCode:
+          $ref: '#/components/schemas/VehicleTypeCode'
+        daysOfWeek:
+          type: array
+          items:
+            type: integer
+        localTime:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+        timezone:
+          type: string
+        bookingMode:
+          $ref: '#/components/schemas/BookingMode'
+        totalPassengerSeats:
+          type: integer
+        pricePerSeatFullRoutePaise:
+          type: integer
+        driverDetourLimitMeters:
+          type: integer
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    RecurringRideResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RecurringRideView'
+    SearchRidesRequest:
+      type: object
+      additionalProperties: false
+      required: [pickup, drop, departure_at]
+      properties:
+        pickup:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+          description: 'GeoJSON `[longitude, latitude]` pickup coordinate.'
+        drop:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+          description: 'GeoJSON `[longitude, latitude]` drop coordinate.'
+        departure_at:
+          type: string
+          format: date-time
+        seats:
+          type: integer
+          minimum: 1
+          maximum: 8
+          default: 1
+        vehicle_types:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/VehicleTypeCode'
+        window_minutes:
+          type: integer
+          minimum: 5
+          maximum: 240
+        match_radius_meters:
+          type: integer
+          minimum: 100
+          maximum: 10000
+        page:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+    RideSearchResultItem:
+      type: object
+      required:
+        - rideId
+        - driverId
+        - vehicleId
+        - cityId
+        - vehicleTypeCode
+        - bookingMode
+        - womenOnly
+        - departureAt
+        - expectedEndAt
+        - origin
+        - destination
+        - driverDetourLimitMeters
+        - match
+        - availability
+        - fareQuote
+      properties:
+        rideId:
+          $ref: '#/components/schemas/ObjectId'
+        driverId:
+          $ref: '#/components/schemas/ObjectId'
+        vehicleId:
+          $ref: '#/components/schemas/ObjectId'
+        cityId:
+          $ref: '#/components/schemas/ObjectId'
+        vehicleTypeCode:
+          $ref: '#/components/schemas/VehicleTypeCode'
+        bookingMode:
+          $ref: '#/components/schemas/BookingMode'
+        womenOnly:
+          type: boolean
+        departureAt:
+          type: string
+          format: date-time
+        expectedEndAt:
+          type: string
+          format: date-time
+        origin:
+          type: object
+          required: [address, location]
+          properties:
+            address:
+              type: string
+            location:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                type: number
+        destination:
+          type: object
+          required: [address, location]
+          properties:
+            address:
+              type: string
+            location:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                type: number
+        driverDetourLimitMeters:
+          type: integer
+        match:
+          type: object
+          required:
+            - pickupSnapped
+            - dropSnapped
+            - pickupFraction
+            - dropFraction
+            - pickupOffsetMeters
+            - dropOffsetMeters
+            - segmentDistanceMeters
+            - requiresRoadDetourCheck
+          properties:
+            pickupSnapped:
+              type: array
+              items:
+                type: number
+            dropSnapped:
+              type: array
+              items:
+                type: number
+            pickupFraction:
+              type: number
+            dropFraction:
+              type: number
+            pickupOffsetMeters:
+              type: number
+            dropOffsetMeters:
+              type: number
+            segmentDistanceMeters:
+              type: integer
+            requiresRoadDetourCheck:
+              type: boolean
+        availability:
+          type: object
+          required: [availableSeats, segmentIndexes, binCount]
+          properties:
+            availableSeats:
+              type: integer
+              minimum: 1
+            segmentIndexes:
+              type: array
+              items:
+                type: integer
+            binCount:
+              type: integer
+              minimum: 1
+        fareQuote:
+          type: object
+          required:
+            - currency
+            - seats
+            - farePaise
+            - rawFarePaise
+            - minimumFareApplied
+            - commissionPaise
+            - driverEarningPaise
+            - pricingVersion
+            - cityConfigVersion
+          properties:
+            currency:
+              type: string
+              enum: [INR]
+            seats:
+              type: integer
+            farePaise:
+              type: integer
+            rawFarePaise:
+              type: integer
+            minimumFareApplied:
+              type: boolean
+            commissionPaise:
+              type: integer
+            driverEarningPaise:
+              type: integer
+            pricingVersion:
+              type: integer
+            cityConfigVersion:
+              type: integer
+    RideSearchResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [cityId, items, page, limit, hasMore, authoritative]
+          properties:
+            cityId:
+              $ref: '#/components/schemas/ObjectId'
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/RideSearchResultItem'
+            page:
+              type: integer
+            limit:
+              type: integer
+            hasMore:
+              type: boolean
+            authoritative:
+              type: boolean
+              const: false
+    CreateTopupOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [amount_paise, idempotency_key]
+      properties:
+        amount_paise:
+          type: integer
+          minimum: 1000
+          maximum: 5000000
+        idempotency_key:
+          type: string
+          minLength: 8
+          maxLength: 128
+    VerifyTopupRequest:
+      type: object
+      additionalProperties: false
+      required: [razorpay_order_id, razorpay_payment_id, razorpay_signature]
+      properties:
+        razorpay_order_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        razorpay_payment_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        razorpay_signature:
+          type: string
+          minLength: 1
+          maxLength: 256
+    PaymentView:
+      type: object
+      required:
+        - id
+        - userId
+        - purpose
+        - gateway
+        - gatewayOrderId
+        - gatewayPaymentId
+        - amountPaise
+        - currency
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        userId:
+          $ref: '#/components/schemas/ObjectId'
+        purpose:
+          type: string
+          enum: [wallet_topup, other]
+        gateway:
+          type: string
+          enum: [razorpay]
+        gatewayOrderId:
+          type: string
+          nullable: true
+        gatewayPaymentId:
+          type: string
+          nullable: true
+        amountPaise:
+          type: integer
+        currency:
+          type: string
+          enum: [INR]
+        status:
+          $ref: '#/components/schemas/GatewayPaymentStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    WalletView:
+      type: object
+      required:
+        - id
+        - userId
+        - ownerRole
+        - currency
+        - availableBalancePaise
+        - heldBalancePaise
+        - lifetimeCreditPaise
+        - lifetimeDebitPaise
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        userId:
+          $ref: '#/components/schemas/ObjectId'
+        ownerRole:
+          $ref: '#/components/schemas/UserRole'
+        currency:
+          type: string
+          enum: [INR]
+        availableBalancePaise:
+          type: integer
+        heldBalancePaise:
+          type: integer
+        lifetimeCreditPaise:
+          type: integer
+        lifetimeDebitPaise:
+          type: integer
+        status:
+          $ref: '#/components/schemas/WalletStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TopupOrderResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [payment, checkout, replayed]
+          properties:
+            payment:
+              $ref: '#/components/schemas/PaymentView'
+            checkout:
+              type: object
+              required: [keyId, orderId, amountPaise, currency]
+              properties:
+                keyId:
+                  type: string
+                orderId:
+                  type: string
+                amountPaise:
+                  type: integer
+                currency:
+                  type: string
+                  enum: [INR]
+            replayed:
+              type: boolean
+    VerifyTopupResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [payment, wallet, replayed]
+          properties:
+            payment:
+              $ref: '#/components/schemas/PaymentView'
+            wallet:
+              $ref: '#/components/schemas/WalletView'
+            replayed:
+              type: boolean
+    WebhookAckResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [eventId, eventType, outcome, paymentId]
+          properties:
+            eventId:
+              type: string
+            eventType:
+              type: string
+            outcome:
+              type: string
+              enum: [processed, duplicate, ignored]
+            paymentId:
+              $ref: '#/components/schemas/ObjectId'
+              nullable: true
+    CreateBookingQuoteRequest:
+      type: object
+      additionalProperties: false
+      required: [ride_id, pickup, drop]
+      properties:
+        ride_id:
+          $ref: '#/components/schemas/ObjectId'
+        pickup:
+          type: object
+          additionalProperties: false
+          required: [address, location]
+          properties:
+            address:
+              type: string
+              minLength: 1
+              maxLength: 300
+            location:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                type: number
+        drop:
+          type: object
+          additionalProperties: false
+          required: [address, location]
+          properties:
+            address:
+              type: string
+              minLength: 1
+              maxLength: 300
+            location:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                type: number
+        seats:
+          type: integer
+          minimum: 1
+          maximum: 8
+          default: 1
+    BookingQuoteResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required:
+            - id
+            - passengerId
+            - rideId
+            - driverId
+            - routeVersion
+            - seats
+            - pickup
+            - drop
+            - segmentDistanceMeters
+            - segmentIndexes
+            - availableSeatsOnSegment
+            - fareSnapshot
+            - walletRequirement
+            - expiresAt
+            - createdAt
+          properties:
+            id:
+              $ref: '#/components/schemas/ObjectId'
+            passengerId:
+              $ref: '#/components/schemas/ObjectId'
+            rideId:
+              $ref: '#/components/schemas/ObjectId'
+            driverId:
+              $ref: '#/components/schemas/ObjectId'
+            routeVersion:
+              type: integer
+            seats:
+              type: integer
+            pickup:
+              type: object
+            drop:
+              type: object
+            segmentDistanceMeters:
+              type: integer
+            segmentIndexes:
+              type: array
+              items:
+                type: integer
+            availableSeatsOnSegment:
+              type: integer
+            fareSnapshot:
+              type: object
+            walletRequirement:
+              type: object
+              required:
+                - walletStatus
+                - availableBalancePaise
+                - estimatedFarePaise
+                - shortfallPaise
+                - canBook
+                - reason
+              properties:
+                walletStatus:
+                  type: string
+                  enum: [active, frozen, closed, missing]
+                availableBalancePaise:
+                  type: integer
+                estimatedFarePaise:
+                  type: integer
+                shortfallPaise:
+                  type: integer
+                canBook:
+                  type: boolean
+                reason:
+                  type: string
+                  enum: [ok, insufficient_balance, wallet_frozen, wallet_closed]
+            expiresAt:
+              type: string
+              format: date-time
+            createdAt:
+              type: string
+              format: date-time
+    CreateBookingRequest:
+      type: object
+      additionalProperties: false
+      required: [quote_id, idempotency_key]
+      properties:
+        quote_id:
+          $ref: '#/components/schemas/ObjectId'
+        idempotency_key:
+          type: string
+          minLength: 8
+          maxLength: 128
+    BookingView:
+      type: object
+      required:
+        - id
+        - bookingCode
+        - rideId
+        - driverId
+        - passengerId
+        - quoteId
+        - routeVersion
+        - seats
+        - pickup
+        - drop
+        - segmentDistanceMeters
+        - segmentIndexes
+        - fareSnapshot
+        - walletHoldId
+        - capacityReservationId
+        - paymentStatus
+        - status
+        - cancellationFeePaise
+        - refundPaise
+        - expiresAt
+        - completedAt
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        bookingCode:
+          type: string
+        rideId:
+          $ref: '#/components/schemas/ObjectId'
+        driverId:
+          $ref: '#/components/schemas/ObjectId'
+        passengerId:
+          $ref: '#/components/schemas/ObjectId'
+        quoteId:
+          $ref: '#/components/schemas/ObjectId'
+        routeVersion:
+          type: integer
+        seats:
+          type: integer
+        pickup:
+          type: object
+        drop:
+          type: object
+        segmentDistanceMeters:
+          type: integer
+        segmentIndexes:
+          type: array
+          items:
+            type: integer
+        fareSnapshot:
+          type: object
+        walletHoldId:
+          $ref: '#/components/schemas/ObjectId'
+        capacityReservationId:
+          $ref: '#/components/schemas/ObjectId'
+        paymentStatus:
+          type: string
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+        cancellationFeePaise:
+          type: integer
+        refundPaise:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    BookingResultResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [booking, replayed]
+          properties:
+            booking:
+              $ref: '#/components/schemas/BookingView'
+            replayed:
+              type: boolean
+    BookingResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/BookingView'
+    SubmitReviewRequest:
+      type: object
+      required: [booking_id, rating]
+      additionalProperties: false
+      properties:
+        booking_id:
+          $ref: '#/components/schemas/ObjectId'
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 500
+        tags:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            enum:
+              - polite
+              - safe_driving
+              - on_time
+              - clean_vehicle
+              - route_deviation
+              - late_arrival
+              - rude_behavior
+              - safety_concern
+    ReviewView:
+      type: object
+      required:
+        [
+          id,
+          bookingId,
+          rideId,
+          reviewerId,
+          revieweeId,
+          direction,
+          rating,
+          comment,
+          tags,
+          moderationStatus,
+          createdAt,
+        ]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        bookingId:
+          $ref: '#/components/schemas/ObjectId'
+        rideId:
+          $ref: '#/components/schemas/ObjectId'
+        reviewerId:
+          $ref: '#/components/schemas/ObjectId'
+        revieweeId:
+          $ref: '#/components/schemas/ObjectId'
+        direction:
+          type: string
+          enum: [passenger_to_driver, driver_to_passenger]
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: [string, 'null']
+        tags:
+          type: array
+          items:
+            type: string
+        moderationStatus:
+          type: string
+          enum: [visible, flagged, hidden]
+        createdAt:
+          $ref: '#/components/schemas/IsoDateTime'
+    PublicReviewView:
+      type: object
+      required: [id, direction, rating, comment, tags, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        direction:
+          type: string
+          enum: [passenger_to_driver, driver_to_passenger]
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: [string, 'null']
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          $ref: '#/components/schemas/IsoDateTime'
+    ReviewResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ReviewView'
+    PublicReviewsResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [items, page, limit, total, hasNext]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/PublicReviewView'
+            page:
+              type: integer
+              minimum: 1
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 50
+            total:
+              type: integer
+              minimum: 0
+            hasNext:
+              type: boolean
+    SupportAttachment:
+      type: object
+      required: [objectKey, mimeType, sizeBytes, originalName]
+      additionalProperties: false
+      properties:
+        objectKey:
+          type: string
+          minLength: 5
+          maxLength: 256
+        mimeType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp, application/pdf]
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 5242880
+        originalName:
+          type: string
+          minLength: 1
+          maxLength: 120
+    CreateSupportTicketRequest:
+      type: object
+      required: [category, subject, description]
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+          enum: [booking, payment, wallet, safety, driver_conduct, app_bug, other]
+        subject:
+          type: string
+          minLength: 3
+          maxLength: 160
+        description:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        booking_id:
+          $ref: '#/components/schemas/ObjectId'
+        ride_id:
+          $ref: '#/components/schemas/ObjectId'
+        attachments:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/SupportAttachment'
+    SupportMessageRequest:
+      type: object
+      required: [body]
+      additionalProperties: false
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        attachments:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/SupportAttachment'
+    AssignSupportTicketRequest:
+      type: object
+      required: [assigned_admin_id]
+      additionalProperties: false
+      properties:
+        assigned_admin_id:
+          $ref: '#/components/schemas/ObjectId'
+    TransitionSupportStatusRequest:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [open, assigned, in_progress, waiting_user, resolved, closed]
+        resolution_note:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    SupportMessageView:
+      type: object
+      required: [senderKind, senderId, body, attachments, createdAt]
+      properties:
+        senderKind:
+          type: string
+          enum: [user, admin]
+        senderId:
+          $ref: '#/components/schemas/ObjectId'
+        body:
+          type: string
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportAttachment'
+        createdAt:
+          $ref: '#/components/schemas/IsoDateTime'
+    SupportTicketView:
+      type: object
+      required:
+        - id
+        - ticketCode
+        - userId
+        - userRole
+        - category
+        - priority
+        - status
+        - subject
+        - description
+        - bookingId
+        - rideId
+        - assignedAdminId
+        - resolutionNote
+        - messages
+        - resolvedAt
+        - closedAt
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        ticketCode:
+          type: string
+        userId:
+          $ref: '#/components/schemas/ObjectId'
+        userRole:
+          $ref: '#/components/schemas/UserRole'
+        category:
+          type: string
+        priority:
+          type: string
+        status:
+          type: string
+        subject:
+          type: string
+        description:
+          type: string
+        bookingId:
+          type: [string, 'null']
+        rideId:
+          type: [string, 'null']
+        assignedAdminId:
+          type: [string, 'null']
+        resolutionNote:
+          type: [string, 'null']
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportMessageView'
+        resolvedAt:
+          type: [string, 'null']
+        closedAt:
+          type: [string, 'null']
+        createdAt:
+          $ref: '#/components/schemas/IsoDateTime'
+        updatedAt:
+          $ref: '#/components/schemas/IsoDateTime'
+    SupportTicketResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/SupportTicketView'
+    SupportTicketListResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [items, page, limit, total, hasNext]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/SupportTicketView'
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            hasNext:
+              type: boolean
+    EmergencyContactInput:
+      type: object
+      required: [name, phone]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        phone:
+          type: string
+          pattern: '^\+[1-9]\d{7,14}$'
+        email:
+          type: string
+          format: email
+          maxLength: 254
+    TriggerSosRequest:
+      type: object
+      required: [lat, lng]
+      additionalProperties: false
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        booking_id:
+          $ref: '#/components/schemas/ObjectId'
+        ride_id:
+          $ref: '#/components/schemas/ObjectId'
+        note:
+          type: string
+          minLength: 1
+          maxLength: 500
+        emergency_contacts:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/EmergencyContactInput'
+    EscalateSosRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    ResolveSosRequest:
+      type: object
+      required: [status, resolution_note]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [resolved, false_alarm]
+        resolution_note:
+          type: string
+          minLength: 3
+          maxLength: 500
   parameters:
     PageParam:
       name: page
