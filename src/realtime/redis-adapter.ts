@@ -6,10 +6,21 @@ import type { Server as SocketIOServer } from 'socket.io';
 export const DEFAULT_REALTIME_ADAPTER_KEY = 'dailyride:socket.io';
 
 export interface RedisAdapterClientLike {
-  duplicate(): RedisAdapterClientLike;
+  duplicate(overrides?: Record<string, unknown>): RedisAdapterClientLike;
   on(event: 'error', listener: (err: unknown) => void): unknown;
   quit(): Promise<unknown>;
 }
+
+/**
+ * Overrides inherited from the fail-fast API Redis client (`src/config/redis.ts`).
+ * Socket.IO's pub/sub clients call `psubscribe()` immediately during adapter init and must
+ * connect eagerly with offline queueing enabled so startup and brief reconnects never throw.
+ */
+export const ADAPTER_CLIENT_OVERRIDES = Object.freeze({
+  lazyConnect: false,
+  enableOfflineQueue: true,
+  maxRetriesPerRequest: null,
+});
 
 export interface AttachRedisAdapterOptions {
   io: SocketIOServer;
@@ -30,8 +41,14 @@ export interface RedisAdapterHandle {
  */
 export function attachRedisAdapter(options: AttachRedisAdapterOptions): RedisAdapterHandle {
   const keyPrefix = options.keyPrefix?.trim() || DEFAULT_REALTIME_ADAPTER_KEY;
-  const pubClient = options.redis.duplicate();
-  const subClient = options.redis.duplicate();
+  const pubClient = options.redis.duplicate({
+    ...ADAPTER_CLIENT_OVERRIDES,
+    connectionName: 'dailyride-socketio-pub',
+  });
+  const subClient = options.redis.duplicate({
+    ...ADAPTER_CLIENT_OVERRIDES,
+    connectionName: 'dailyride-socketio-sub',
+  });
 
   const onError = (role: 'pub' | 'sub') => (err: unknown) => {
     options.logger.warn({ err, role, keyPrefix }, 'Socket.IO Redis adapter client error');

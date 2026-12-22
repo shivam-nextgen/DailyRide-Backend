@@ -1,0 +1,153 @@
+# Render Blueprint for Daily Ride Backend (API + BullMQ Worker + Managed Redis)
+# Database (MongoDB Replica Set) runs on MongoDB Atlas — set MONGODB_URI manually in Render dashboard.
+# NEVER commit real secrets to this file; fields with `sync: false` are entered in Render UI.
+
+services:
+  # 1) Managed Redis (shared private network for Rate Limits, Logout, Maps Cache, Live GPS, Socket.IO Adapter, BullMQ)
+  - type: keyvalue
+    name: dailyride-redis
+    plan: free # Upgrade to starter/standard in production for persistence & higher memory
+    region: singapore # Closest Render region to India
+    ipAllowList: [] # Private internal access only (no public internet exposure)
+
+  # 2) API + Socket.IO Web Service (built from Dockerfile)
+  - type: web
+    name: dailyride-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: singapore
+    plan: starter # Use standard+ in production
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Use `production` once real MSG91/Twilio, Google Maps, Razorpay, R2, and FCM keys are configured.
+      # For staging/testing with Evolution API or fake providers, temporarily set NODE_ENV=development.
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: '1'
+      - key: LOG_LEVEL
+        value: info
+      - key: SWAGGER_ENABLED
+        value: 'false'
+      - key: API_PREFIX
+        value: api/v1
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: dailyride-redis
+          property: connectionString
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: dailyride
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ADMIN_JWT_SECRET
+        generateValue: true
+      - key: OTP_HASH_SECRET
+        generateValue: true
+      - key: DATA_ENCRYPTION_KEY
+        sync: false # 32 random bytes encoded as base64 (44 chars)
+      - key: SMS_PROVIDER
+        value: msg91
+      - key: SMS_API_KEY
+        sync: false
+      - key: SMS_SENDER_ID
+        sync: false
+      - key: SMS_DLT_TEMPLATE_OTP
+        sync: false
+      - key: MAPS_PROVIDER
+        value: google
+      - key: GOOGLE_MAPS_SERVER_KEY
+        sync: false
+      - key: PAYMENTS_PROVIDER
+        value: razorpay
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: STORAGE_PROVIDER
+        value: r2
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: FCM_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+
+  # 3) Dedicated BullMQ Background Worker (same immutable Dockerfile, runs dist/worker.js)
+  - type: worker
+    name: dailyride-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: node dist/worker.js
+    region: singapore
+    plan: starter
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: '1'
+      - key: LOG_LEVEL
+        value: info
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: dailyride-redis
+          property: connectionString
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: dailyride
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: ADMIN_JWT_SECRET
+        sync: false
+      - key: OTP_HASH_SECRET
+        sync: false
+      - key: DATA_ENCRYPTION_KEY
+        sync: false
+      - key: SMS_PROVIDER
+        value: msg91
+      - key: MAPS_PROVIDER
+        value: google
+      - key: GOOGLE_MAPS_SERVER_KEY
+        sync: false
+      - key: PAYMENTS_PROVIDER
+        value: razorpay
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: STORAGE_PROVIDER
+        value: r2
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: FCM_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

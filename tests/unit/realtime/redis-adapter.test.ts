@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import type { Server as SocketIOServer } from 'socket.io';
 import { createLogger } from '../../../src/config/logger.js';
 import {
+  ADAPTER_CLIENT_OVERRIDES,
   attachRedisAdapter,
   DEFAULT_REALTIME_ADAPTER_KEY,
   type RedisAdapterClientLike,
@@ -12,7 +13,7 @@ function makeFakeRedis() {
   const quitCalls: jest.Mock<() => Promise<unknown>>[] = [];
   const created: RedisAdapterClientLike[] = [];
 
-  const duplicate = jest.fn(() => {
+  const duplicate = jest.fn((_overrides?: Record<string, unknown>) => {
     const quit = jest.fn<() => Promise<unknown>>(() => Promise.resolve('OK'));
     quitCalls.push(quit);
     const client: RedisAdapterClientLike = {
@@ -50,6 +51,14 @@ describe('attachRedisAdapter (G02)', () => {
 
     expect(handle.keyPrefix).toBe(DEFAULT_REALTIME_ADAPTER_KEY);
     expect(duplicate).toHaveBeenCalledTimes(2);
+    expect(duplicate).toHaveBeenNthCalledWith(1, {
+      ...ADAPTER_CLIENT_OVERRIDES,
+      connectionName: 'dailyride-socketio-pub',
+    });
+    expect(duplicate).toHaveBeenNthCalledWith(2, {
+      ...ADAPTER_CLIENT_OVERRIDES,
+      connectionName: 'dailyride-socketio-sub',
+    });
     expect(errorHandlers).toHaveLength(2);
     expect(adapter).toHaveBeenCalledTimes(1);
 
