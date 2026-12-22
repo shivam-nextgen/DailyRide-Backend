@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dharmit-dev]
+  pull_request:
+
+# Least privilege: the pipeline only reads the repository.
+permissions:
+  contents: read
+
+# A newer push to the same ref cancels the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Static checks, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run openapi:lint
+      - run: npm run openapi:coverage
+      - run: npm test -- --runInBand
+      - run: npm run build
+      - name: Production build produced dist/server.js
+        run: test -f dist/server.js
+
+  integration:
+    name: Integration and e2e tests (MongoDB replica set + Redis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # docker-compose.yml starts a single-node replica set and Redis, and waits until both are healthy.
+      - name: Start MongoDB replica set and Redis
+        run: docker compose up -d --wait mongodb redis
+      - run: npm run test:integration -- --runInBand
+      - run: npm run test:e2e -- --runInBand
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+      - name: Stop services
+        if: always()
+        run: docker compose down -v
+
+  security:
+    name: Security scan (dependency audit & secret checks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Production dependency vulnerability scan (high/critical)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Check no .env file is committed
+        run: '! git ls-files --error-unmatch .env'
+
+  # Single required check for branch protection. It fails if any job above failed,
+  # was cancelled or was skipped.
+  gate:
+    name: CI gate
+    runs-on: ubuntu-latest
+    needs: [quality, integration, security]
+    if: always()
+    steps:
+      - name: Require every job to pass
+        run: |
+          echo "quality:     ${{ needs.quality.result }}"
+          echo "integration: ${{ needs.integration.result }}"
+          echo "security:    ${{ needs.security.result }}"
+          test "${{ needs.quality.result }}" = "success"
+          test "${{ needs.integration.result }}" = "success"
+          test "${{ needs.security.result }}" = "success"

@@ -1,0 +1,53 @@
+# Local development services. Production uses managed, multi-node services.
+name: dailyride
+
+services:
+  mongodb:
+    image: mongo:8.0
+    container_name: dailyride-mongodb
+    # Single-node replica set: required for multi-document transactions.
+    # Port 27018 (not 27017) avoids clashing with other local MongoDB instances. The member
+    # host below must match the address clients use, so mongod itself listens on 27018.
+    command: ['mongod', '--replSet', 'rs0', '--port', '27018', '--bind_ip_all']
+    ports:
+      - '127.0.0.1:27018:27018'
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      # Initiates the replica set on first start, then reports healthy once a primary exists.
+      test:
+        - CMD
+        - mongosh
+        - --port
+        - '27018'
+        - --quiet
+        - --eval
+        - |
+          try {
+            rs.status();
+          } catch (e) {
+            rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27018' }] });
+          }
+          quit(db.hello().isWritablePrimary ? 0 : 1);
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 5s
+
+  redis:
+    image: redis:7-alpine
+    container_name: dailyride-redis
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  mongodb-data:
+  redis-data:
