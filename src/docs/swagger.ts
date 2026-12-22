@@ -20,10 +20,22 @@ export function loadOpenApiDocument(file: URL | string = OPENAPI_FILE): OpenApiD
 /** The contract does not change while the process runs, so it is read and parsed once, not for every app. */
 let cached: OpenApiDocument | undefined;
 
-export function registerSwagger(app: Express, options: { enabled: boolean }): void {
+export function registerSwagger(
+  app: Express,
+  options: { enabled: boolean; apiPrefix?: string },
+): void {
   if (!options.enabled) return;
   cached ??= loadOpenApiDocument();
   const document = cached;
+  const prefix = `/${(options.apiPrefix ?? 'api/v1').replace(/^\/+|\/+$/g, '')}`;
+  const rawServers = document['servers'];
+  const existingServers: unknown[] = Array.isArray(rawServers) ? (rawServers as unknown[]) : [];
+  // Serve the raw untouched contract at /docs.json, while Swagger UI defaults to the current host
+  // so "Execute" works automatically on localhost, Render, and staging domains without CORS/localhost errors.
+  const uiDocument: OpenApiDocument = {
+    ...document,
+    servers: [{ url: prefix, description: 'Current server' }, ...existingServers],
+  };
 
   app.get('/docs.json', (_req, res) => {
     res.json(document);
@@ -34,7 +46,7 @@ export function registerSwagger(app: Express, options: { enabled: boolean }): vo
   app.use(
     '/docs',
     swaggerUi.serve,
-    swaggerUi.setup(document, {
+    swaggerUi.setup(uiDocument, {
       explorer: false,
       customSiteTitle: 'Daily Ride API Documentation',
       swaggerOptions: { persistAuthorization: false, displayRequestDuration: true },

@@ -476,7 +476,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   );
 
   // OpenAPI docs: /docs and /docs.json. Disabled by default in production (SWAGGER_ENABLED).
-  registerSwagger(app, { enabled: env.SWAGGER_ENABLED });
+  registerSwagger(app, { enabled: env.SWAGGER_ENABLED, apiPrefix: env.API_PREFIX });
 
   // notFound and errorHandler must stay last, in this order.
   app.use(notFound);
