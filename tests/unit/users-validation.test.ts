@@ -1,8 +1,12 @@
 import { toProfile } from '../../src/modules/users/profile.service.js';
 import type { UserDocument } from '../../src/modules/users/user.model.js';
 import {
+  assertDobMeetsRoleAge,
   dobSchema,
   EARLIEST_DOB,
+  MIN_DRIVER_AGE,
+  MIN_PASSENGER_AGE,
+  minAgeForRole,
   updateLanguageBodySchema,
   updateProfileBodySchema,
 } from '../../src/modules/users/users.validation.js';
@@ -186,6 +190,7 @@ describe('toProfile', () => {
       email: null,
       gender: null,
       dob: null,
+      profilePhotoUrl: null,
       language: 'gu',
       profileComplete: false,
       ratingAvg: 4.5,
@@ -217,5 +222,34 @@ describe('toProfile', () => {
     expect(keys).not.toContain('schemaVersion');
     expect(keys).not.toContain('_id');
     expect(keys).not.toContain('isMobileVerified');
+  });
+});
+
+describe('role-based minimum DOB age rules', () => {
+  const now = new Date('2030-06-15T10:00:00Z');
+
+  it('requires drivers to be 18+ and passengers to be 14+', () => {
+    expect(minAgeForRole('driver')).toBe(MIN_DRIVER_AGE);
+    expect(minAgeForRole('passenger')).toBe(MIN_PASSENGER_AGE);
+    expect(MIN_DRIVER_AGE).toBe(18);
+    expect(MIN_PASSENGER_AGE).toBe(14);
+
+    // Exact 18th birthday allowed for driver; 1 day younger rejected.
+    expect(() => assertDobMeetsRoleAge('2012-06-15', 'driver', now)).not.toThrow();
+    expect(() => assertDobMeetsRoleAge('2012-06-16', 'driver', now)).toThrow(
+      /Drivers must be at least 18 years old/,
+    );
+
+    // 16-year-old allowed for passenger, rejected for driver.
+    expect(() => assertDobMeetsRoleAge('2014-01-01', 'passenger', now)).not.toThrow();
+    expect(() => assertDobMeetsRoleAge('2014-01-01', 'driver', now)).toThrow(
+      /Drivers must be at least 18 years old/,
+    );
+
+    // Exact 14th birthday allowed for passenger; 1 day younger rejected.
+    expect(() => assertDobMeetsRoleAge('2016-06-15', 'passenger', now)).not.toThrow();
+    expect(() => assertDobMeetsRoleAge('2016-06-16', 'passenger', now)).toThrow(
+      /Passengers must be at least 14 years old/,
+    );
   });
 });
