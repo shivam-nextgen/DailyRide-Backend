@@ -11,8 +11,8 @@ import { allowedPredecessors, MAX_REASON_LENGTH, REASON_REQUIRED } from './kyc-s
 
 const DUPLICATE_KEY = 11000;
 
-/** The youngest age at which someone can register as a driver. Indian driving licences start at 18. */
-export const MIN_DRIVER_AGE = 18;
+import { MIN_DRIVER_AGE } from '../users/users.validation.js';
+export { MIN_DRIVER_AGE };
 
 export interface DriverProfileView {
   id: string;

@@ -51,6 +51,13 @@ export class R2ObjectStorage implements ObjectStorage {
       options.endpoint ??
       (options.accountId ? `https://${options.accountId}.r2.cloudflarestorage.com` : undefined);
     if (!endpoint) throw new Error('R2 needs an account id or an endpoint');
+    try {
+      new URL(endpoint);
+    } catch {
+      throw new Error(
+        'Invalid R2 endpoint URL. Set R2_ACCOUNT_ID to only the Cloudflare Account ID (not a full URL), or set a valid R2_ENDPOINT.',
+      );
+    }
     this.bucket = options.bucket;
     this.defaultTtl = options.signedUrlTtlSeconds;
     this.timeoutMs = options.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS;

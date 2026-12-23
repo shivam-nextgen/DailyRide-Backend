@@ -194,6 +194,14 @@ const envSchema = rawEnvSchema
           });
         }
       }
+      if (env.R2_ACCOUNT_ID !== undefined && !/^[A-Za-z0-9-]+$/.test(env.R2_ACCOUNT_ID)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['R2_ACCOUNT_ID'],
+          message:
+            'Must be only the Cloudflare Account ID (no https://, slashes, spaces, or .r2.cloudflarestorage.com)',
+        });
+      }
     }
     if (env.MAPS_PROVIDER === 'google' && env.GOOGLE_MAPS_SERVER_KEY === undefined) {
       ctx.addIssue({

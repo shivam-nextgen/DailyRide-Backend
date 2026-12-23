@@ -1,9 +1,34 @@
 import { z } from 'zod';
-import { Gender, Language } from '../../types/enums.js';
-import { systemClock, type Clock } from '../../utils/date.js';
+import { AppError } from '../../errors/app-error.js';
+import { Gender, Language, type UserRole } from '../../types/enums.js';
+import { fullYearsBetween, systemClock, type Clock } from '../../utils/date.js';
 
 /** No one in the app was born before this. It catches typos such as 0001-01-01 and 1019-05-05. */
 export const EARLIEST_DOB = '1900-01-01';
+/** Minimum allowed age for passengers on profile update (`PUT /users/me`). */
+export const MIN_PASSENGER_AGE = 14;
+/** Minimum allowed age for drivers (Indian driving licences start at 18). */
+export const MIN_DRIVER_AGE = 18;
+
+export function minAgeForRole(role: UserRole): number {
+  return role === 'driver' ? MIN_DRIVER_AGE : MIN_PASSENGER_AGE;
+}
+
+/**
+ * Enforces role-specific minimum age against the server's authoritative account role (`driver`: 18+,
+ * `passenger`: 14+). Never trust a client-supplied role from the request body.
+ */
+export function assertDobMeetsRoleAge(dob: string, role: UserRole, now: Date): void {
+  const minAge = minAgeForRole(role);
+  const age = fullYearsBetween(new Date(`${dob}T00:00:00.000Z`), now);
+  if (age < minAge) {
+    const label = role === 'driver' ? 'Drivers' : 'Passengers';
+    const message = `${label} must be at least ${String(minAge)} years old`;
+    throw new AppError('VALIDATION_ERROR', message, {
+      errors: [{ path: 'dob', message }],
+    });
+  }
+}
 
 /**
  * A person's name: letters of any script (Gujarati and Hindi names are expected), spaces and the usual
@@ -37,12 +62,8 @@ export function dobSchema(clock: Clock = systemClock) {
     );
 }
 
-/**
- * Body of PUT /users/me. Only the fields that are sent change. `null` clears an optional field (email, gender,
- * dob). The name cannot be cleared. Anything else is refused, so role, mobile number, status and ratings can
- * never be set through this endpoint.
- */
-export function updateProfileBodySchema(clock: Clock = systemClock) {
+/** Strict field schema for PUT /users/me (shared by JSON and multipart requests). */
+export function updateProfileFieldsSchema(clock: Clock = systemClock) {
   return z
     .object({
       name: nameSchema.optional(),
@@ -50,10 +71,21 @@ export function updateProfileBodySchema(clock: Clock = systemClock) {
       gender: Gender.schema.nullable().optional(),
       dob: dobSchema(clock).nullable().optional(),
     })
-    .strict()
-    .refine((body) => Object.values(body).some((value) => value !== undefined), {
+    .strict();
+}
+
+/**
+ * Body of PUT /users/me. Only the fields that are sent change. `null` clears an optional field (email, gender,
+ * dob). The name cannot be cleared. Anything else is refused, so role, mobile number, status and ratings can
+ * never be set through this endpoint.
+ */
+export function updateProfileBodySchema(clock: Clock = systemClock) {
+  return updateProfileFieldsSchema(clock).refine(
+    (body) => Object.values(body).some((value) => value !== undefined),
+    {
       message: 'Send at least one field to change',
-    });
+    },
+  );
 }
 
 export const updateLanguageBodySchema = z.object({ language: Language.schema }).strict();

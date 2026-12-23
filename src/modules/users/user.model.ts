@@ -10,7 +10,7 @@ import { Gender, Language, UserRole, UserStatus } from '../../types/enums.js';
 
 /**
  * A passenger or a driver. A mobile number belongs to exactly one account and one role (unique index
- * `mobile_unique`). The profile photo arrives with the file-storage task (C07).
+ * `mobile_unique`). Profile photos live in private object storage under `profilePhotoKey`.
  */
 export interface User {
   role: UserRole;
@@ -20,6 +20,8 @@ export interface User {
   gender?: Gender | undefined;
   /** Date of birth as a UTC midnight date. */
   dob?: Date | undefined;
+  /** Private object-storage key for the profile photo (for example `profilePic/<userId>/<uuid>.jpg`). */
+  profilePhotoKey?: string | undefined;
   countryCode: '+91';
   /** E.164, for example +919876543210. Never changes. */
   mobile: string;
@@ -42,6 +44,7 @@ const userSchema = createSchema(
     email: { type: String, trim: true, lowercase: true, maxlength: 254 },
     gender: enumField(Gender, { required: false }),
     dob: { type: Date },
+    profilePhotoKey: { type: String, trim: true, maxlength: 256 },
     countryCode: { type: String, required: true, enum: ['+91'], default: '+91' },
     mobile: { type: String, required: true, immutable: true, match: /^\+91[6-9]\d{9}$/ },
     language: enumField(Language, { default: 'en' }),

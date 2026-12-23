@@ -267,12 +267,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const driverService = options.driverService ?? createDriverService();
   const vehicleService = options.vehicleService ?? createVehicleService({ driver: driverService });
   const storage = options.objectStorage ?? getObjectStorage(env);
+  const scanner = options.malwareScanner ?? new NoopMalwareScanner();
   const encryptionKey = parseDataKey(env.DATA_ENCRYPTION_KEY);
   const documentService =
     options.documentService ??
     createDocumentService({
       storage,
-      scanner: options.malwareScanner ?? new NoopMalwareScanner(),
+      scanner,
       driver: driverService,
       vehicles: vehicleService,
       encryptionKey,
@@ -328,7 +329,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
       eligibility: eligibilityService,
       getCityConfig: getActiveCityConfig,
     });
-  const profileService = options.profileService ?? createProfileService();
+  const profileService =
+    options.profileService ??
+    createProfileService({
+      storage,
+      scanner,
+      signedUrlTtlSeconds: env.STORAGE_SIGNED_URL_TTL,
+    });
   const candidateSearchService = createCandidateSearchService({
     eligibility: eligibilityService,
     getCityConfig: getActiveCityConfig,
@@ -407,7 +414,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
         ipLimitPerMinute: env.AUTH_IP_LIMIT_PER_MINUTE,
         refreshIpLimitPerMinute: env.REFRESH_IP_LIMIT_PER_MINUTE,
       },
-      users: { profile: profileService, authenticate },
+      users: {
+        profile: profileService,
+        authenticate,
+        limiter,
+        uploadsPerHour: env.DOCUMENT_UPLOAD_LIMIT_PER_HOUR,
+      },
       driver: { driver: driverService, authenticate },
       vehicles: { vehicles: vehicleService, authenticate },
       maps: {
