@@ -98,7 +98,7 @@ const rawEnvSchema = z.object({
   /** Key for hashing OTPs (HMAC). Without it a leaked database could be brute-forced, as a 6-digit code has only a million values. */
   OTP_HASH_SECRET: optionalString,
   /** Codes one mobile number may be sent per hour. */
-  OTP_SEND_LIMIT_PER_HOUR: intFromString(1, 100).default(5),
+  OTP_SEND_LIMIT_PER_HOUR: intFromString(1, 100).default(15),
   /** Requests per minute per IP address for the login endpoints (send and verify OTP). */
   AUTH_IP_LIMIT_PER_MINUTE: intFromString(1, 1000).default(10),
   REFRESH_IP_LIMIT_PER_MINUTE: intFromString(1, 10000).default(60),

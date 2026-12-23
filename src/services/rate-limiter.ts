@@ -22,6 +22,11 @@ export interface RateLimit {
 export interface RateLimiter {
   /** Counts one event for `key` and says whether it is allowed. Rejects if the counter is unavailable. */
   consume(key: string, rule: RateLimit): Promise<RateLimitResult>;
+  /**
+   * Optional: returns one previously consumed slot for `key` (for example when an SMS gateway fails
+   * to deliver an OTP so failed sends do not burn the user's hourly allowance). Never goes below 0.
+   */
+  refund?(key: string): Promise<void>;
 }
 
 /**
@@ -39,6 +44,23 @@ if ttl < 0 then
   ttl = tonumber(ARGV[1])
 end
 return {count, ttl}
+`;
+
+/**
+ * Atomically decrements a counter without removing its TTL, deleting the key once it reaches 0.
+ * Never lets the counter go negative.
+ */
+const REFUND_SCRIPT = `
+local val = redis.call('GET', KEYS[1])
+if not val then
+  return 0
+end
+local count = tonumber(val)
+if count <= 1 then
+  redis.call('DEL', KEYS[1])
+  return 0
+end
+return redis.call('DECR', KEYS[1])
 `;
 
 export class RedisRateLimiter implements RateLimiter {
@@ -62,6 +84,10 @@ export class RedisRateLimiter implements RateLimiter {
       retryAfterSeconds: Math.max(1, ttl),
     };
   }
+
+  async refund(key: string): Promise<void> {
+    await this.redis().eval(REFUND_SCRIPT, 1, `${this.prefix}${key}`);
+  }
 }
 
 /** Single-process limiter for tests and local tools. It does not share state between instances. */
@@ -83,5 +109,16 @@ export class InMemoryRateLimiter implements RateLimiter {
       remaining: Math.max(0, limit - entry.count),
       retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
     });
+  }
+
+  refund(key: string): Promise<void> {
+    const entry = this.windows.get(key);
+    if (!entry) return Promise.resolve();
+    if (entry.count <= 1) {
+      this.windows.delete(key);
+    } else {
+      entry.count -= 1;
+    }
+    return Promise.resolve();
   }
 }
