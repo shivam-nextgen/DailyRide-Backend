@@ -30,6 +30,7 @@
     "dev:worker": "tsx watch src/worker.ts",
     "openapi:lint": "tsx tools/openapi-lint.ts",
     "openapi:coverage": "tsx tools/openapi-coverage.ts",
+    "api:speed": "tsx tools/api-speed-report.ts",
     "db:indexes": "node --use-system-ca --import tsx tools/db-indexes.ts apply",
     "db:indexes:verify": "node --use-system-ca --import tsx tools/db-indexes.ts verify",
     "db:indexes:status": "node --use-system-ca --import tsx tools/db-indexes.ts status",

@@ -16,7 +16,8 @@ import { generateOtp, hashOtp, otpMatches, type OtpBinding } from './otp.js';
  * - One live code per number and role. A new code replaces the old one.
  * - Resend cooldown: a new code cannot be requested within OTP_RESEND_SECONDS of the previous request.
  * - Hourly limit: at most OTP_SEND_LIMIT_PER_HOUR codes per number, counted in a store shared by all instances.
- * - If the SMS cannot be delivered the stored code is removed, so the user can try again immediately.
+ * - If the SMS cannot be delivered the stored code is removed and the hourly slot is refunded, so failed
+ *   sends do not consume the user's hourly allowance.
  *
  * Verify: a code is valid for OTP_TTL_MIN minutes, allows OTP_MAX_ATTEMPTS guesses in total, and works once.
  * Guesses are counted with an atomic conditional update, so parallel requests cannot exceed the limit, and
@@ -76,6 +77,14 @@ export function createAuthService(deps: AuthDependencies): AuthService {
   function cooldownLeft(lastRequestAt: Date | undefined, now: Date): number {
     if (!lastRequestAt || config.resendSeconds === 0) return 0;
     return Math.max(0, config.resendSeconds - (now.getTime() - lastRequestAt.getTime()) / 1000);
+  }
+
+  /** Returns an hourly OTP allowance slot when storage or SMS delivery fails (best-effort). */
+  async function refundHourlySlot(mobile: string): Promise<void> {
+    if (!limiter.refund) return;
+    await limiter.refund(`otp-send:${mobile}`).catch((refundError: unknown) => {
+      getLogger().warn({ err: refundError }, 'Could not refund OTP hourly rate-limit slot');
+    });
   }
 
   return {
@@ -159,13 +168,16 @@ export function createAuthService(deps: AuthDependencies): AuthService {
           );
         });
       } catch (error) {
+        // The code was never stored or sent, so return the reserved hourly slot.
+        await refundHourlySlot(mobile);
         // Another request stored a code at the same moment: treat it as the cooldown.
         if ((error as { code?: number }).code === DUPLICATE_KEY)
           throw cooldownError(config.resendSeconds);
         throw error;
       }
 
-      // 4. Send it. If delivery fails, remove the code so the user is not locked out by the cooldown.
+      // 4. Send it. If delivery fails, remove the code AND refund the hourly slot so failed sends
+      //    never lock the user out of their hourly allowance.
       try {
         await sms.sendOtp({
           mobile,
@@ -178,6 +190,7 @@ export function createAuthService(deps: AuthDependencies): AuthService {
         await OtpVerificationModel.deleteOne({ _id: recordId }).catch((deleteError: unknown) => {
           getLogger().warn({ err: deleteError }, 'Could not remove an OTP that failed to send');
         });
+        await refundHourlySlot(mobile);
         throw error;
       }
 
