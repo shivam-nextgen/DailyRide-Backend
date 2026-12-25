@@ -1,5 +1,5 @@
 import type { Namespace, Socket } from 'socket.io';
-import type { LocationIngestionService } from '../modules/tracking/location-ingestion.service.js';
+import type { LocationIngestionService } from '@/modules/tracking/index.js';
 import { rideRoom } from './rooms.js';
 import type { AuthenticatedSocketData } from './socket-server.js';
 

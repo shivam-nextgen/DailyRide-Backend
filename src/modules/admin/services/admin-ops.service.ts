@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { AppError } from '@/errors/app-error.js';
 import type { ReviewService } from '@/modules/reviews/index.js';
-import type { SupportTicketService } from '@/modules/support/support-ticket.service.js';
+import type { SupportTicketService } from '@/modules/support/index.js';
 import { isObjectIdString } from '@/types/ids.js';
 import {
   sanitizeAdminAuditLog,

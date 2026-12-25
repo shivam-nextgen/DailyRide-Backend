@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getLogger } from '@/config/logger.js';
 import { AppError } from '@/errors/app-error.js';
-import { runWithActor } from '@/modules/audit/actor.js';
-import { recordAudit } from '@/modules/audit/audit.service.js';
+import { recordAudit, runWithActor } from '@/modules/audit/index.js';
 import type { ScanVerdict } from '@/services/malware-scan.js';
 import { buildUserStorageFolder } from '@/services/storage/index.js';
 import type { UserRole } from '@/types/enums.js';

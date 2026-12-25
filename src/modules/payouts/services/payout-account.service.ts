@@ -1,6 +1,5 @@
 import { AppError } from '@/errors/app-error.js';
-import { runWithActor } from '@/modules/audit/actor.js';
-import { recordAudit } from '@/modules/audit/audit.service.js';
+import { recordAudit, runWithActor } from '@/modules/audit/index.js';
 import { encryptField } from '@/utils/field-encryption.js';
 import type {
   DriverPayoutAccountDto,

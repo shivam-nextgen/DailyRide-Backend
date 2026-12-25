@@ -2,8 +2,7 @@ import { jest } from '@jest/globals';
 import type { NextFunction, Request, Response } from 'express';
 import mongoose, { Types } from 'mongoose';
 import { requirePermission } from '../../../src/middlewares/authorize.js';
-import { runWithActor } from '../../../src/modules/audit/actor.js';
-import { AuditLogModel } from '../../../src/modules/audit/audit.model.js';
+import { AuditLogModel, runWithActor } from '@/modules/audit/index.js';
 import {
   applyPatch,
   cityConfigPatchSchema,

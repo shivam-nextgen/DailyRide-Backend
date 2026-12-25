@@ -1,10 +1,10 @@
 import type { Types } from 'mongoose';
-import { AuditLogModel, type AuditLog } from '@/modules/audit/audit.model.js';
+import { AuditLogModel, type AuditLog } from '@/modules/audit/index.js';
 import { BookingModel, type BookingDocument } from '@/modules/bookings/index.js';
 import { DocumentTypeModel, DriverProfileModel } from '@/modules/driver/index.js';
 import { RideModel, type RideDocument } from '@/modules/rides/index.js';
-import { SosAlertModel } from '@/modules/sos/sos.model.js';
-import { SupportTicketModel } from '@/modules/support/support-ticket.model.js';
+import { SosAlertModel } from '@/modules/sos/index.js';
+import { SupportTicketModel } from '@/modules/support/index.js';
 import { VehicleModel, VehicleTypeModel } from '@/modules/vehicles/index.js';
 import { isObjectIdString } from '@/types/ids.js';
 import type { AdminOpsRepository } from '../interfaces/admin-ops.interface.js';

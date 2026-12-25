@@ -1,9 +1,6 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import {
-  createTrackingAuthService,
-  type TrackingAuthStore,
-} from '../../../src/modules/tracking/tracking-auth.service.js';
+import { createTrackingAuthService, type TrackingAuthStore } from '@/modules/tracking/index.js';
 import {
   registerTrackingRoomHandlers,
   type RoomAck,

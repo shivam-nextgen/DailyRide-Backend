@@ -5,7 +5,7 @@ import {
   createReconciliationRunner,
   DEFAULT_STUCK_PAYOUT_THRESHOLD_MS,
   type ReconciliationReport,
-} from '../../../src/modules/reconciliation/reconciliation.service.js';
+} from '@/modules/reconciliation/index.js';
 
 describe('Reconciliation jobs & discrepancy alerting (H03)', () => {
   const now = new Date('2026-12-22T12:00:00.000Z');

@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { AppError } from '@/errors/app-error.js';
-import { runWithActor, systemActor } from '@/modules/audit/actor.js';
+import { runWithActor, systemActor } from '@/modules/audit/index.js';
 import { getCityByCode } from '@/modules/catalog/index.js';
 import { normalizeBoundary } from '../helpers/boundary.helper.js';
 import type { SeedAreaResult } from '../interfaces/service-area.interface.js';

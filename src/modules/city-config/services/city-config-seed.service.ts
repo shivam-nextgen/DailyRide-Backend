@@ -1,5 +1,5 @@
 import { AppError } from '@/errors/app-error.js';
-import { runWithActor, systemActor } from '@/modules/audit/actor.js';
+import { runWithActor, systemActor } from '@/modules/audit/index.js';
 import { listCities } from '@/modules/catalog/index.js';
 import type { SeedConfigResult } from '../interfaces/city-config.interface.js';
 import { createCityConfigRepository } from '../repositories/city-config.repository.js';

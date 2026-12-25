@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 import type { ClientSession, Types } from 'mongoose';
 import type { CapacityService } from '@/modules/capacity/index.js';
 import type { RideDocument } from '@/modules/rides/index.js';
-import type { TrackingAuthService } from '@/modules/tracking/tracking-auth.service.js';
+import type { TrackingAuthService } from '@/modules/tracking/index.js';
 import type { WalletHoldService, WalletService } from '@/modules/wallet/index.js';
 import type { BookingPaymentStatus, BookingStatus, Currency, WalletStatus } from '@/types/enums.js';
 import type { Clock } from '@/utils/date.js';

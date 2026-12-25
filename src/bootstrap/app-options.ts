@@ -21,9 +21,9 @@ import type {
   RideSearchService,
   RideService,
 } from '@/modules/rides/index.js';
-import type { SosService } from '@/modules/sos/sos.service.js';
-import type { SupportTicketService } from '@/modules/support/support-ticket.service.js';
-import type { TrackingAuthService } from '@/modules/tracking/tracking-auth.service.js';
+import type { SosService } from '@/modules/sos/index.js';
+import type { SupportTicketService } from '@/modules/support/index.js';
+import type { TrackingAuthService } from '@/modules/tracking/index.js';
 import type { ProfileService } from '@/modules/users/index.js';
 import type { VehicleService } from '@/modules/vehicles/index.js';
 import type { MalwareScanner } from '@/services/malware-scan.js';

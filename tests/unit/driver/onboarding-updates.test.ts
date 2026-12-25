@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import { AuditLogModel } from '../../../src/modules/audit/audit.model.js';
+import { AuditLogModel } from '@/modules/audit/index.js';
 import {
   DEFAULT_DRIVER_DOCUMENT_TYPES,
   uploadDocumentFieldsSchema,

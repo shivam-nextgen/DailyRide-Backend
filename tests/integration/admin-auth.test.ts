@@ -14,7 +14,7 @@ import {
   RolePermissionModel,
   verifyPassword,
 } from '@/modules/admin/index.js';
-import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
+import { AuditLogModel } from '@/modules/audit/index.js';
 import type { RateLimiter } from '../../src/services/rate-limiter.js';
 import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
 import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';

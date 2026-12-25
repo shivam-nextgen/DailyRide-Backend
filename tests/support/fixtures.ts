@@ -19,15 +19,15 @@ import type {
 } from '@/modules/bookings/index.js';
 import type { PayoutService } from '@/modules/payouts/index.js';
 import type { ReviewService } from '@/modules/reviews/index.js';
-import type { SupportTicketService } from '../../src/modules/support/support-ticket.service.js';
-import type { SosService } from '../../src/modules/sos/sos.service.js';
+import type { SupportTicketService } from '@/modules/support/index.js';
+import type { SosService } from '@/modules/sos/index.js';
 import type { AdminConfigService, AdminOpsService } from '@/modules/admin/index.js';
-import type { TrackingAuthService } from '../../src/modules/tracking/tracking-auth.service.js';
+import type { TrackingAuthService } from '@/modules/tracking/index.js';
 import type { PaymentGateway } from '../../src/services/payments/razorpay-provider.js';
 import type { ObjectStorage } from '../../src/services/storage/object-storage.js';
 import type { RateLimiter } from '../../src/services/rate-limiter.js';
 import type { SmsProvider } from '../../src/services/sms/sms-provider.js';
-import type { ReadinessCheck } from '../../src/modules/health/health.routes.js';
+import type { ReadinessCheck } from '@/modules/health/index.js';
 import { buildTestEnv } from './database.js';
 
 /** A fake Indian mobile number in E.164 form. Never a real subscriber range in practice. */

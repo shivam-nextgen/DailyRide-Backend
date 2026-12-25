@@ -1,6 +1,5 @@
 import type { Types } from 'mongoose';
-import type { AuditLog } from '@/modules/audit/audit.model.js';
-import { redactForAudit } from '@/modules/audit/audit.service.js';
+import { redactForAudit, type AuditLog } from '@/modules/audit/index.js';
 import type { BookingDocument } from '@/modules/bookings/index.js';
 import type { RideDocument } from '@/modules/rides/index.js';
 import type {

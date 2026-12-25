@@ -1,4 +1,4 @@
-import type { Actor } from '@/modules/audit/actor.js';
+import type { Actor } from '@/modules/audit/index.js';
 
 /**
  * Global booking policy defaults stored under `appSettings.key = 'booking_settings'`.

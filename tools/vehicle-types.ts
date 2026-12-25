@@ -5,7 +5,7 @@ import { getEnv } from '../src/config/env.js';
 import { loadDotEnv } from '../src/config/load-env.js';
 import { verifyIndexes } from '../src/database/indexes/manager.js';
 import { AppError } from '../src/errors/app-error.js';
-import { runWithActor, systemActor } from '../src/modules/audit/actor.js';
+import { runWithActor, systemActor } from '@/modules/audit/index.js';
 import {
   listVehicleTypes,
   seedVehicleTypes,

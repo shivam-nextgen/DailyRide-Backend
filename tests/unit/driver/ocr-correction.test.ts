@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import { redactForAudit } from '../../../src/modules/audit/audit.service.js';
+import { redactForAudit } from '@/modules/audit/index.js';
 import {
   DocumentTypeModel,
   DriverDocumentModel,

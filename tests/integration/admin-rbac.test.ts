@@ -19,8 +19,7 @@ import {
   syncSuperAdminRole,
   verifyPassword,
 } from '@/modules/admin/index.js';
-import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import { recordAudit } from '../../src/modules/audit/audit.service.js';
+import { AuditLogModel, recordAudit } from '@/modules/audit/index.js';
 import { assertSafeTestDatabase, useTestDatabase } from '../support/database.js';
 
 // Building the indexes on a remote cluster takes a while.

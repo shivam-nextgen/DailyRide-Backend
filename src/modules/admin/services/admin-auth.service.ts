@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
 import { getLogger } from '@/config/logger.js';
 import { AppError } from '@/errors/app-error.js';
-import { runWithActor } from '@/modules/audit/actor.js';
-import { recordAudit } from '@/modules/audit/audit.service.js';
+import { recordAudit, runWithActor } from '@/modules/audit/index.js';
 import type { RateLimiter } from '@/services/rate-limiter.js';
 import { systemClock, type Clock } from '@/utils/date.js';
 import {

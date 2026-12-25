@@ -1,8 +1,7 @@
 import { Types, type ClientSession } from 'mongoose';
 import { getLogger } from '@/config/logger.js';
 import { AppError } from '@/errors/app-error.js';
-import { requireActor } from '@/modules/audit/actor.js';
-import { recordAudit } from '@/modules/audit/audit.service.js';
+import { recordAudit, requireActor } from '@/modules/audit/index.js';
 import {
   getUserForAdmin,
   getUsersForAdmin,

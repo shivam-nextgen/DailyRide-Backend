@@ -1,7 +1,6 @@
 import { isDuplicateKeyError, runInTransaction } from '@/database/index.js';
 import { AppError } from '@/errors/app-error.js';
-import { runWithActor, systemActor } from '@/modules/audit/actor.js';
-import { recordAudit } from '@/modules/audit/audit.service.js';
+import { recordAudit, runWithActor, systemActor } from '@/modules/audit/index.js';
 import { hashPassword, validatePasswordStrength } from '../helpers/password.helper.js';
 import type { BootstrapInput, BootstrapResult } from '../interfaces/admin-auth.interface.js';
 import { AdminModel } from '../models/admin.model.js';

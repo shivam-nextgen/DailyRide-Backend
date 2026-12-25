@@ -6,9 +6,9 @@ import { createAccessTokenService, RedisSessionRevocations } from '@/modules/aut
 import {
   createLocationIngestionService,
   createRedisLocationStore,
-} from '@/modules/tracking/location-ingestion.service.js';
-import { createTrackingAuthService } from '@/modules/tracking/tracking-auth.service.js';
-import { createTrackingPersistenceService } from '@/modules/tracking/tracking-point.model.js';
+  createTrackingAuthService,
+  createTrackingPersistenceService,
+} from '@/modules/tracking/index.js';
 import { registerDriverLocationHandler } from '@/realtime/location-handler.js';
 import { createRealtimeServer, type RealtimeServer } from '@/realtime/socket-server.js';
 import { registerTrackingRoomHandlers } from '@/realtime/tracking-room-handler.js';

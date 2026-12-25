@@ -5,7 +5,7 @@ import {
   escapeCsvCell,
   MAX_EXPORT_RANGE_DAYS,
   type ExportJobRecord,
-} from '../../../src/modules/reports/export.service.js';
+} from '@/modules/reports/index.js';
 
 function createMemoryStorage() {
   const objects = new Map<string, Buffer>();

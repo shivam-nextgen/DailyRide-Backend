@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Types } from 'mongoose';
-import type { TrackingAuthService } from '../modules/tracking/tracking-auth.service.js';
+import type { TrackingAuthService } from '@/modules/tracking/index.js';
 import { rideRoom } from './rooms.js';
 import type { AuthenticatedSocketData } from './socket-server.js';
 

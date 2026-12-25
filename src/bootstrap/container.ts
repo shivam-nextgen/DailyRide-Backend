@@ -45,10 +45,9 @@ import {
   createRideService,
 } from '@/modules/rides/index.js';
 import { createServiceAreaEligibilityService } from '@/modules/service-areas/index.js';
-import { createSosService } from '@/modules/sos/sos.service.js';
-import { createSupportTicketService } from '@/modules/support/support-ticket.service.js';
-import { createRedisLocationStore } from '@/modules/tracking/location-ingestion.service.js';
-import { createTrackingAuthService } from '@/modules/tracking/tracking-auth.service.js';
+import { createSosService } from '@/modules/sos/index.js';
+import { createSupportTicketService } from '@/modules/support/index.js';
+import { createRedisLocationStore, createTrackingAuthService } from '@/modules/tracking/index.js';
 import { createProfileService } from '@/modules/users/index.js';
 import { createVehicleService } from '@/modules/vehicles/index.js';
 import { createWalletHoldService, createWalletService } from '@/modules/wallet/index.js';

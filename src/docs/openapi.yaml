@@ -2825,7 +2825,7 @@ paths:
       operationId: getDriverPayoutAccount
       tags: [Driver]
       summary: Get saved driver bank or UPI payout account (masked)
-      description: "Returns the saved bank account (number masked as `****1234`) or UPI ID, or `null` when not yet configured. Roles: driver."
+      description: 'Returns the saved bank account (number masked as `****1234`) or UPI ID, or `null` when not yet configured. Roles: driver.'
       security:
         - BearerAuth: []
       responses:
@@ -2846,7 +2846,7 @@ paths:
       operationId: upsertDriverPayoutAccount
       tags: [Driver]
       summary: Save or update driver bank account or UPI ID
-      description: "Encrypts bank account numbers at rest with AES-256-GCM and resets verification status to `pending`. Roles: driver."
+      description: 'Encrypts bank account numbers at rest with AES-256-GCM and resets verification status to `pending`. Roles: driver.'
       security:
         - BearerAuth: []
       requestBody:

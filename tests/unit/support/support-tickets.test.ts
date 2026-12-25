@@ -4,14 +4,12 @@ import { requirePermission } from '../../../src/middlewares/authorize.js';
 import { asId } from '../../../src/types/ids.js';
 import {
   canTransitionTicketStatus,
+  createSupportTicketService,
   deriveInitialPriority,
   type SupportTicket,
   type SupportTicketDocument,
-} from '../../../src/modules/support/support-ticket.model.js';
-import {
-  createSupportTicketService,
   type SupportTicketStore,
-} from '../../../src/modules/support/support-ticket.service.js';
+} from '@/modules/support/index.js';
 
 function cloneDoc(doc: SupportTicketDocument): SupportTicketDocument {
   return {

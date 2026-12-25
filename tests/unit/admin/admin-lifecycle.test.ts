@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import { runWithActor } from '../../../src/modules/audit/actor.js';
+import { runWithActor } from '@/modules/audit/index.js';
 import { createReviewService, type DriverService } from '@/modules/driver/index.js';
 import { escapeSearchRegex } from '@/modules/users/index.js';
 import type { VehicleService } from '@/modules/vehicles/index.js';

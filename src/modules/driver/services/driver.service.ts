@@ -1,8 +1,7 @@
 import { Types } from 'mongoose';
 import { isDuplicateKeyError } from '@/database/index.js';
 import { AppError } from '@/errors/app-error.js';
-import { requireActor } from '@/modules/audit/actor.js';
-import { recordAudit } from '@/modules/audit/audit.service.js';
+import { recordAudit, requireActor } from '@/modules/audit/index.js';
 import { getUserAccount, MIN_DRIVER_AGE } from '@/modules/users/index.js';
 import type { KycStatus } from '@/types/enums.js';
 import { fullYearsBetween, systemClock, type Clock } from '@/utils/date.js';

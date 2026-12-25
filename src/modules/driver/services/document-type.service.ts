@@ -1,7 +1,7 @@
 import { getLogger } from '@/config/logger.js';
 import { isDuplicateKeyError } from '@/database/index.js';
 import { AppError } from '@/errors/app-error.js';
-import { recordAudit } from '@/modules/audit/audit.service.js';
+import { recordAudit } from '@/modules/audit/index.js';
 import { toAdminDocumentTypeDto } from '../helpers/driver-mapper.helper.js';
 import type {
   AdminDocumentTypeDto,

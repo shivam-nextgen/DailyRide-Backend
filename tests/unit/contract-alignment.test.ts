@@ -20,8 +20,8 @@ import {
   WalletStatus,
 } from '../../src/types/enums.js';
 import { inertReviewsDependencies, submitReviewBodySchema } from '@/modules/reviews/index.js';
-import { createTicketBodySchema } from '../../src/modules/support/support.validation.js';
-import { triggerSosBodySchema } from '../../src/modules/sos/sos.validation.js';
+import { createTicketBodySchema, inertSupportDependencies } from '@/modules/support/index.js';
+import { inertSosDependencies, triggerSosBodySchema } from '@/modules/sos/index.js';
 import { requestPayoutBodySchema, inertPayoutsDependencies } from '@/modules/payouts/index.js';
 import { listRoutes } from '../../src/modules/route-inventory.js';
 import { createRouteRegistry } from '../../src/modules/index.js';
@@ -40,8 +40,6 @@ import { inertBookingsDependencies } from '@/modules/bookings/index.js';
 import { inertMapsDependencies } from '@/modules/maps/index.js';
 import { inertPaymentsDependencies } from '@/modules/payments/index.js';
 import { inertRideDependencies } from '@/modules/rides/index.js';
-import { inertSosDependencies } from '../../src/modules/sos/sos.routes.js';
-import { inertSupportDependencies } from '../../src/modules/support/support.routes.js';
 import { inertUsersDependencies } from '@/modules/users/index.js';
 import { inertVehicleDependencies } from '@/modules/vehicles/index.js';
 

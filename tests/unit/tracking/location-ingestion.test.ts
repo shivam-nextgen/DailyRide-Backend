@@ -4,7 +4,7 @@ import {
   createLocationIngestionService,
   LOCATION_REDIS_TTL_SECONDS,
   type SanitizedRideLocation,
-} from '../../../src/modules/tracking/location-ingestion.service.js';
+} from '@/modules/tracking/index.js';
 
 const newId = () => new Types.ObjectId().toHexString();
 

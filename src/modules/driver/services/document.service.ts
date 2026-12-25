@@ -3,7 +3,7 @@ import { Types } from 'mongoose';
 import { getLogger } from '@/config/logger.js';
 import { isDuplicateKeyError } from '@/database/index.js';
 import { AppError } from '@/errors/app-error.js';
-import { runWithActor } from '@/modules/audit/actor.js';
+import { runWithActor } from '@/modules/audit/index.js';
 import { getUserStorageOwner } from '@/modules/users/index.js';
 import type { ScanVerdict } from '@/services/malware-scan.js';
 import { buildUserStorageFolder, StorageError } from '@/services/storage/index.js';

@@ -1,5 +1,4 @@
-import type { Actor } from '@/modules/audit/actor.js';
-import { recordAudit } from '@/modules/audit/audit.service.js';
+import { recordAudit, type Actor } from '@/modules/audit/index.js';
 import type {
   BookingSettings,
   BookingSettingsService,

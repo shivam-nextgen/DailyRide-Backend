@@ -1,7 +1,7 @@
 import type { ClientSession } from 'mongoose';
 import { isDuplicateKeyError } from '@/database/index.js';
 import { AppError } from '@/errors/app-error.js';
-import { recordAudit } from '@/modules/audit/audit.service.js';
+import { recordAudit } from '@/modules/audit/index.js';
 import type { ActivationStatus, Language } from '@/types/enums.js';
 import { asId, isObjectIdString, type CityId } from '@/types/ids.js';
 import { buildPageMeta, paginated, toSkipLimit } from '@/utils/pagination.js';

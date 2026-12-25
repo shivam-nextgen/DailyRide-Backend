@@ -6,7 +6,7 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
 import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
+import { AuditLogModel } from '@/modules/audit/index.js';
 import { DocumentTypeModel, REASON_TEXT, seedDocumentTypes } from '@/modules/driver/index.js';
 import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
 import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
