@@ -75,7 +75,7 @@ const pincodeSchema = z
 const emergencyContactSchema = z
   .string()
   .trim()
-  .regex(/^\+91[6-9]\d{9}$/, 'Use E.164 format, for example +919876543210');
+  .regex(/^[6-9]\d{9}$/, 'Use E.164 format, for example +919876543210');
 
 /** Strict field schema for `PUT /users/me` (shared by JSON and multipart requests). */
 export function updateProfileFieldsSchema(clock: Clock = systemClock) {

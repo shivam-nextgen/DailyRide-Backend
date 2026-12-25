@@ -57,6 +57,8 @@ export interface AuthDependencies {
 export interface OtpRequestResult {
   expiresInSeconds: number;
   resendAfterSeconds: number;
+  /** Temporary OTP returned in API response while Evolution API WhatsApp delivery is bypassed. */
+  otp?: string | undefined;
 }
 
 /** Verified mobile/role pair returned after consuming a valid login OTP. */

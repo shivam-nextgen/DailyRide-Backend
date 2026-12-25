@@ -19,6 +19,8 @@ const invalidOrExpired = (): AppError =>
  */
 export function createAuthService(deps: AuthDependencies): AuthService {
   const { sms, limiter, config } = deps;
+  // Kept referenced while external SMS/WhatsApp delivery is temporarily bypassed below.
+  void sms;
   const repository = deps.repository ?? createAuthRepository();
   const clock = deps.clock ?? systemClock;
 
@@ -105,7 +107,10 @@ export function createAuthService(deps: AuthDependencies): AuthService {
         throw error;
       }
 
-      // 4. Deliver SMS; remove the stored record and refund the hourly slot if delivery fails.
+      // 4. TEMPORARY BYPASS: Evolution API WhatsApp OTP sending is currently failing.
+      // Commented out so login keeps working until Evolution API is restored; do not delete.
+      /*
+      // Deliver SMS; remove the stored record and refund the hourly slot if delivery fails.
       try {
         await sms.sendOtp({
           mobile,
@@ -121,11 +126,14 @@ export function createAuthService(deps: AuthDependencies): AuthService {
         await refundHourlySlot(mobile);
         throw error;
       }
+      */
 
-      getLogger().info({ mobile, appRole }, 'OTP sent');
+      getLogger().info({ mobile, appRole }, 'OTP generated (Evolution/SMS delivery bypassed)');
       return {
         expiresInSeconds: config.otpTtlMinutes * 60,
         resendAfterSeconds: config.resendSeconds,
+        // TEMPORARY BYPASS: expose generated OTP in send-otp response while Evolution API is down.
+        otp,
       };
     },
 

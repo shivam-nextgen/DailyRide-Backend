@@ -107,7 +107,8 @@ paths:
 
         Limits: one code per number every `resendAfterSeconds` (429 `OTP_LIMIT` with `Retry-After`), 5 codes per
         number per hour (429 `OTP_LIMIT`), and 10 requests per minute per IP (429 `RATE_LIMITED`). A new code
-        replaces the previous one. The code itself is never returned.
+        replaces the previous one. While external WhatsApp/Evolution API delivery is temporarily bypassed, the
+        generated 6-digit `otp` is returned in the response.
 
         A mobile number has one role. `app_role` says which app the person is using. Whether the number already belongs to the other role is not revealed here;
         it is reported (403 `ROLE_MISMATCH`) only after the code is verified.
@@ -4804,6 +4805,10 @@ components:
               type: integer
               minimum: 0
               description: How long to wait before requesting another code.
+            otp:
+              type: string
+              pattern: '^\d{6}$'
+              description: Temporary 6-digit OTP returned while Evolution API delivery is bypassed.
     VerifyOtpRequest:
       type: object
       required: [mobile, otp, app_role, device_id]
