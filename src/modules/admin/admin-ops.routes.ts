@@ -8,10 +8,18 @@ import { validate } from '../../middlewares/validate.js';
 import { BookingStatus, RideStatus } from '../../types/enums.js';
 import { idSchema } from '../../types/ids.js';
 import { successBody } from '../../utils/response.js';
+import { AuditLogModel, type AuditLog } from '../audit/audit.model.js';
+import { redactForAudit } from '../audit/audit.service.js';
 import { BookingModel, type BookingDocument } from '../bookings/booking.model.js';
+import { DocumentTypeModel } from '../driver/document.model.js';
+import { DriverProfileModel } from '../driver/driver.model.js';
 import type { ReviewDto, ReviewService } from '../reviews/review.service.js';
 import { RideModel, type RideDocument } from '../rides/ride.model.js';
+import { SosAlertModel } from '../sos/sos.model.js';
+import { SupportTicketModel } from '../support/support-ticket.model.js';
 import type { SupportTicketDto, SupportTicketService } from '../support/support-ticket.service.js';
+import { VehicleModel, VehicleTypeModel } from '../vehicles/vehicle.model.js';
+import type { Permission } from './permissions.js';
 
 export const MAX_ADMIN_OPS_LIMIT = 100;
 export const DEFAULT_ADMIN_OPS_LIMIT = 20;
@@ -114,11 +122,64 @@ export function sanitizeAdminRide(doc: RideDocument): AdminRideView {
   };
 }
 
+export interface AdminAuditLogQuery {
+  entity?: string | undefined;
+  entityId?: string | undefined;
+  action?: string | undefined;
+  actorId?: string | undefined;
+  actorType?: 'admin' | 'user' | 'system' | undefined;
+  page?: number | undefined;
+  limit?: number | undefined;
+}
+
+export interface AdminAuditLogView {
+  id: string;
+  actorType: 'admin' | 'user' | 'system';
+  actorId: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  oldValue: unknown;
+  newValue: unknown;
+  ip: string | null;
+  requestId: string | null;
+  createdAt: string;
+}
+
+export function sanitizeAdminAuditLog(doc: AuditLog & { _id: Types.ObjectId }): AdminAuditLogView {
+  return {
+    id: doc._id.toHexString(),
+    actorType: doc.actorType,
+    actorId: doc.actorId,
+    action: doc.action,
+    entity: doc.entity,
+    entityId: doc.entityId,
+    oldValue: doc.oldValue === undefined ? null : redactForAudit(doc.oldValue),
+    newValue: doc.newValue === undefined ? null : redactForAudit(doc.newValue),
+    ip: doc.ip ?? null,
+    requestId: doc.requestId ?? null,
+    createdAt: doc.createdAt.toISOString(),
+  };
+}
+
+export interface AdminDashboardSummary {
+  drivers: { pending: number; approved: number; suspended: number } | null;
+  vehicles: { pending: number; approved: number; suspended: number } | null;
+  config: { activeDocumentTypes: number; activeVehicleTypes: number } | null;
+  rides: { active: number; scheduled: number } | null;
+  support: { open: number } | null;
+  sos: { active: number } | null;
+  bookings: { settlementExceptions: number } | null;
+  generatedAt: string;
+}
+
 export interface AdminOpsService {
+  getDashboardSummary(permissions: ReadonlySet<Permission>): Promise<AdminDashboardSummary>;
   listRides(query: AdminRideQuery): Promise<AdminPaginated<AdminRideView>>;
   getRide(rideId: string): Promise<AdminRideView>;
   listBookings(query: AdminBookingQuery): Promise<AdminPaginated<AdminBookingView>>;
   getBooking(bookingId: string): Promise<AdminBookingView>;
+  listAuditLogs(query: AdminAuditLogQuery): Promise<AdminPaginated<AdminAuditLogView>>;
   moderateReview(input: {
     reviewId: string;
     decision: 'visible' | 'hidden';
@@ -133,6 +194,86 @@ export function createDefaultAdminOpsService(deps: {
   support: Pick<SupportTicketService, 'getAdminTicket'>;
 }): AdminOpsService {
   return {
+    async getDashboardSummary(permissions) {
+      const driversPromise = permissions.has('drivers.read')
+        ? Promise.all([
+            DriverProfileModel.countDocuments({ kycStatus: 'pending' }).exec(),
+            DriverProfileModel.countDocuments({ kycStatus: 'approved' }).exec(),
+            DriverProfileModel.countDocuments({ kycStatus: 'suspended' }).exec(),
+          ]).then(([pending, approved, suspended]) => ({ pending, approved, suspended }))
+        : Promise.resolve(null);
+
+      const vehiclesPromise = permissions.has('vehicles.review')
+        ? Promise.all([
+            VehicleModel.countDocuments({ status: 'pending' }).exec(),
+            VehicleModel.countDocuments({ status: 'approved' }).exec(),
+            VehicleModel.countDocuments({ status: 'suspended' }).exec(),
+          ]).then(([pending, approved, suspended]) => ({ pending, approved, suspended }))
+        : Promise.resolve(null);
+
+      const configPromise = permissions.has('masterdata.manage')
+        ? Promise.all([
+            DocumentTypeModel.countDocuments({ isActive: true }).exec(),
+            VehicleTypeModel.countDocuments({ isActive: true }).exec(),
+          ]).then(([activeDocumentTypes, activeVehicleTypes]) => ({
+            activeDocumentTypes,
+            activeVehicleTypes,
+          }))
+        : Promise.resolve(null);
+
+      const ridesPromise = permissions.has('rides.read')
+        ? Promise.all([
+            RideModel.countDocuments({ status: 'started' }).exec(),
+            RideModel.countDocuments({ status: 'scheduled' }).exec(),
+          ]).then(([active, scheduled]) => ({ active, scheduled }))
+        : Promise.resolve(null);
+
+      const supportPromise = permissions.has('support.read')
+        ? SupportTicketModel.countDocuments({
+            status: { $in: ['open', 'assigned', 'in_progress', 'waiting_user'] },
+          })
+            .exec()
+            .then((open) => ({ open }))
+        : Promise.resolve(null);
+
+      const sosPromise = permissions.has('sos.read')
+        ? SosAlertModel.countDocuments({
+            status: { $in: ['triggered', 'acknowledged', 'escalated'] },
+          })
+            .exec()
+            .then((active) => ({ active }))
+        : Promise.resolve(null);
+
+      const bookingsPromise = permissions.has('bookings.read')
+        ? BookingModel.countDocuments({
+            $or: [{ paymentStatus: 'settlement_exception' }, { aboveHoldPaise: { $gt: 0 } }],
+          })
+            .exec()
+            .then((settlementExceptions) => ({ settlementExceptions }))
+        : Promise.resolve(null);
+
+      const [drivers, vehicles, config, rides, support, sos, bookings] = await Promise.all([
+        driversPromise,
+        vehiclesPromise,
+        configPromise,
+        ridesPromise,
+        supportPromise,
+        sosPromise,
+        bookingsPromise,
+      ]);
+
+      return {
+        drivers,
+        vehicles,
+        config,
+        rides,
+        support,
+        sos,
+        bookings,
+        generatedAt: new Date().toISOString(),
+      };
+    },
+
     async listRides(query) {
       const page = Math.max(1, Math.trunc(query.page ?? 1));
       const limit = Math.min(
@@ -224,6 +365,38 @@ export function createDefaultAdminOpsService(deps: {
       return sanitizeAdminBooking(doc);
     },
 
+    async listAuditLogs(query) {
+      const page = Math.max(1, Math.trunc(query.page ?? 1));
+      const limit = Math.min(
+        MAX_ADMIN_OPS_LIMIT,
+        Math.max(1, Math.trunc(query.limit ?? DEFAULT_ADMIN_OPS_LIMIT)),
+      );
+      const skip = (page - 1) * limit;
+      const filter: Record<string, unknown> = {};
+      if (query.entity) filter.entity = query.entity;
+      if (query.entityId) filter.entityId = query.entityId;
+      if (query.action) filter.action = query.action;
+      if (query.actorId) filter.actorId = query.actorId;
+      if (query.actorType) filter.actorType = query.actorType;
+
+      const [items, total] = await Promise.all([
+        AuditLogModel.find(filter)
+          .sort({ createdAt: -1, _id: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean<(AuditLog & { _id: Types.ObjectId })[]>()
+          .exec(),
+        AuditLogModel.countDocuments(filter).exec(),
+      ]);
+      return {
+        items: items.map(sanitizeAdminAuditLog),
+        page,
+        limit,
+        total,
+        hasNext: skip + items.length < total,
+      };
+    },
+
     moderateReview: (input) => deps.reviews.moderateReview(input),
     getSupportTicket: (ticketId) => deps.support.getAdminTicket(ticketId),
   };
@@ -255,6 +428,18 @@ const listBookingsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   limit: z.coerce.number().int().min(1).max(MAX_ADMIN_OPS_LIMIT).default(DEFAULT_ADMIN_OPS_LIMIT),
 });
+
+export const listAuditLogsQuerySchema = z
+  .object({
+    entity: z.string().trim().min(1).max(60).optional(),
+    entity_id: z.string().trim().min(1).max(64).optional(),
+    action: z.string().trim().min(1).max(80).optional(),
+    actor_id: z.string().trim().min(1).max(64).optional(),
+    actor_type: z.enum(['admin', 'user', 'system']).optional(),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    limit: z.coerce.number().int().min(1).max(MAX_ADMIN_OPS_LIMIT).default(DEFAULT_ADMIN_OPS_LIMIT),
+  })
+  .strict();
 
 const moderateReviewBodySchema = z
   .object({
@@ -375,6 +560,41 @@ export function createAdminOpsRouter({
     },
   );
 
+  router.get(
+    '/admin/dashboard/summary',
+    authenticateAdmin,
+    actorContext,
+    requirePermission('dashboard.view'),
+    async (req, res) => {
+      if (req.auth?.kind !== 'admin') {
+        throw new AppError('UNAUTHORIZED', 'Admin authentication required');
+      }
+      const data = await ops.getDashboardSummary(req.auth.permissions);
+      res.status(200).json(successBody(data, 'OK'));
+    },
+  );
+
+  router.get(
+    '/admin/audit-logs',
+    authenticateAdmin,
+    actorContext,
+    requirePermission('audit.read'),
+    validate({ query: listAuditLogsQuerySchema }),
+    async (req, res) => {
+      const q = req.query as unknown as z.output<typeof listAuditLogsQuerySchema>;
+      const data = await ops.listAuditLogs({
+        entity: q.entity,
+        entityId: q.entity_id,
+        action: q.action,
+        actorId: q.actor_id,
+        actorType: q.actor_type,
+        page: q.page,
+        limit: q.limit,
+      });
+      res.status(200).json(successBody(data, 'OK'));
+    },
+  );
+
   return router;
 }
 
@@ -385,10 +605,12 @@ export function inertAdminOpsDependencies(): AdminOpsRouterDependencies {
   };
   return {
     ops: {
+      getDashboardSummary: unavailable,
       listRides: unavailable,
       getRide: unavailable,
       listBookings: unavailable,
       getBooking: unavailable,
+      listAuditLogs: unavailable,
       moderateReview: unavailable,
       getSupportTicket: unavailable,
     },

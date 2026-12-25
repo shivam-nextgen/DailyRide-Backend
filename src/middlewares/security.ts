@@ -6,8 +6,18 @@ import helmet from 'helmet';
  * Secure response headers (CSP, HSTS, nosniff, frame-ancestors and so on).
  * Helmet defaults suit a JSON API. The Swagger UI route (A11) will need a relaxed policy.
  */
-export function createHelmet(): RequestHandler {
-  return helmet();
+export function createHelmet(options: { upgradeInsecureRequests?: boolean } = {}): RequestHandler {
+  const upgrade = options.upgradeInsecureRequests ?? true;
+  if (upgrade) return helmet();
+  // In local HTTP dev/LAN testing (e.g. http://192.168.x.x:3000/docs), Helmet's default
+  // `upgrade-insecure-requests` makes browsers rewrite Swagger UI asset requests to https:// and fail.
+  return helmet({
+    contentSecurityPolicy: {
+      directives: {
+        upgradeInsecureRequests: null,
+      },
+    },
+  });
 }
 
 /**

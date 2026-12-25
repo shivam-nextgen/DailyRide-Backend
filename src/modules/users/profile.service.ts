@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { getLogger } from '../../config/logger.js';
 import { AppError } from '../../errors/app-error.js';
 import type { MalwareScanner, ScanVerdict } from '../../services/malware-scan.js';
-import type { ObjectStorage } from '../../services/storage/index.js';
+import { buildUserStorageFolder, type ObjectStorage } from '../../services/storage/index.js';
 import type { Gender, Language, UserRole } from '../../types/enums.js';
 import { systemClock, type Clock } from '../../utils/date.js';
 import { detectImageType, IMAGE_EXTENSIONS } from '../../utils/image-type.js';
-import { UserModel, type UserDocument } from './user.model.js';
+import { runWithActor } from '../audit/actor.js';
+import { recordAudit } from '../audit/audit.service.js';
+import { effectiveUserRoles, UserModel, type UserDocument } from './user.model.js';
 import { assertDobMeetsRoleAge, type UpdateProfileBody } from './users.validation.js';
 
 /** Hard cap for profile photos (2 MB). Enforced before reading and again in the service. */
@@ -21,12 +23,18 @@ const SCAN_TIMEOUT_MS = 10_000;
 export interface Profile {
   id: string;
   role: UserRole;
+  /** All enabled roles for this single account (e.g. `['passenger']` or `['passenger', 'driver']`). */
+  roles: UserRole[];
   mobile: string;
   name: string | null;
   email: string | null;
   gender: Gender | null;
   /** `YYYY-MM-DD`. */
   dob: string | null;
+  address: string | null;
+  city: string | null;
+  pincode: string | null;
+  emergencyContact: string | null;
   /** Short-lived signed URL for the private profile photo, or `null` when none is set. */
   profilePhotoUrl: string | null;
   language: Language;
@@ -48,17 +56,24 @@ export interface ProfileService {
   get(userId: string): Promise<Profile>;
   update(userId: string, patch: UpdateProfileBody, photo?: Buffer): Promise<Profile>;
   setLanguage(userId: string, language: Language): Promise<Profile>;
+  enableRole(userId: string, role: UserRole): Promise<Profile>;
+  assertRoleEnabled(userId: string, role: UserRole): Promise<Profile>;
 }
 
 export function toProfile(user: UserDocument, profilePhotoUrl: string | null = null): Profile {
   return {
     id: user._id.toHexString(),
     role: user.role,
+    roles: effectiveUserRoles(user),
     mobile: user.mobile,
     name: user.name ?? null,
     email: user.email ?? null,
     gender: user.gender ?? null,
     dob: user.dob ? user.dob.toISOString().slice(0, 10) : null,
+    address: user.address ?? null,
+    city: user.city ?? null,
+    pincode: user.pincode ?? null,
+    emergencyContact: user.emergencyContact ?? null,
     profilePhotoUrl,
     language: user.language,
     profileComplete: user.name !== undefined && user.name !== '',
@@ -194,6 +209,22 @@ export function createProfileService(options: ProfileServiceOptions = {}): Profi
         if (patch.gender === null) unset['gender'] = 1;
         else set['gender'] = patch.gender;
       }
+      if (patch.address !== undefined) {
+        if (patch.address === null) unset['address'] = 1;
+        else set['address'] = patch.address;
+      }
+      if (patch.city !== undefined) {
+        if (patch.city === null) unset['city'] = 1;
+        else set['city'] = patch.city;
+      }
+      if (patch.pincode !== undefined) {
+        if (patch.pincode === null) unset['pincode'] = 1;
+        else set['pincode'] = patch.pincode;
+      }
+      if (patch.emergency_contact !== undefined) {
+        if (patch.emergency_contact === null) unset['emergencyContact'] = 1;
+        else set['emergencyContact'] = patch.emergency_contact;
+      }
 
       // Validate the photo bytes before touching the database or object storage.
       let detectedType: ReturnType<typeof detectImageType> = null;
@@ -225,13 +256,18 @@ export function createProfileService(options: ProfileServiceOptions = {}): Profi
       }
 
       let previousPhotoKey: string | undefined;
+      let ownerMobile: string | undefined;
+      let ownerName: string | undefined;
       if (patch.dob !== undefined || photo !== undefined) {
-        // Read the immutable account role (and current photo key) from DB so a client can never bypass age rules.
+        // Read immutable primary role and all enabled roles from DB so a client can never bypass age rules.
         const account = (await UserModel.findById(userId)
-          .select('role status profilePhotoKey')
+          .select('role roles status mobile name profilePhotoKey')
           .lean()) as {
           role: UserRole;
+          roles?: UserRole[] | undefined;
           status: string;
+          mobile?: string | undefined;
+          name?: string | undefined;
           profilePhotoKey?: string | undefined;
         } | null;
         if (!account) throw new AppError('UNAUTHORIZED', 'Authentication required');
@@ -239,17 +275,21 @@ export function createProfileService(options: ProfileServiceOptions = {}): Profi
           throw new AppError('FORBIDDEN', 'This account cannot be used.');
         }
         previousPhotoKey = account.profilePhotoKey;
+        ownerMobile = account.mobile;
+        ownerName = patch.name ?? account.name;
 
         if (patch.dob !== undefined) {
+          const roles = effectiveUserRoles(account);
+          const effectiveAgeRole: UserRole = roles.includes('driver') ? 'driver' : account.role;
           if (patch.dob === null) {
-            if (account.role === 'driver') {
+            if (effectiveAgeRole === 'driver') {
               throw new AppError('VALIDATION_ERROR', 'Drivers cannot remove their date of birth', {
                 errors: [{ path: 'dob', message: 'Drivers cannot remove their date of birth' }],
               });
             }
             unset['dob'] = 1;
           } else {
-            assertDobMeetsRoleAge(patch.dob, account.role, clock.now());
+            assertDobMeetsRoleAge(patch.dob, effectiveAgeRole, clock.now());
             set['dob'] = new Date(`${patch.dob}T00:00:00.000Z`);
           }
         }
@@ -257,7 +297,8 @@ export function createProfileService(options: ProfileServiceOptions = {}): Profi
 
       let newPhotoKey: string | undefined;
       if (photo !== undefined && detectedType && storage) {
-        newPhotoKey = `profilePic/${userId}/${randomUUID()}.${IMAGE_EXTENSIONS[detectedType]}`;
+        const userFolder = buildUserStorageFolder(ownerMobile, ownerName);
+        newPhotoKey = `${userFolder}/profilePic/${randomUUID()}.${IMAGE_EXTENSIONS[detectedType]}`;
         try {
           await storage.put({ key: newPhotoKey, body: photo, contentType: detectedType });
         } catch (error) {
@@ -287,6 +328,69 @@ export function createProfileService(options: ProfileServiceOptions = {}): Profi
     async setLanguage(userId, language) {
       const updated = await changeActive(userId, { language }, {});
       return attachPhotoUrl(updated);
+    },
+
+    async enableRole(userId, role) {
+      const account = (await UserModel.findById(userId)
+        .select('role roles status name dob profilePhotoKey')
+        .lean()) as UserDocument | null;
+      if (!account) throw new AppError('UNAUTHORIZED', 'Authentication required');
+      if (account.status !== 'active') {
+        throw new AppError('FORBIDDEN', 'This account cannot be used.');
+      }
+      if (!account.name || account.name.trim() === '') {
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'Complete your profile before enabling another role.',
+          { errors: [{ path: 'name', message: 'Complete your profile first' }] },
+        );
+      }
+      const existingRoles = effectiveUserRoles(account);
+      if (existingRoles.includes(role)) {
+        return attachPhotoUrl(account);
+      }
+      if (role === 'driver') {
+        if (!account.dob) {
+          throw new AppError('VALIDATION_ERROR', 'Date of birth is required to become a driver.', {
+            errors: [{ path: 'dob', message: 'Date of birth is required to become a driver' }],
+          });
+        }
+        assertDobMeetsRoleAge(account.dob.toISOString().slice(0, 10), 'driver', clock.now());
+      }
+
+      const nextRoles: UserRole[] = [...new Set([...existingRoles, role])];
+      const updated = (await UserModel.findOneAndUpdate(
+        { _id: userId, status: 'active' },
+        { $set: { roles: nextRoles } },
+        { returnDocument: 'after' },
+      ).lean()) as UserDocument | null;
+      if (!updated) throw await explainMissing(userId);
+
+      await runWithActor({ type: 'user', id: userId }, () =>
+        recordAudit({
+          action: 'user.role_enabled',
+          entity: 'user',
+          entityId: userId,
+          oldValue: { roles: existingRoles },
+          newValue: { roles: nextRoles, enabledRole: role },
+        }),
+      );
+      return attachPhotoUrl(updated);
+    },
+
+    async assertRoleEnabled(userId, role) {
+      const user = (await UserModel.findOne({
+        _id: userId,
+        status: 'active',
+      }).lean()) as UserDocument | null;
+      if (!user) throw await explainMissing(userId);
+      if (!effectiveUserRoles(user).includes(role)) {
+        throw new AppError(
+          'ROLE_MISMATCH',
+          `Enable ${role} mode from your profile before switching to it.`,
+        );
+      }
+      return attachPhotoUrl(user);
     },
   };
 }

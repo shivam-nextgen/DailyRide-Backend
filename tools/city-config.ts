@@ -117,12 +117,10 @@ function print(config: CityConfigDto): void {
   console.info(
     `Max detour:   ${config.maxDetourMeters === null ? 'not set (no detour allowed)' : `${String(config.maxDetourMeters)} m`}`,
   );
-  console.info(
-    `Car:          ${config.vehicles.CAR.enabled ? 'enabled' : 'disabled'}, fare band ${band(config.vehicles.CAR)}`,
-  );
-  console.info(
-    `Bike:         ${config.vehicles.BIKE.enabled ? 'enabled' : 'disabled'}, fare band ${band(config.vehicles.BIKE)}`,
-  );
+  for (const [code, cfg] of Object.entries(config.vehicles)) {
+    const label = `${code}:`.padEnd(14);
+    console.info(`${label}${cfg.enabled ? 'enabled' : 'disabled'}, fare band ${band(cfg)}`);
+  }
 }
 
 async function main(): Promise<number> {

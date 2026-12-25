@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Currency } from '../../types/enums.js';
+import { Currency, VEHICLE_TYPE_CODE_PATTERN } from '../../types/enums.js';
 import { idSchema } from '../../types/ids.js';
 import { pageQuerySchema } from '../../utils/pagination.js';
 import { percentToBasisPoints } from '../../utils/money.js';
@@ -11,6 +11,7 @@ import { percentToBasisPoints } from '../../utils/money.js';
 export const MAX_COMMISSION_PERCENT = 50;
 export const MAX_MIN_FARE_PAISE = 100_000; // 1,000 rupees
 export const MAX_DETOUR_METERS = 50_000; // 50 km
+export const MAX_RADIUS_METERS = 10_000; // 10 km pickup/drop corridor ceiling
 export const MAX_PRICE_PER_KM_PAISE = 100_000; // 1,000 rupees per km
 
 /**
@@ -87,7 +88,16 @@ export const cityConfigValuesSchema = z
     minFarePaise: z.number().int().min(0).max(MAX_MIN_FARE_PAISE),
     /** Largest detour a driver may allow on a ride. null means the admin has not set it yet (no detour allowed). */
     maxDetourMeters: z.number().int().min(0).max(MAX_DETOUR_METERS).nullable(),
-    vehicles: z.object({ BIKE: vehicleConfigSchema, CAR: vehicleConfigSchema }).strict(),
+    /** Admin max corridor pickup radius (meters). Separate from detour limit. */
+    maxPickupRadiusMeters: z.number().int().min(100).max(MAX_RADIUS_METERS).nullable().optional(),
+    /** Admin max corridor drop radius (meters). Separate from detour limit. */
+    maxDropRadiusMeters: z.number().int().min(100).max(MAX_RADIUS_METERS).nullable().optional(),
+    vehicles: z
+      .record(
+        z.string().regex(VEHICLE_TYPE_CODE_PATTERN, 'Invalid vehicle type code'),
+        vehicleConfigSchema,
+      )
+      .refine((vehicles) => Object.keys(vehicles).length > 0, 'Provide at least one vehicle type'),
   })
   .strict();
 
@@ -104,9 +114,13 @@ export const cityConfigPatchSchema = z
     commissionPercent: z.number(),
     minFarePaise: z.number(),
     maxDetourMeters: z.number().nullable(),
+    maxPickupRadiusMeters: z.number().nullable(),
+    maxDropRadiusMeters: z.number().nullable(),
     vehicles: z
-      .object({ BIKE: vehiclePatchSchema.optional(), CAR: vehiclePatchSchema.optional() })
-      .strict()
+      .record(
+        z.string().regex(VEHICLE_TYPE_CODE_PATTERN, 'Invalid vehicle type code'),
+        vehiclePatchSchema,
+      )
       .refine((vehicles) => Object.keys(vehicles).length > 0, 'Provide at least one vehicle type'),
   })
   .partial()
@@ -142,12 +156,16 @@ export function applyPatch(
   patch: z.output<typeof cityConfigPatchSchema>,
 ): unknown {
   const { vehicles, ...scalars } = patch;
+  const nextVehicles: Record<string, unknown> = { ...current.vehicles };
+  if (vehicles) {
+    for (const [code, entry] of Object.entries(vehicles)) {
+      const existing = nextVehicles[code] as Record<string, unknown> | undefined;
+      nextVehicles[code] = { ...existing, ...entry };
+    }
+  }
   return {
     ...current,
     ...scalars,
-    vehicles: {
-      BIKE: { ...current.vehicles.BIKE, ...vehicles?.BIKE },
-      CAR: { ...current.vehicles.CAR, ...vehicles?.CAR },
-    },
+    vehicles: nextVehicles,
   };
 }

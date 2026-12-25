@@ -17,7 +17,6 @@ import {
   RideStatus,
   UserRole,
   VehicleStatus,
-  VehicleTypeCode,
   WalletStatus,
 } from '../../src/types/enums.js';
 import { submitReviewBodySchema } from '../../src/modules/reviews/review.validation.js';
@@ -60,7 +59,6 @@ describe('API contract alignment: Passenger, Driver & Admin (H08)', () => {
   it('keeps runtime enums and error codes synchronized with OpenAPI 3.1', () => {
     const enumPairs: [string, readonly string[]][] = [
       ['UserRole', UserRole.values],
-      ['VehicleTypeCode', VehicleTypeCode.values],
       ['BookingMode', BookingMode.values],
       ['WalletStatus', WalletStatus.values],
       ['GatewayPaymentStatus', GatewayPaymentStatus.values],
@@ -180,7 +178,7 @@ describe('API contract alignment: Passenger, Driver & Admin (H08)', () => {
       }),
     );
 
-    expect(routes).toHaveLength(100);
+    expect(routes).toHaveLength(118);
     const has = (method: string, path: string) =>
       routes.some((r) => r.method === method && r.path === path);
 

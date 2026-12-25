@@ -68,6 +68,8 @@ export interface RideView {
   bookingMode: BookingMode;
   womenOnly: boolean;
   driverDetourLimitMeters: number;
+  pickupRadiusMeters?: number | undefined;
+  dropRadiusMeters?: number | undefined;
   rules: string[];
   status: RideStatus;
   startedAt: string | null;
@@ -251,6 +253,8 @@ function toView(doc: RideDocument): RideView {
     bookingMode: doc.bookingMode,
     womenOnly: doc.womenOnly,
     driverDetourLimitMeters: doc.driverDetourLimitMeters,
+    pickupRadiusMeters: doc.pickupRadiusMeters ?? 1_000,
+    dropRadiusMeters: doc.dropRadiusMeters ?? 1_000,
     rules: [...doc.rules],
     status: doc.status,
     startedAt: doc.startedAt ? doc.startedAt.toISOString() : null,
@@ -266,12 +270,72 @@ function assertDetourAndFareBand(input: {
   vehicleTypeCode: VehicleTypeCode;
   distanceMeters: number;
   detourLimitMeters?: number | undefined;
+  pickupRadiusMeters?: number | undefined;
+  dropRadiusMeters?: number | undefined;
   pricePaise?: number | undefined;
 }): void {
-  const { cityConfig, vehicleTypeCode, distanceMeters, detourLimitMeters, pricePaise } = input;
+  const {
+    cityConfig,
+    vehicleTypeCode,
+    distanceMeters,
+    detourLimitMeters,
+    pickupRadiusMeters,
+    dropRadiusMeters,
+    pricePaise,
+  } = input;
   const vehicleConfig = cityConfig.vehicles[vehicleTypeCode];
+  if (!vehicleConfig) {
+    throw new AppError(
+      'FORBIDDEN',
+      `${vehicleTypeCode === 'BIKE' ? 'Bikes are' : 'This vehicle type is'} not enabled in this city.`,
+    );
+  }
   if (detourLimitMeters !== undefined) {
     validateDriverDetourLimit(detourLimitMeters, cityConfig.effectiveMaxDetourMeters);
+  }
+  const maxPickupRadius = cityConfig.effectiveMaxPickupRadiusMeters ?? 1_000;
+  if (pickupRadiusMeters !== undefined && pickupRadiusMeters > maxPickupRadius) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      `Pickup radius cannot exceed the city maximum of ${String(maxPickupRadius)} meters.`,
+      {
+        errors: [
+          {
+            path: 'pickup_radius_meters',
+            message: `Maximum allowed pickup radius is ${String(maxPickupRadius)} meters`,
+          },
+        ],
+      },
+    );
+  }
+  const maxDropRadius = cityConfig.effectiveMaxDropRadiusMeters ?? 1_000;
+  if (dropRadiusMeters !== undefined && dropRadiusMeters > maxDropRadius) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      `Drop radius cannot exceed the city maximum of ${String(maxDropRadius)} meters.`,
+      {
+        errors: [
+          {
+            path: 'drop_radius_meters',
+            message: `Maximum allowed drop radius is ${String(maxDropRadius)} meters`,
+          },
+        ],
+      },
+    );
+  }
+  if (pricePaise !== undefined && pricePaise < cityConfig.minFarePaise) {
+    throw new AppError(
+      'PRICE_OUT_OF_RANGE',
+      `The price per seat must be at least ₹${(cityConfig.minFarePaise / 100).toFixed(2)}.`,
+      {
+        errors: [
+          {
+            path: 'price_per_seat_full_route_paise',
+            minAllowedPaise: cityConfig.minFarePaise,
+          },
+        ],
+      },
+    );
   }
   if (
     pricePaise !== undefined &&
@@ -408,7 +472,7 @@ export function createRideService(deps: RideServiceDependencies): RideService {
       // 6. Load live city configuration and validate vehicle switch, detour cap, and fare band.
       const cityConfig = await getCityConfig(area.cityId);
       const vehicleConfig = cityConfig.vehicles[vehicle.vehicleTypeCode];
-      if (!vehicleConfig.enabled) {
+      if (!vehicleConfig?.enabled) {
         throw new AppError(
           'FORBIDDEN',
           `${vehicle.vehicleTypeCode === 'BIKE' ? 'Bikes are' : 'This vehicle type is'} not enabled in this city.`,
@@ -420,6 +484,8 @@ export function createRideService(deps: RideServiceDependencies): RideService {
         vehicleTypeCode: vehicle.vehicleTypeCode,
         distanceMeters: computed.distanceMeters,
         detourLimitMeters: input.driver_detour_limit_meters,
+        pickupRadiusMeters: input.pickup_radius_meters,
+        dropRadiusMeters: input.drop_radius_meters,
         pricePaise: input.price_per_seat_full_route_paise,
       });
 
@@ -492,6 +558,12 @@ export function createRideService(deps: RideServiceDependencies): RideService {
         bookingMode: input.booking_mode,
         womenOnly: input.women_only,
         driverDetourLimitMeters: input.driver_detour_limit_meters,
+        pickupRadiusMeters:
+          input.pickup_radius_meters ??
+          Math.min(1_000, cityConfig.effectiveMaxPickupRadiusMeters ?? 1_000),
+        dropRadiusMeters:
+          input.drop_radius_meters ??
+          Math.min(1_000, cityConfig.effectiveMaxDropRadiusMeters ?? 1_000),
         rules: input.rules,
         status: 'scheduled',
       });
@@ -543,6 +615,8 @@ export function createRideService(deps: RideServiceDependencies): RideService {
 
       if (
         patch.driver_detour_limit_meters !== undefined ||
+        patch.pickup_radius_meters !== undefined ||
+        patch.drop_radius_meters !== undefined ||
         patch.price_per_seat_full_route_paise !== undefined
       ) {
         const cityConfig = await getCityConfig(existing.cityId.toHexString());
@@ -551,6 +625,8 @@ export function createRideService(deps: RideServiceDependencies): RideService {
           vehicleTypeCode: existing.vehicleTypeCode,
           distanceMeters: existing.route.distanceMeters,
           detourLimitMeters: patch.driver_detour_limit_meters,
+          pickupRadiusMeters: patch.pickup_radius_meters,
+          dropRadiusMeters: patch.drop_radius_meters,
           pricePaise: patch.price_per_seat_full_route_paise,
         });
       }
@@ -580,6 +656,12 @@ export function createRideService(deps: RideServiceDependencies): RideService {
       if (patch.women_only !== undefined) set['womenOnly'] = patch.women_only;
       if (patch.driver_detour_limit_meters !== undefined) {
         set['driverDetourLimitMeters'] = patch.driver_detour_limit_meters;
+      }
+      if (patch.pickup_radius_meters !== undefined) {
+        set['pickupRadiusMeters'] = patch.pickup_radius_meters;
+      }
+      if (patch.drop_radius_meters !== undefined) {
+        set['dropRadiusMeters'] = patch.drop_radius_meters;
       }
       if (patch.rules !== undefined) set['rules'] = patch.rules;
 

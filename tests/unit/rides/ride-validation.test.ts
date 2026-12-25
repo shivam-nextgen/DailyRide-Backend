@@ -35,7 +35,7 @@ describe('createRideBodySchema', () => {
     ['floating-point price', { price_per_seat_full_route_paise: 99.5 }],
     ['zero price', { price_per_seat_full_route_paise: 0 }],
     ['zero seats', { total_passenger_seats: 0 }],
-    ['too many seats', { total_passenger_seats: 9 }],
+    ['too many seats', { total_passenger_seats: 11 }],
     ['negative detour', { driver_detour_limit_meters: -100 }],
     ['invalid booking mode', { booking_mode: 'manual' }],
     ['out-of-range coordinate', { origin: { address: 'Bad', location: [190, 21.2] } }],

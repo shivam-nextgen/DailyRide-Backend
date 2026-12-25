@@ -11,6 +11,7 @@ export {
   type ObjectStorage,
   type PutObjectInput,
 } from './object-storage.js';
+export { buildUserStorageFolder } from './user-folder.js';
 
 type StorageEnv = Pick<
   Env,

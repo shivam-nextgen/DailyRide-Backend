@@ -325,7 +325,7 @@ export function createBookingQuoteService(
         clock,
       });
 
-      const passengerWallet = await wallet.getWallet(input.passengerId);
+      const passengerWallet = await wallet.getWallet(input.passengerId, undefined, 'passenger');
       const walletRequirement = evaluateWalletPrecondition({
         estimatedFarePaise: quote.totalPassengerPayablePaise,
         walletStatus: passengerWallet ? passengerWallet.status : 'missing',

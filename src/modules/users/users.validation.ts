@@ -62,6 +62,22 @@ export function dobSchema(clock: Clock = systemClock) {
     );
 }
 
+const addressSchema = z
+  .string()
+  .trim()
+  .min(3, 'Address must be at least 3 characters')
+  .max(300, 'Address is too long');
+const citySchema = z
+  .string()
+  .trim()
+  .min(2, 'City must be at least 2 characters')
+  .max(100, 'City is too long');
+const pincodeSchema = z.string().trim().regex(/^\d{6}$/, 'Enter a valid 6-digit pincode');
+const emergencyContactSchema = z
+  .string()
+  .trim()
+  .regex(/^\+91[6-9]\d{9}$/, 'Use E.164 format, for example +919876543210');
+
 /** Strict field schema for PUT /users/me (shared by JSON and multipart requests). */
 export function updateProfileFieldsSchema(clock: Clock = systemClock) {
   return z
@@ -70,6 +86,10 @@ export function updateProfileFieldsSchema(clock: Clock = systemClock) {
       email: emailSchema.nullable().optional(),
       gender: Gender.schema.nullable().optional(),
       dob: dobSchema(clock).nullable().optional(),
+      address: addressSchema.nullable().optional(),
+      city: citySchema.nullable().optional(),
+      pincode: pincodeSchema.nullable().optional(),
+      emergency_contact: emergencyContactSchema.nullable().optional(),
     })
     .strict();
 }

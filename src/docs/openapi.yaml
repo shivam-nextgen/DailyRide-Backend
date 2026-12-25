@@ -330,6 +330,81 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /users/me/roles/enable:
+    post:
+      operationId: enableMyRole
+      tags: [Users]
+      summary: Enable passenger or driver mode on the same account
+      description: |
+        Lets a signed-in user add a second role to their single account after completing their profile.
+        Enabling `driver` requires a valid DOB with age >= 18. Driver KYC and vehicle approval are still
+        required before publishing rides. Roles: passenger, driver.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              additionalProperties: false
+              properties:
+                role:
+                  $ref: '#/components/schemas/UserRole'
+      responses:
+        '200':
+          description: Role enabled on account
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /users/me/switch-role:
+    post:
+      operationId: switchMyActiveRole
+      tags: [Users]
+      summary: Switch active role and issue a rotated access token
+      description: |
+        Issues a new access token carrying the requested active `role`, only if that role is already enabled
+        on the account (`roles[]`). Roles: passenger, driver.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              additionalProperties: false
+              properties:
+                role:
+                  $ref: '#/components/schemas/UserRole'
+      responses:
+        '200':
+          description: Rotated access token for the active role
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /users/me/language:
     put:
       operationId: updateMyLanguage
@@ -410,6 +485,31 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /driver/onboarding/summary:
+    get:
+      operationId: getDriverOnboardingSummary
+      tags: [Driver]
+      summary: Get dynamic driver KYC onboarding progress
+      description: |
+        Returns step-by-step completion status and the live list of required vs optional driver and vehicle
+        documents straight from `documentTypes`. `DRIVER_SELFIE` is tracked as its own mandatory step
+        (separate from the user profile photo). Optional/inactive documents never block submission. Roles: driver.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dynamic onboarding summary
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /driver/verification-status:
     get:
       operationId: getDriverVerificationStatus
@@ -513,7 +613,7 @@ paths:
       summary: Upload a KYC document
       description: |
         Uploads one document as `multipart/form-data`. Files: `file_front` (required) and `file_back` (optional),
-        each a JPEG, PNG or WebP image of at most 5 MB. The type is found from the file's own bytes; the file name
+        each a JPEG, PNG, WebP image or PDF of at most 5 MB. The type is found from the file's own bytes; the file name
         and the declared type are ignored. Files are checked for malware, then stored privately.
         Text fields: `document_type_id`, plus `expiry_date` (`YYYY-MM-DD`, in the future) and/or `document_number`
         when the type asks for them (see `GET /driver/document-types`). Unknown fields are refused.
@@ -531,9 +631,9 @@ paths:
               $ref: '#/components/schemas/UploadDriverDocumentRequest'
             encoding:
               file_front:
-                contentType: image/jpeg, image/png, image/webp
+                contentType: image/jpeg, image/png, image/webp, application/pdf
               file_back:
-                contentType: image/jpeg, image/png, image/webp
+                contentType: image/jpeg, image/png, image/webp, application/pdf
       responses:
         '201':
           description: The document was stored and is waiting for review
@@ -564,6 +664,86 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /driver/documents/{documentId}/correction:
+    put:
+      operationId: correctDriverDocumentOcr
+      tags: [Driver]
+      summary: Submit corrected details for an uploaded document
+      description: |
+        Saves driver-corrected metadata when OCR extraction is incomplete or mismatched. Never auto-approves the
+        document and cannot be used on already-approved documents (409). Full Aadhaar numbers are never retained.
+        Roles: driver.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                holder_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                owner_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                dob:
+                  type: string
+                  pattern: '^\d{4}-\d{2}-\d{2}$'
+                expiry_date:
+                  type: string
+                  pattern: '^\d{4}-\d{2}-\d{2}$'
+                plate_number:
+                  type: string
+                  minLength: 4
+                  maxLength: 20
+                manufacturer:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                model:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                document_number:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+      responses:
+        '200':
+          description: Correction saved for admin review
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Document is already approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /admin/auth/login:
     post:
       operationId: adminLogin
@@ -1087,9 +1267,9 @@ paths:
               $ref: '#/components/schemas/UploadDriverDocumentRequest'
             encoding:
               file_front:
-                contentType: image/jpeg, image/png, image/webp
+                contentType: image/jpeg, image/png, image/webp, application/pdf
               file_back:
-                contentType: image/jpeg, image/png, image/webp
+                contentType: image/jpeg, image/png, image/webp, application/pdf
       responses:
         '201':
           description: The document was stored and is waiting for review
@@ -2640,6 +2820,84 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /driver/payout-account:
+    get:
+      operationId: getDriverPayoutAccount
+      tags: [Driver]
+      summary: Get saved driver bank or UPI payout account (masked)
+      description: "Returns the saved bank account (number masked as `****1234`) or UPI ID, or `null` when not yet configured. Roles: driver."
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Saved payout account or null
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      operationId: upsertDriverPayoutAccount
+      tags: [Driver]
+      summary: Save or update driver bank account or UPI ID
+      description: "Encrypts bank account numbers at rest with AES-256-GCM and resets verification status to `pending`. Roles: driver."
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [method, account_holder_name, account_number, ifsc_code]
+                  additionalProperties: false
+                  properties:
+                    method:
+                      type: string
+                      const: bank
+                    account_holder_name:
+                      type: string
+                      minLength: 2
+                      maxLength: 100
+                    account_number:
+                      type: string
+                      pattern: '^\d{9,18}$'
+                    ifsc_code:
+                      type: string
+                      pattern: '^[A-Z]{4}0[A-Z0-9]{6}$'
+                - type: object
+                  required: [method, upi_id]
+                  additionalProperties: false
+                  properties:
+                    method:
+                      type: string
+                      const: upi
+                    upi_id:
+                      type: string
+                      pattern: '^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,32}$'
+      responses:
+        '200':
+          description: Payout account saved
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /driver/payouts:
     post:
       operationId: requestDriverPayout
@@ -3676,6 +3934,461 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /admin/document-types:
+    get:
+      operationId: adminListDocumentTypes
+      tags: [Admin]
+      summary: List driver and vehicle document types (requires masterdata.manage)
+      description: Returns both active and inactive document types, ordered by `appliesTo`, `sortOrder`, and `code`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: applies_to
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [driver, vehicle]
+        - name: is_active
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['true', 'false']
+      responses:
+        '200':
+          description: List of document types
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDocumentTypesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      operationId: adminCreateDocumentType
+      tags: [Admin]
+      summary: Create a driver or vehicle document type (requires masterdata.manage)
+      description: Adds a new KYC document requirement for either drivers or vehicles. `code` is unique and immutable.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDocumentTypeRequest'
+      responses:
+        '201':
+          description: Document type created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDocumentTypeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: A document type with this code already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/document-types/{documentTypeId}:
+    put:
+      operationId: adminUpdateDocumentType
+      tags: [Admin]
+      summary: Update a driver or vehicle document type (requires masterdata.manage)
+      description: |
+        Updates display name, requirement flags, sort order, or active status. `code` and `applies_to` are locked
+        and cannot be changed (sending them returns 422). Set `is_active: false` to hide a document without
+        deleting historical submissions.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: documentTypeId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDocumentTypeRequest'
+      responses:
+        '200':
+          description: Document type updated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDocumentTypeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/vehicle-types:
+    get:
+      operationId: adminListVehicleTypes
+      tags: [Admin]
+      summary: List vehicle types and capacity/document config (requires masterdata.manage)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of vehicle types
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminVehicleTypesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: adminCreateVehicleType
+      tags: [Admin]
+      summary: Create a new vehicle type (requires masterdata.manage)
+      description: |
+        Creates a dynamic vehicle type (e.g. `AUTO`, `SUV`, `EV_CAR`). Codes must match
+        `^[A-Z][A-Z0-9_]{1,23}$` and are unique (duplicate returns 409). Document codes must exist in
+        `documentTypes` with `appliesTo: vehicle`. Platform safety rules remain enforced: `BIKE` is locked
+        to 1 passenger seat.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVehicleTypeRequest'
+      responses:
+        '201':
+          description: Vehicle type created
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminVehicleTypeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: A vehicle type with this code already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/vehicle-types/{code}:
+    put:
+      operationId: adminUpdateVehicleType
+      tags: [Admin]
+      summary: Update vehicle type configuration (requires masterdata.manage)
+      description: |
+        Updates display name, default/max passenger seats, required/optional document type codes, and active
+        switch. Platform safety rules cannot be bypassed: BIKE stays locked to 1 passenger seat.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/VehicleTypeCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVehicleTypeRequest'
+      responses:
+        '200':
+          description: Vehicle type updated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminVehicleTypeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/drivers/{userId}/suspend:
+    post:
+      operationId: adminSuspendDriver
+      tags: [Admin]
+      summary: Suspend an approved driver (requires drivers.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: Driver suspended
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Driver is not in approved state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/drivers/{userId}/reactivate:
+    post:
+      operationId: adminReactivateDriver
+      tags: [Admin]
+      summary: Reactivate a suspended driver (requires drivers.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Driver reactivated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Driver is not suspended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/vehicles/{vehicleId}/suspend:
+    post:
+      operationId: adminSuspendVehicle
+      tags: [Admin]
+      summary: Suspend an approved vehicle (requires drivers.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: vehicleId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: Vehicle suspended
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Vehicle is not approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/vehicles/{vehicleId}/reactivate:
+    post:
+      operationId: adminReactivateVehicle
+      tags: [Admin]
+      summary: Reactivate a suspended vehicle (requires drivers.manage)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: vehicleId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Vehicle reactivated
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Vehicle is not suspended or type is disabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/dashboard/summary:
+    get:
+      operationId: adminDashboardSummary
+      tags: [Admin]
+      summary: Get permission-aware admin dashboard summary counts (requires dashboard.view)
+      description: |
+        Returns aggregated counts for each admin section the caller has permission to read, executed concurrently
+        in a single request. Any section whose read permission is missing is returned as `null` (fail closed).
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Permission-aware dashboard summary counts
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDashboardSummaryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/audit-logs:
+    get:
+      operationId: adminListAuditLogs
+      tags: [Admin]
+      summary: List immutable audit log entries (requires audit.read)
+      description: Paginated audit trail ordered newest first with optional entity, action, and actor filters.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: entity
+          in: query
+          schema:
+            type: string
+        - name: entity_id
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: actor_id
+          in: query
+          schema:
+            type: string
+        - name: actor_type
+          in: query
+          schema:
+            type: string
+            enum: [admin, user, system]
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Paginated audit logs
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /admin/rides:
     get:
       operationId: adminListRides
@@ -4016,7 +4729,9 @@ components:
       enum: [passenger, driver]
     VehicleTypeCode:
       type: string
-      enum: [BIKE, CAR]
+      pattern: '^[A-Z][A-Z0-9_]{1,23}$'
+      description: Uppercase vehicle type code (seeded defaults are BIKE and CAR; admins can create more).
+      examples: [BIKE, CAR, AUTO]
     BookingMode:
       type: string
       enum: [instant, approval]
@@ -4150,6 +4865,11 @@ components:
           $ref: '#/components/schemas/ObjectId'
         role:
           $ref: '#/components/schemas/UserRole'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserRole'
+          description: All enabled roles for this single account (e.g. `['passenger']` or `['passenger', 'driver']`).
         status:
           type: string
           enum: [active, blocked, deleted]
@@ -4240,6 +4960,11 @@ components:
           $ref: '#/components/schemas/ObjectId'
         role:
           $ref: '#/components/schemas/UserRole'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserRole'
+          description: All enabled roles for this single account (e.g. `['passenger']` or `['passenger', 'driver']`).
         mobile:
           type: string
           pattern: '^\+91[6-9]\d{9}$'
@@ -4311,6 +5036,20 @@ components:
           pattern: '^\d{4}-\d{2}-\d{2}$'
           description: A real date from 1900-01-01 up to today, YYYY-MM-DD.
           examples: ['1994-08-17']
+        address:
+          type: [string, 'null']
+          minLength: 3
+          maxLength: 300
+        city:
+          type: [string, 'null']
+          minLength: 2
+          maxLength: 100
+        pincode:
+          type: [string, 'null']
+          pattern: '^\d{6}$'
+        emergency_contact:
+          type: [string, 'null']
+          pattern: '^\+91[6-9]\d{9}$'
     UpdateLanguageRequest:
       type: object
       required: [language]
@@ -4437,6 +5176,384 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DocumentType'
+    AdminDashboardSummary:
+      type: object
+      required: [drivers, vehicles, config, rides, support, sos, bookings, generatedAt]
+      properties:
+        drivers:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [pending, approved, suspended]
+              properties:
+                pending:
+                  type: integer
+                  minimum: 0
+                approved:
+                  type: integer
+                  minimum: 0
+                suspended:
+                  type: integer
+                  minimum: 0
+        vehicles:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [pending, approved, suspended]
+              properties:
+                pending:
+                  type: integer
+                  minimum: 0
+                approved:
+                  type: integer
+                  minimum: 0
+                suspended:
+                  type: integer
+                  minimum: 0
+        config:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [activeDocumentTypes, activeVehicleTypes]
+              properties:
+                activeDocumentTypes:
+                  type: integer
+                  minimum: 0
+                activeVehicleTypes:
+                  type: integer
+                  minimum: 0
+        rides:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [active, scheduled]
+              properties:
+                active:
+                  type: integer
+                  minimum: 0
+                scheduled:
+                  type: integer
+                  minimum: 0
+        support:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [open]
+              properties:
+                open:
+                  type: integer
+                  minimum: 0
+        sos:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [active]
+              properties:
+                active:
+                  type: integer
+                  minimum: 0
+        bookings:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [settlementExceptions]
+              properties:
+                settlementExceptions:
+                  type: integer
+                  minimum: 0
+        generatedAt:
+          type: string
+          format: date-time
+    AdminDashboardSummaryResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/AdminDashboardSummary'
+    AdminDocumentType:
+      type: object
+      required:
+        [
+          id,
+          code,
+          name,
+          appliesTo,
+          isRequired,
+          hasExpiry,
+          hasNumber,
+          isActive,
+          sortOrder,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        code:
+          type: string
+          examples: [DRIVING_LICENCE]
+        name:
+          type: string
+          maxLength: 100
+        appliesTo:
+          type: string
+          enum: [driver, vehicle]
+        isRequired:
+          type: boolean
+        hasExpiry:
+          type: boolean
+        hasNumber:
+          type: boolean
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AdminDocumentTypesResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminDocumentType'
+    AdminDocumentTypeResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/AdminDocumentType'
+    CreateDocumentTypeRequest:
+      type: object
+      required: [code, name, applies_to]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]{1,49}$'
+          description: Unique immutable code (auto-uppercased).
+          examples: [POLICE_VERIFICATION]
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          examples: [Police verification certificate]
+        applies_to:
+          type: string
+          enum: [driver, vehicle]
+        is_required:
+          type: boolean
+          default: false
+        has_expiry:
+          type: boolean
+          default: false
+        has_number:
+          type: boolean
+          default: false
+        is_active:
+          type: boolean
+          default: true
+        sort_order:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          default: 0
+    AdminVehicleType:
+      type: object
+      required:
+        [
+          id,
+          code,
+          name,
+          defaultPassengerSeats,
+          maxPassengerSeats,
+          requiredDocCodes,
+          optionalDocCodes,
+          isActive,
+          sortOrder,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        code:
+          $ref: '#/components/schemas/VehicleTypeCode'
+        name:
+          type: string
+        defaultPassengerSeats:
+          type: integer
+          minimum: 1
+          maximum: 10
+        maxPassengerSeats:
+          type: integer
+          minimum: 1
+          maximum: 10
+        requiredDocCodes:
+          type: array
+          items:
+            type: string
+        optionalDocCodes:
+          type: array
+          items:
+            type: string
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AdminVehicleTypesResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminVehicleType'
+    AdminVehicleTypeResponse:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/AdminVehicleType'
+    CreateVehicleTypeRequest:
+      type: object
+      required: [code, name, max_passenger_seats, reason]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]{1,23}$'
+          description: Unique uppercase code (auto-uppercased).
+          examples: [AUTO]
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+          examples: [Auto Rickshaw]
+        default_passenger_seats:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 1
+        max_passenger_seats:
+          type: integer
+          minimum: 1
+          maximum: 10
+        required_doc_codes:
+          type: array
+          items:
+            type: string
+        optional_doc_codes:
+          type: array
+          items:
+            type: string
+        is_active:
+          type: boolean
+          default: false
+        sort_order:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          default: 0
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+    UpdateVehicleTypeRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        default_passenger_seats:
+          type: integer
+          minimum: 1
+          maximum: 10
+        max_passenger_seats:
+          type: integer
+          minimum: 1
+          maximum: 10
+        required_doc_codes:
+          type: array
+          items:
+            type: string
+        optional_doc_codes:
+          type: array
+          items:
+            type: string
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+    UpdateDocumentTypeRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        is_required:
+          type: boolean
+        has_expiry:
+          type: boolean
+        has_number:
+          type: boolean
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+          maximum: 10000
     DriverDocument:
       type: object
       required:
@@ -4527,14 +5644,26 @@ components:
           type: string
           pattern: '^\d{4}-\d{2}-\d{2}$'
           description: The last valid day, `YYYY-MM-DD`. Must be in the future and within 50 years.
+        vehicle_class:
+          type: string
+          maxLength: 40
+          description: Optional Driving Licence class (for example `LMV / MCWG`).
         file_front:
           type: string
           format: binary
-          description: JPEG, PNG or WebP, at most 5 MB.
+          description: JPEG, PNG, WebP or PDF, at most 5 MB.
         file_back:
           type: string
           format: binary
-          description: Optional. JPEG, PNG or WebP, at most 5 MB.
+          description: Optional. JPEG, PNG, WebP or PDF, at most 5 MB.
+        file_side:
+          type: string
+          format: binary
+          description: Optional 3rd photo (vehicle side profile). JPEG, PNG, WebP or PDF, at most 5 MB.
+        file_interior:
+          type: string
+          format: binary
+          description: Optional 4th photo (vehicle interior). JPEG, PNG, WebP or PDF, at most 5 MB.
     UploadDriverDocumentResponse:
       type: object
       required: [success, message, data]
@@ -5008,6 +6137,9 @@ components:
           type: integer
           minimum: 1980
           description: Model year, at most next year.
+        fuel_type:
+          type: string
+          enum: [petrol, diesel, cng, ev]
         plate_number:
           type: string
           maxLength: 20

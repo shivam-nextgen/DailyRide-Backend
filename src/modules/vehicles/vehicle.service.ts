@@ -44,6 +44,7 @@ export interface VehicleView {
   model: string;
   color: string;
   year: number;
+  fuelType: 'petrol' | 'diesel' | 'cng' | 'ev' | null;
   plateNumber: string;
   declaredPassengerSeats: number;
   /** The verified number of passenger seats. Null until the vehicle is approved. */
@@ -103,7 +104,11 @@ export interface VehicleService {
   /** Moves a vehicle along the arrows of the state machine (vehicle-rules.ts). Needs an audit actor. */
   transitionStatus(input: VehicleTransitionInput): Promise<VehicleView>;
   /** For the admin review: vehicles in one state, the one that waited longest first. */
-  listForReview(input: { status: VehicleStatus; page: PageQuery }): Promise<{
+  listForReview(input: {
+    status: VehicleStatus;
+    page: PageQuery;
+    search?: string | undefined;
+  }): Promise<{
     items: (VehicleView & { driverId: string })[];
     pagination: PageMeta;
   }>;
@@ -124,6 +129,7 @@ export function toVehicleView(doc: VehicleDocument): VehicleView {
     model: doc.model,
     color: doc.color,
     year: doc.year,
+    fuelType: doc.fuelType ?? null,
     plateNumber: doc.plateNumber,
     declaredPassengerSeats: doc.declaredPassengerSeats,
     passengerSeatCapacity: doc.passengerSeatCapacity ?? null,
@@ -147,11 +153,28 @@ function duplicateOn(error: unknown): string | null {
   if (e.code !== DUPLICATE_KEY) return null;
   const fields = Object.keys(e.keyPattern ?? {});
   if (fields.includes('plateNumber')) return 'plate';
+  if (fields.includes('vehicleTypeCode')) return 'vehicleType';
   if (fields.includes('slot')) return 'slot';
   if (fields.includes('isDefault') || (fields.length === 1 && fields[0] === 'driverId'))
     return 'default';
   return 'other';
 }
+
+const duplicateType = (code: VehicleTypeCode): AppError => {
+  const label = code === 'BIKE' ? 'bike' : code === 'CAR' ? 'car' : code.toLowerCase();
+  return new AppError(
+    'CONFLICT',
+    `You have already registered a ${label}. Each driver can register at most one vehicle per type.`,
+    {
+      errors: [
+        {
+          path: 'vehicle_type_code',
+          message: `Only one ${label} is allowed per driver`,
+        },
+      ],
+    },
+  );
+};
 
 const alreadyRegistered = (): AppError =>
   // The answer does not say who registered it.
@@ -199,7 +222,7 @@ export function createVehicleService(deps: {
       await requireDriver(userId);
       const types = (await VehicleTypeModel.find({ isActive: true })
         .sort({ sortOrder: 1, code: 1 })
-        .limit(10)
+        .limit(100)
         .lean()) as unknown as VehicleTypeDocument[];
       return types.map((type) => ({
         code: type.code,
@@ -222,13 +245,21 @@ export function createVehicleService(deps: {
       }
       const driverId = new Types.ObjectId(userId);
 
-      // Each vehicle takes a free slot (unique per driver) and the first one becomes the default (unique too).
-      // A request that loses a race for either simply tries again with what is left.
+      // Each vehicle takes a free slot and at most one per type (unique per driver).
+      // A request that loses a race for either is handled deterministically.
       for (let attempt = 0; attempt < MAX_VEHICLES_PER_DRIVER + 2; attempt += 1) {
         const existing = (await VehicleModel.find({ driverId })
-          .select('slot isDefault isActive')
+          .select('slot isDefault isActive vehicleTypeCode')
           .limit(MAX_VEHICLES_PER_DRIVER)
-          .lean()) as unknown as { slot: number; isDefault: boolean; isActive: boolean }[];
+          .lean()) as unknown as {
+          slot: number;
+          isDefault: boolean;
+          isActive: boolean;
+          vehicleTypeCode: VehicleTypeCode;
+        }[];
+        if (existing.some((vehicle) => vehicle.vehicleTypeCode === type.code)) {
+          throw duplicateType(type.code);
+        }
         const used = new Set(existing.map((vehicle) => vehicle.slot));
         const slot = Array.from({ length: MAX_VEHICLES_PER_DRIVER }, (_, i) => i).find(
           (i) => !used.has(i),
@@ -249,6 +280,7 @@ export function createVehicleService(deps: {
             model: input.model,
             color: input.color,
             year: input.year,
+            ...(input.fuel_type ? { fuelType: input.fuel_type } : {}),
             plateNumber: input.plate_number,
             declaredPassengerSeats: input.passenger_seats,
             acAvailable: input.ac_available ?? false,
@@ -262,6 +294,7 @@ export function createVehicleService(deps: {
         } catch (error) {
           const conflict = duplicateOn(error);
           if (conflict === 'plate') throw alreadyRegistered();
+          if (conflict === 'vehicleType') throw duplicateType(type.code);
           if (conflict === 'slot' || conflict === 'default') continue;
           throw error;
         }
@@ -292,6 +325,7 @@ export function createVehicleService(deps: {
       const set: Record<string, unknown> = {};
       if (patch.color !== undefined) set['color'] = patch.color;
       if (patch.ac_available !== undefined) set['acAvailable'] = patch.ac_available;
+      if (patch.fuel_type !== undefined) set['fuelType'] = patch.fuel_type;
       const key: Record<string, unknown> = {};
       if (patch.make !== undefined) key['make'] = patch.make;
       if (patch.model !== undefined) key['model'] = patch.model;
@@ -466,9 +500,14 @@ export function createVehicleService(deps: {
       });
     },
 
-    async listForReview({ status, page }) {
+    async listForReview({ status, page, search }) {
       const { skip, limit } = toSkipLimit(page);
-      const filter = { status, isActive: true };
+      const filter: Record<string, unknown> = { status, isActive: true };
+      const normalizedSearch = search?.replace(/[\s\-.]/g, '').trim();
+      if (normalizedSearch) {
+        const escaped = normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        filter['plateNumber'] = { $regex: escaped, $options: 'i' };
+      }
       const [docs, total] = await Promise.all([
         VehicleModel.find(filter)
           .sort({ updatedAt: 1, _id: 1 })

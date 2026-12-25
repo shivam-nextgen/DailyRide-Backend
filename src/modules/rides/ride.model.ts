@@ -15,7 +15,8 @@ import {
   CancelledBy,
   Currency,
   RideStatus,
-  VehicleTypeCode,
+  VEHICLE_TYPE_CODE_PATTERN,
+  type VehicleTypeCode,
 } from '../../types/enums.js';
 import { BIKE_PASSENGER_SEATS, MAX_PASSENGER_SEATS_ANY_TYPE } from '../vehicles/vehicle-rules.js';
 
@@ -81,6 +82,10 @@ export interface Ride {
   bookingMode: BookingMode;
   womenOnly: boolean;
   driverDetourLimitMeters: number;
+  /** Max distance (meters) from published route for passenger pickup (separate from detour policy). */
+  pickupRadiusMeters?: number | undefined;
+  /** Max distance (meters) from published route for passenger drop (separate from detour policy). */
+  dropRadiusMeters?: number | undefined;
   rules: string[];
   status: RideStatus;
   startedAt?: Date | undefined;
@@ -160,7 +165,12 @@ const rideSchema = createSchema(
     countryCode: { type: String, required: true, immutable: true, uppercase: true },
     serviceAreaId: { ...refField('serviceAreas'), immutable: true },
     serviceAreaVersion: { ...countField({ min: 1 }), immutable: true },
-    vehicleTypeCode: { ...enumField(VehicleTypeCode), immutable: true },
+    vehicleTypeCode: {
+      type: String,
+      required: true,
+      immutable: true,
+      match: VEHICLE_TYPE_CODE_PATTERN,
+    },
     origin: { type: rideLocationSchema, required: true },
     destination: { type: rideLocationSchema, required: true },
     route: { type: rideRouteSchema, required: true },
@@ -180,6 +190,8 @@ const rideSchema = createSchema(
     bookingMode: enumField(BookingMode),
     womenOnly: { type: Boolean, required: true, default: false },
     driverDetourLimitMeters: countField({ min: 0, default: 0 }),
+    pickupRadiusMeters: countField({ min: 100, default: 1_000 }),
+    dropRadiusMeters: countField({ min: 100, default: 1_000 }),
     rules: {
       type: [{ type: String, trim: true, maxlength: 120 }],
       default: [],

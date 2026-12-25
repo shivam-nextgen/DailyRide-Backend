@@ -54,8 +54,22 @@ export type ConfigVersionStatus = (typeof ConfigVersionStatus.values)[number];
 export const Currency = defineEnum(['INR'] as const);
 export type Currency = (typeof Currency.values)[number];
 
-export const VehicleTypeCode = defineEnum(['BIKE', 'CAR'] as const);
-export type VehicleTypeCode = (typeof VehicleTypeCode.values)[number];
+/** Format for dynamic vehicle type codes (for example BIKE, CAR, AUTO, SUV, EV_CAR). */
+export const VEHICLE_TYPE_CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,23}$/;
+
+export const VehicleTypeCode = {
+  /** Default seeded vehicle type codes. Admins can create additional uppercase codes dynamically. */
+  values: ['BIKE', 'CAR'] as const,
+  schema: z
+    .string()
+    .regex(
+      VEHICLE_TYPE_CODE_PATTERN,
+      'Use uppercase letters, digits and underscores (2-24 chars), starting with a letter',
+    ),
+  is: (value: unknown): value is VehicleTypeCode =>
+    typeof value === 'string' && VEHICLE_TYPE_CODE_PATTERN.test(value),
+};
+export type VehicleTypeCode = string;
 
 export const BookingMode = defineEnum(['instant', 'approval'] as const);
 export type BookingMode = (typeof BookingMode.values)[number];

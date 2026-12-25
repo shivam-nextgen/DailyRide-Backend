@@ -8,7 +8,7 @@ import {
   paiseField,
   refField,
 } from '../../database/schema-conventions.js';
-import { ConfigVersionStatus, Currency } from '../../types/enums.js';
+import { ConfigVersionStatus, Currency, VEHICLE_TYPE_CODE_PATTERN } from '../../types/enums.js';
 
 export interface VehicleConfig {
   enabled: boolean;
@@ -35,7 +35,11 @@ export interface CityConfig {
   minFarePaise: number;
   /** null means not configured yet, which is treated as "no detour allowed". */
   maxDetourMeters: number | null;
-  vehicles: { BIKE: VehicleConfig; CAR: VehicleConfig };
+  /** Admin max route-corridor pickup radius (meters). Separate from detour policy. */
+  maxPickupRadiusMeters?: number | null | undefined;
+  /** Admin max route-corridor drop radius (meters). Separate from detour policy. */
+  maxDropRadiusMeters?: number | null | undefined;
+  vehicles: Record<string, VehicleConfig>;
   reason: string;
   effectiveFrom: Date;
   effectiveTo?: Date | undefined;
@@ -51,14 +55,24 @@ const nullableInteger = (min: number) => ({
   },
 });
 
-const vehicleSchema = new Schema(
-  {
-    enabled: { type: Boolean, required: true },
-    minPricePerKmPaise: nullableInteger(1),
-    maxPricePerKmPaise: nullableInteger(1),
-  },
-  { _id: false, strict: 'throw' },
-);
+function isValidVehicleConfigMap(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0) return false;
+  return entries.every(([code, cfg]) => {
+    if (!VEHICLE_TYPE_CODE_PATTERN.test(code)) return false;
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return false;
+    const item = cfg as Record<string, unknown>;
+    if (typeof item['enabled'] !== 'boolean') return false;
+    for (const field of ['minPricePerKmPaise', 'maxPricePerKmPaise'] as const) {
+      const v = item[field];
+      if (v !== null && v !== undefined && (!Number.isSafeInteger(v) || (v as number) < 1)) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
 
 const cityConfigSchema = createSchema(
   {
@@ -73,9 +87,15 @@ const cityConfigSchema = createSchema(
     commissionBasisPoints: countField({ min: 0 }),
     minFarePaise: paiseField(),
     maxDetourMeters: nullableInteger(0),
+    maxPickupRadiusMeters: nullableInteger(100),
+    maxDropRadiusMeters: nullableInteger(100),
     vehicles: {
-      BIKE: { type: vehicleSchema, required: true },
-      CAR: { type: vehicleSchema, required: true },
+      type: Schema.Types.Mixed,
+      required: true,
+      validate: {
+        validator: isValidVehicleConfigMap,
+        message: 'vehicles must map uppercase vehicle type codes to valid vehicle config objects',
+      },
     },
     reason: { type: String, required: true, minlength: 3, maxlength: 500 },
     effectiveFrom: { type: Date, required: true },
@@ -96,6 +116,8 @@ lockFields(cityConfigSchema, [
   'commissionBasisPoints',
   'minFarePaise',
   'maxDetourMeters',
+  'maxPickupRadiusMeters',
+  'maxDropRadiusMeters',
   'vehicles',
   'reason',
   'effectiveFrom',

@@ -47,6 +47,7 @@ export function uploadDocumentFieldsSchema(clock: Clock = systemClock) {
       document_type_id: idSchema<'DocumentType'>(),
       document_number: documentNumberSchema.optional(),
       expiry_date: expiryDateSchema(clock).optional(),
+      vehicle_class: z.string().trim().min(1).max(40).optional(),
     })
     .strict();
 }

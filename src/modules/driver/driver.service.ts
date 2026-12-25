@@ -92,7 +92,7 @@ export function createDriverService(deps: { clock?: Clock } = {}): DriverService
     if (!account) throw new AppError('UNAUTHORIZED', 'Authentication required');
     if (account.status !== 'active')
       throw new AppError('FORBIDDEN', 'This account cannot be used.');
-    if (account.role !== 'driver') {
+    if (!account.roles.includes('driver')) {
       throw new AppError('FORBIDDEN', 'You do not have permission to perform this action');
     }
     return account;

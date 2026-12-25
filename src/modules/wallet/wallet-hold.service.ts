@@ -369,7 +369,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
                 'Wallet hold already exists for this booking with different state or amount',
               );
             }
-            const currentWallet = await wallet.getWallet(input.passengerId, session);
+            const currentWallet = await wallet.getWallet(input.passengerId, session, 'passenger');
             if (!currentWallet) {
               throw new AppError('CONFLICT', 'Wallet missing for existing hold');
             }
@@ -410,7 +410,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
         if (!input.session && isDuplicateKeyError(error)) {
           const existing = await store.findByBookingId(input.bookingId);
           if (existing && existing.status === 'active' && matchesExistingHold(existing, input)) {
-            const currentWallet = await wallet.getWallet(input.passengerId);
+            const currentWallet = await wallet.getWallet(input.passengerId, undefined, 'passenger');
             if (currentWallet) {
               return { hold: toView(existing), wallet: currentWallet, replayed: true };
             }
@@ -442,7 +442,11 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
         }
 
         if (existing.status === 'released') {
-          const currentWallet = await wallet.getWallet(existing.passengerId.toHexString(), session);
+          const currentWallet = await wallet.getWallet(
+            existing.passengerId.toHexString(),
+            session,
+            'passenger',
+          );
           return {
             outcome: 'already_released',
             releasedAmountPaise: 0,
@@ -454,7 +458,11 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
         }
 
         if (existing.status !== 'active') {
-          const currentWallet = await wallet.getWallet(existing.passengerId.toHexString(), session);
+          const currentWallet = await wallet.getWallet(
+            existing.passengerId.toHexString(),
+            session,
+            'passenger',
+          );
           return {
             outcome: 'status_mismatch',
             releasedAmountPaise: 0,
@@ -469,7 +477,11 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
           input.allowExpiredOnly &&
           (!existing.expiresAt || existing.expiresAt.getTime() > now.getTime())
         ) {
-          const currentWallet = await wallet.getWallet(existing.passengerId.toHexString(), session);
+          const currentWallet = await wallet.getWallet(
+            existing.passengerId.toHexString(),
+            session,
+            'passenger',
+          );
           return {
             outcome: 'not_expired',
             releasedAmountPaise: 0,
@@ -562,7 +574,11 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
           throw new AppError('NOT_FOUND', 'Wallet hold not found for this booking');
         }
         if (existing.status === 'settled') {
-          const currentWallet = await wallet.getWallet(existing.passengerId.toHexString(), session);
+          const currentWallet = await wallet.getWallet(
+            existing.passengerId.toHexString(),
+            session,
+            'passenger',
+          );
           if (!currentWallet) {
             throw new AppError('CONFLICT', 'Wallet missing for settled hold');
           }

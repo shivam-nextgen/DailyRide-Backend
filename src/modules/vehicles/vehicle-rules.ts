@@ -9,11 +9,14 @@ import type { VehicleStatus, VehicleTypeCode } from '../../types/enums.js';
  */
 export const BIKE_PASSENGER_SEATS = 1;
 
-/** Upper bound for any vehicle type, as a guard against typos in master data (a 7-seater has 6 passenger seats). */
-export const MAX_PASSENGER_SEATS_ANY_TYPE = 8;
+/** Upper bound for any vehicle type, as a guard against typos in master data (e.g. up to 10 passenger seats). */
+export const MAX_PASSENGER_SEATS_ANY_TYPE = 10;
 
-/** A driver may register this many vehicles. Each one takes a "slot", so the limit holds under parallel requests. */
-export const MAX_VEHICLES_PER_DRIVER = 5;
+/** A driver may register at most one vehicle of each type (one Bike + one Car). */
+export const MAX_VEHICLES_PER_TYPE = 1;
+
+/** A driver may register at most one Bike and one Car. Each takes a unique slot as an extra guard. */
+export const MAX_VEHICLES_PER_DRIVER = 2;
 
 /** The most passenger seats a vehicle of this type can have. The driver is never counted. */
 export function maxPassengerSeats(code: VehicleTypeCode, typeMaximum: number): number {

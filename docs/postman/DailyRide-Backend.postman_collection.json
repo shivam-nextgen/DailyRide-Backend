@@ -1,0 +1,5195 @@
+{
+  "info": {
+    "name": "Daily Ride Backend API",
+    "description": "Auto-generated from src/docs/openapi.yaml (118 routes). Change ONLY the `baseUrl` collection variable to switch between localhost, LAN IP (e.g. http://192.168.1.5:3000), and Render (https://dailyride-backend.onrender.com). Tokens auto-save on login/verify-otp/switch-role.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "apiPrefix",
+      "value": "api/v1",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Liveness probe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Reports that the process is running. Never checks dependencies and is not rate limited.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Readiness probe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "ready"
+              ]
+            },
+            "description": "Reports whether MongoDB (replica-set primary) and Redis are reachable. Returns 503 when any\ndependency is not ready, so load balancers can stop routing to the instance. Not rate limited.\n",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Send a login code by SMS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/auth/send-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "auth",
+                "send-otp"
+              ]
+            },
+            "description": "Sends a 6-digit one-time code to the mobile number. The code is valid for `expiresInSeconds` and allows\na limited number of guesses.\n\nLimits: one code per number every `resendAfterSeconds` (429 `OTP_LIMIT` with `Retry-After`), 5 codes per\nnumber per hour (429 `OTP_LIMIT`), and 10 requests per minute per IP (429 `RATE_LIMITED`). A new code\nreplaces the previous one. The code itself is never returned.\n\nA mobile number has one role. `app_role` says which app the person is using. Whether the number already belongs to the other role is not revealed here;\nit is reported (403 `ROLE_MISMATCH`) only after the code is verified.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"+919876543210\",\n  \"app_role\": \"passenger\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Verify a login code and sign in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/auth/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "auth",
+                "verify-otp"
+              ]
+            },
+            "description": "Checks the code for the mobile number and role. A code works once, expires after its lifetime, and allows\n3 guesses in total (then 429 `OTP_LIMIT` and a new code must be requested). Limited to 10 requests per\nminute per IP.\n\nA correct code signs the person in: the account is created on the first sign-in, with the role of the app\n(`app_role`). A number registered with the other role gets 403 `ROLE_MISMATCH`; a blocked or deleted account\ngets 403 `FORBIDDEN`. The response holds a short-lived access token and a refresh token (see\n`/auth/refresh-token`). Signing in again on the same `device_id` ends that device's earlier session.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"device_id\": \"b7c1f0e2-3a4d-4c55-9a11-0d2f6e8a9b10\",\n  \"fcm_token\": \"\",\n  \"platform\": \"android\",\n  \"app_version\": \"\",\n  \"mobile\": \"+919876543210\",\n  \"otp\": \"482913\",\n  \"app_role\": \"passenger\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 200 && json?.data?.accessToken) {",
+                  "  pm.collectionVariables.set(\"accessToken\", json.data.accessToken);",
+                  "  if (json.data.refreshToken) pm.collectionVariables.set(\"refreshToken\", json.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Exchange a refresh token for new tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/auth/refresh-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "auth",
+                "refresh-token"
+              ]
+            },
+            "description": "Returns a new access token and a new refresh token. The refresh token that was sent stops working: each\nrefresh token is used once. If an already-used refresh token is sent again, the whole session is ended\n(the token may have been copied) and the person has to sign in again. Because of this, never send the same\nrefresh token twice, and store the new one before using it. Limited per IP.\nEvery failure is 401 `UNAUTHORIZED`: unknown, expired, already used, or ended session.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Ends the session of the access token that is sent: its refresh tokens stop working and the access token is\nrejected from now on. Other devices stay signed in. Calling it again with the same token is 401.\nRoles: passenger, driver.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get my profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "users",
+                "me"
+              ]
+            },
+            "description": "The signed-in person's own profile. The person is taken from the access token, so there is no id to send and\nnobody else's profile can be read. Roles: passenger, driver.\n`profileComplete` is false until a name has been given.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update my profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "users",
+                "me"
+              ]
+            },
+            "description": "Changes only the fields that are sent. Supports either `application/json` (for text fields, where `null`\nclears email, gender or dob) or `multipart/form-data` (to upload an optional `photo` — JPEG, PNG or WebP,\nmax 2 MB — together with optional profile text fields). Name cannot be cleared. Drivers must be at least\n18 years old and cannot clear dob; passengers must be at least 14 years old. At least one field or a\n`photo` is required. Role, mobile number, status and ratings cannot be changed here, and sending them is\na 422. Email is stored in lowercase and is not verified. Roles: passenger, driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Asha Patel\",\n  \"email\": \"asha@example.com\",\n  \"gender\": \"male\",\n  \"dob\": \"1994-08-17\",\n  \"address\": \"\",\n  \"city\": \"\",\n  \"pincode\": \"\",\n  \"emergency_contact\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Enable passenger or driver mode on the same account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/users/me/roles/enable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "users",
+                "me",
+                "roles",
+                "enable"
+              ]
+            },
+            "description": "Lets a signed-in user add a second role to their single account after completing their profile.\nEnabling `driver` requires a valid DOB with age >= 18. Driver KYC and vehicle approval are still\nrequired before publishing rides. Roles: passenger, driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"passenger\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Switch active role and issue a rotated access token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/users/me/switch-role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "users",
+                "me",
+                "switch-role"
+              ]
+            },
+            "description": "Issues a new access token carrying the requested active `role`, only if that role is already enabled\non the account (`roles[]`). Roles: passenger, driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"passenger\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 200 && json?.data?.accessToken) {",
+                  "  pm.collectionVariables.set(\"accessToken\", json.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change my language",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/users/me/language",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "users",
+                "me",
+                "language"
+              ]
+            },
+            "description": "Language of notifications and messages for the signed-in person. Roles: passenger, driver.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"en\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Driver",
+      "item": [
+        {
+          "name": "Register as a driver",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "register"
+              ]
+            },
+            "description": "Creates the signed-in driver's driver profile with review status `incomplete`. Calling it again returns the\nexisting profile (200), so it is safe to retry. Only accounts of the driver app can call it (a passenger\naccount gets 403), and the call is about the owner of the access token: there is no driver id to send.\nThe body must be empty or `{}`.\nThe account needs a name and a date of birth that makes the person at least 18 years old; otherwise 422\nwith one error per field (`name`, `dob`). Add them with `PUT /users/me`. Roles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get dynamic driver KYC onboarding progress",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/onboarding/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "onboarding",
+                "summary"
+              ]
+            },
+            "description": "Returns step-by-step completion status and the live list of required vs optional driver and vehicle\ndocuments straight from `documentTypes`. `DRIVER_SELFIE` is tracked as its own mandatory step\n(separate from the user profile photo). Optional/inactive documents never block submission. Roles: driver.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get my verification status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/verification-status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "verification-status"
+              ]
+            },
+            "description": "The review state of the signed-in driver. `rejectionReason` is set while the status is `rejected` or\n`suspended`. A driver who has not called `POST /driver/register` yet gets 404. Roles: driver.\nStates: `incomplete` (documents not submitted), `pending` (waiting for review), `approved`, `rejected`\n(can submit again), `suspended`.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List the documents a driver must upload",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/document-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "document-types"
+              ],
+              "query": [
+                {
+                  "key": "applies_to",
+                  "value": "driver",
+                  "disabled": true,
+                  "description": "`driver` (default) for the driver's own documents, `vehicle` for the documents of a vehicle."
+                }
+              ]
+            },
+            "description": "The active document types for drivers, in display order. `isRequired` types must all be uploaded before the\nreview starts. `hasExpiry` types need an `expiry_date`, `hasNumber` types need a `document_number`.\nThe driver must have registered (`POST /driver/register`). Roles: driver.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List my uploaded documents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "documents"
+              ]
+            },
+            "description": "The signed-in driver's documents, newest first (at most 100), including rejected and expired ones as\nhistory. `frontUrl` and `backUrl` are private download links that stop working after `urlExpiresInSeconds`;\nask again for a new link instead of saving them. The document number is never returned in full.\nRoles: driver.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload a KYC document",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "documents"
+              ]
+            },
+            "description": "Uploads one document as `multipart/form-data`. Files: `file_front` (required) and `file_back` (optional),\neach a JPEG, PNG, WebP image or PDF of at most 5 MB. The type is found from the file's own bytes; the file name\nand the declared type are ignored. Files are checked for malware, then stored privately.\nText fields: `document_type_id`, plus `expiry_date` (`YYYY-MM-DD`, in the future) and/or `document_number`\nwhen the type asks for them (see `GET /driver/document-types`). Unknown fields are refused.\nA document that is still pending for the same type is replaced by the new one. An approved document is not\nreplaced (409). When the last required document is uploaded, a driver whose status is `incomplete` or\n`rejected` moves to `pending` and `submittedForReview` is true.\nLimited per driver (default 20 uploads an hour, 429 `RATE_LIMITED`). Roles: driver.\n",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "document_type_id",
+                  "type": "text",
+                  "value": "507f1f77bcf86cd799439011",
+                  "disabled": false,
+                  "description": "Identifier of a document, a 24-character hexadecimal string."
+                },
+                {
+                  "key": "document_number",
+                  "type": "text",
+                  "value": "GJ05 20110012345",
+                  "disabled": true,
+                  "description": "Letters and digits (spaces and dashes are ignored), 4 to 32 characters. Stored encrypted."
+                },
+                {
+                  "key": "expiry_date",
+                  "type": "text",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The last valid day, `YYYY-MM-DD`. Must be in the future and within 50 years."
+                },
+                {
+                  "key": "vehicle_class",
+                  "type": "text",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional Driving Licence class (for example `LMV / MCWG`)."
+                },
+                {
+                  "key": "file_front",
+                  "type": "file",
+                  "src": "",
+                  "disabled": false,
+                  "description": "JPEG, PNG, WebP or PDF, at most 5 MB."
+                },
+                {
+                  "key": "file_back",
+                  "type": "file",
+                  "src": "",
+                  "disabled": true,
+                  "description": "Optional. JPEG, PNG, WebP or PDF, at most 5 MB."
+                },
+                {
+                  "key": "file_side",
+                  "type": "file",
+                  "src": "",
+                  "disabled": true,
+                  "description": "Optional 3rd photo (vehicle side profile). JPEG, PNG, WebP or PDF, at most 5 MB."
+                },
+                {
+                  "key": "file_interior",
+                  "type": "file",
+                  "src": "",
+                  "disabled": true,
+                  "description": "Optional 4th photo (vehicle interior). JPEG, PNG, WebP or PDF, at most 5 MB."
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Submit corrected details for an uploaded document",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/documents/:documentId/correction",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "documents",
+                ":documentId",
+                "correction"
+              ],
+              "variable": [
+                {
+                  "key": "documentId",
+                  "value": "{{documentId}}",
+                  "description": "Path parameter documentId"
+                }
+              ]
+            },
+            "description": "Saves driver-corrected metadata when OCR extraction is incomplete or mismatched. Never auto-approves the\ndocument and cannot be used on already-approved documents (409). Full Aadhaar numbers are never retained.\nRoles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"holder_name\": \"\",\n  \"owner_name\": \"\",\n  \"dob\": \"\",\n  \"expiry_date\": \"\",\n  \"plate_number\": \"\",\n  \"manufacturer\": \"\",\n  \"model\": \"\",\n  \"document_number\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List the vehicle types a driver can register",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicle-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "vehicle-types"
+              ]
+            },
+            "description": "Only switched-on types are listed. Bike stays off until its legal approval, so it is not listed and cannot be\nregistered. `maxPassengerSeats` never counts the driver; a bike always has 1. Roles: driver (registered).\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List my vehicles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "vehicles"
+              ]
+            },
+            "description": "The signed-in driver's vehicles, oldest first (at most 5). Roles: driver (registered).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add a vehicle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "vehicles"
+              ]
+            },
+            "description": "Registers a vehicle with status `incomplete`. Upload its documents (`GET /driver/document-types?applies_to=vehicle`)\nwith `POST /driver/vehicles/{vehicleId}/documents`; when all required ones are there it goes to review\n(`pending`). The registration number is normalised (`GJ 05 AB 1234` becomes `GJ05AB1234`) and must be unique:\na number that is already registered gives 409. `passenger_seats` is what the driver declares (the driver is not\ncounted; a bike has exactly 1). The reviewer sets the verified number when approving. A switched-off type\n(Bike until its legal approval) gives 422. At most 5 vehicles per driver (409). The first vehicle becomes the\ndefault. Roles: driver (registered).\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicle_type_code\": \"BIKE\",\n  \"make\": \"Maruti Suzuki\",\n  \"model\": \"Swift\",\n  \"color\": \"\",\n  \"year\": 1980,\n  \"fuel_type\": \"petrol\",\n  \"plate_number\": \"\",\n  \"passenger_seats\": 1,\n  \"ac_available\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one of my vehicles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicles/:vehicleId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "vehicles",
+                ":vehicleId"
+              ],
+              "variable": [
+                {
+                  "key": "vehicleId",
+                  "value": "{{vehicleId}}",
+                  "description": "Path parameter vehicleId"
+                }
+              ]
+            },
+            "description": "Another driver's vehicle answers 404, like one that does not exist. Roles: driver (registered).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change one of my vehicles",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicles/:vehicleId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "vehicles",
+                ":vehicleId"
+              ],
+              "variable": [
+                {
+                  "key": "vehicleId",
+                  "value": "{{vehicleId}}",
+                  "description": "Path parameter vehicleId"
+                }
+              ]
+            },
+            "description": "Only the fields sent change. Colour, air conditioning and `is_default: true` can always change. Make, model,\nyear, registration number and seats only while the vehicle is `incomplete` or `rejected`; in review or after\napproval they answer 409. Roles: driver (registered).\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"make\": \"\",\n  \"model\": \"\",\n  \"color\": \"\",\n  \"year\": 1980,\n  \"plate_number\": \"\",\n  \"passenger_seats\": 1,\n  \"ac_available\": true,\n  \"is_default\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upload a document of one of my vehicles",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicles/:vehicleId/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "vehicles",
+                ":vehicleId",
+                "documents"
+              ],
+              "variable": [
+                {
+                  "key": "vehicleId",
+                  "value": "{{vehicleId}}",
+                  "description": "Path parameter vehicleId"
+                }
+              ]
+            },
+            "description": "Like `POST /driver/documents` (same files, limits and checks), for one vehicle of the signed-in driver and a\ndocument type with `appliesTo: vehicle` (RC, insurance, PUC, photo). When the last required document of the\nvehicle arrives, an `incomplete` or `rejected` vehicle goes to review and `submittedForReview` is true.\nAnother driver's vehicle answers 404. Roles: driver (registered).\n",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "document_type_id",
+                  "type": "text",
+                  "value": "507f1f77bcf86cd799439011",
+                  "disabled": false,
+                  "description": "Identifier of a document, a 24-character hexadecimal string."
+                },
+                {
+                  "key": "document_number",
+                  "type": "text",
+                  "value": "GJ05 20110012345",
+                  "disabled": true,
+                  "description": "Letters and digits (spaces and dashes are ignored), 4 to 32 characters. Stored encrypted."
+                },
+                {
+                  "key": "expiry_date",
+                  "type": "text",
+                  "value": "",
+                  "disabled": true,
+                  "description": "The last valid day, `YYYY-MM-DD`. Must be in the future and within 50 years."
+                },
+                {
+                  "key": "vehicle_class",
+                  "type": "text",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional Driving Licence class (for example `LMV / MCWG`)."
+                },
+                {
+                  "key": "file_front",
+                  "type": "file",
+                  "src": "",
+                  "disabled": false,
+                  "description": "JPEG, PNG, WebP or PDF, at most 5 MB."
+                },
+                {
+                  "key": "file_back",
+                  "type": "file",
+                  "src": "",
+                  "disabled": true,
+                  "description": "Optional. JPEG, PNG, WebP or PDF, at most 5 MB."
+                },
+                {
+                  "key": "file_side",
+                  "type": "file",
+                  "src": "",
+                  "disabled": true,
+                  "description": "Optional 3rd photo (vehicle side profile). JPEG, PNG, WebP or PDF, at most 5 MB."
+                },
+                {
+                  "key": "file_interior",
+                  "type": "file",
+                  "src": "",
+                  "disabled": true,
+                  "description": "Optional 4th photo (vehicle interior). JPEG, PNG, WebP or PDF, at most 5 MB."
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List my rides",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "rides"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "scheduled",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Lists rides published by the signed-in driver, newest departure first. Roles: driver.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Publish a ride",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "rides"
+              ]
+            },
+            "description": "Publishes a commute ride for the signed-in driver. Requires approved driver KYC, an approved owned\nvehicle, the vehicle category switched on in master data and city configuration (Bike stays gated\nuntil legal approval), verified RC seat capacity (Bike = exactly 1 passenger), active service-area\neligibility for origin, destination and route corridor, detour limit within the city maximum, price\nwithin the city fare band when configured, and no overlapping active ride for the driver.\nRoute geometry, distance, duration, city/service-area version and pricing snapshot are computed\nserver-side. Roles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicle_id\": \"507f1f77bcf86cd799439011\",\n  \"origin\": {\n    \"address\": \"\",\n    \"location\": [\n      \"\"\n    ]\n  },\n  \"destination\": {\n    \"address\": \"\",\n    \"location\": [\n      \"\"\n    ]\n  },\n  \"waypoints\": [\n    {\n      \"address\": \"\",\n      \"location\": [\n        \"\"\n      ]\n    }\n  ],\n  \"departure_at\": \"2030-06-01T10:00:00Z\",\n  \"total_passenger_seats\": 1,\n  \"price_per_seat_full_route_paise\": 1,\n  \"booking_mode\": \"instant\",\n  \"women_only\": false,\n  \"driver_detour_limit_meters\": 0,\n  \"rules\": [\n    \"\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one of my rides",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "rides",
+                ":rideId"
+              ],
+              "variable": [
+                {
+                  "key": "rideId",
+                  "value": "{{rideId}}",
+                  "description": "Path parameter rideId"
+                }
+              ]
+            },
+            "description": "Returns one ride owned by the signed-in driver. Another driver's ride returns 404. Roles: driver.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update a scheduled or paused ride",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "rides",
+                ":rideId"
+              ],
+              "variable": [
+                {
+                  "key": "rideId",
+                  "value": "{{rideId}}",
+                  "description": "Path parameter rideId"
+                }
+              ]
+            },
+            "description": "Updates permitted non-route fields (`departure_at`, `price_per_seat_full_route_paise`, `booking_mode`,\n`women_only`, `driver_detour_limit_meters`, `rules`) while the ride is `scheduled` or `paused`.\nRe-validates detour cap, city fare band and driver overlap. Roles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"departure_at\": \"2030-06-01T10:00:00Z\",\n  \"price_per_seat_full_route_paise\": 1,\n  \"booking_mode\": \"instant\",\n  \"women_only\": true,\n  \"driver_detour_limit_meters\": 0,\n  \"rules\": [\n    \"\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancel a ride",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "rides",
+                ":rideId"
+              ],
+              "variable": [
+                {
+                  "key": "rideId",
+                  "value": "{{rideId}}",
+                  "description": "Path parameter rideId"
+                }
+              ]
+            },
+            "description": "Cancels a `scheduled`, `paused`, `full`, or `started` ride with a required reason. Roles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Pause a scheduled ride",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId/pause",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "rides",
+                ":rideId",
+                "pause"
+              ],
+              "variable": [
+                {
+                  "key": "rideId",
+                  "value": "{{rideId}}",
+                  "description": "Path parameter rideId"
+                }
+              ]
+            },
+            "description": "Moves a `scheduled` ride to `paused`. Roles: driver.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Resume a paused ride",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "rides",
+                ":rideId",
+                "resume"
+              ],
+              "variable": [
+                {
+                  "key": "rideId",
+                  "value": "{{rideId}}",
+                  "description": "Path parameter rideId"
+                }
+              ]
+            },
+            "description": "Moves a `paused` ride back to `scheduled` if its departure time is still in the future. Roles: driver.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Start a ride",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "rides",
+                ":rideId",
+                "start"
+              ],
+              "variable": [
+                {
+                  "key": "rideId",
+                  "value": "{{rideId}}",
+                  "description": "Path parameter rideId"
+                }
+              ]
+            },
+            "description": "Moves a `scheduled` or `full` ride to `started` (up to 60 minutes before departure). Roles: driver.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Complete a started ride",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId/end",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "rides",
+                ":rideId",
+                "end"
+              ],
+              "variable": [
+                {
+                  "key": "rideId",
+                  "value": "{{rideId}}",
+                  "description": "Path parameter rideId"
+                }
+              ]
+            },
+            "description": "Moves a `started` ride to `completed`. Roles: driver.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a recurring ride template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/recurring",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "rides",
+                "recurring"
+              ]
+            },
+            "description": "Saves a timezone-aware recurring ride schedule (default `Asia/Kolkata`). Validates approved KYC,\napproved vehicle, master and city vehicle switches, verified RC seat capacity (Bike = 1 passenger),\nservice-area eligibility, detour limit and city fare band. Individual ride instances are materialized\nidempotently with a unique occurrence key (`<templateId>:<YYYY-MM-DD>`). Roles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicle_id\": \"507f1f77bcf86cd799439011\",\n  \"origin\": {\n    \"address\": \"\",\n    \"location\": [\n      \"\"\n    ]\n  },\n  \"destination\": {\n    \"address\": \"\",\n    \"location\": [\n      \"\"\n    ]\n  },\n  \"waypoints\": [\n    {\n      \"address\": \"\",\n      \"location\": [\n        \"\"\n      ]\n    }\n  ],\n  \"days_of_week\": [\n    0\n  ],\n  \"local_time\": \"\",\n  \"start_date\": \"2030-06-01\",\n  \"end_date\": \"2030-06-01\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"total_passenger_seats\": 1,\n  \"price_per_seat_full_route_paise\": 1,\n  \"booking_mode\": \"instant\",\n  \"women_only\": false,\n  \"driver_detour_limit_meters\": 0,\n  \"rules\": [\n    \"\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List pending booking approval requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "bookings",
+                "requests"
+              ]
+            },
+            "description": "Lists non-expired `awaiting_driver` booking requests for the signed-in driver. Roles: driver.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Accept a pending booking request",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/:id/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "bookings",
+                ":id",
+                "accept"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}",
+                  "description": "Path parameter id"
+                }
+              ]
+            },
+            "description": "Atomically transitions `awaiting_driver -> confirmed` (if not expired), confirms held\nsegment capacity, and emits a `booking.confirmed` outbox event. Idempotent on retry.\nRoles: driver.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reject a pending booking request",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/:id/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "bookings",
+                ":id",
+                "reject"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}",
+                  "description": "Path parameter id"
+                }
+              ]
+            },
+            "description": "Atomically transitions `awaiting_driver -> rejected`, releases held segment capacity and\npassenger wallet hold, and emits a `booking.rejected` outbox event. Idempotent on retry.\nRoles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancel a booking as the driver",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/:id/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "bookings",
+                ":id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}",
+                  "description": "Path parameter id"
+                }
+              ]
+            },
+            "description": "Cancels an `awaiting_driver`, `confirmed`, or `picked_up` booking owned by the signed-in\ndriver, releases segment capacity, releases 100% of the passenger wallet hold, increments\nthe driver cancellation strike count once, and emits both `booking.cancelled_by_driver`\nand `admin.driver_cancellation_alert` outbox events. Idempotent on retry. Roles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verify a passenger's pickup OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/:id/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "bookings",
+                ":id",
+                "verify-otp"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}",
+                  "description": "Path parameter id"
+                }
+              ]
+            },
+            "description": "Verifies the 6-digit booking-bound pickup OTP in constant time (max 5 attempts), transitions\n`confirmed -> picked_up`, removes the single-use OTP hash, and emits `booking.picked_up`.\nRoles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mark a picked-up passenger as dropped and compute final fare",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/:id/drop",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "bookings",
+                ":id",
+                "drop"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}",
+                  "description": "Path parameter id"
+                }
+              ]
+            },
+            "description": "Atomically transitions `picked_up -> completed`, calculates the final integer-paise\nsegment fare snapshot from frozen booking pricing terms (never mutating the original\nquote snapshot), flags `aboveHoldPaise > 0` for F12 settlement exception handling instead\nof overdrawing, and emits `booking.completed`. Idempotent on retry. Roles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actual_distance_meters\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get my driver wallet balances",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/wallet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "wallet"
+              ]
+            },
+            "description": "Returns the signed-in driver wallet balance snapshot in integer paise. Roles: driver.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get saved driver bank or UPI payout account (masked)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/payout-account",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "payout-account"
+              ]
+            },
+            "description": "Returns the saved bank account (number masked as `****1234`) or UPI ID, or `null` when not yet configured. Roles: driver.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Save or update driver bank account or UPI ID",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/payout-account",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "payout-account"
+              ]
+            },
+            "description": "Encrypts bank account numbers at rest with AES-256-GCM and resets verification status to `pending`. Roles: driver.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"bank\",\n  \"account_holder_name\": \"\",\n  \"account_number\": \"\",\n  \"ifsc_code\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Request a driver wallet payout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/driver/payouts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "driver",
+                "payouts"
+              ]
+            },
+            "description": "Requires approved driver KYC, minimum amount `₹100` (`10000` paise), and sufficient\navailable driver wallet balance. Atomically holds the requested amount inside a\ntransaction and creates a `requested` payout awaiting Admin approval. Roles: driver.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount_paise\": 10000,\n  \"method\": \"bank_transfer\",\n  \"idempotency_key\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Sign in as an admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Email and password. A wrong email and a wrong password give the same answer (401). At most 10 attempts\nper email in 15 minutes (429) and a limit per IP; if the counter store is down sign-in is refused (503).\nThe access token is valid for `expiresInSeconds` and there is no refresh token: sign in again.\nWhile `mustChangePassword` is true (the admin still has the password they were given), every admin endpoint\nexcept `POST /admin/auth/change-password` answers 403 with the error code `PASSWORD_CHANGE_REQUIRED`.\nAdmin tokens and passenger or driver tokens are not interchangeable.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 200 && json?.data?.accessToken) {",
+                  "  pm.collectionVariables.set(\"adminToken\", json.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change my admin password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "auth",
+                "change-password"
+              ]
+            },
+            "description": "Needs the current password and a new one (at least 12 characters, not a common password, not containing the\nemail name, different from the current one). Every problem with the new password is listed. At most 5\nattempts in 15 minutes. All tokens made before the change stop working, and the response holds a new one.\nThis is the only admin endpoint an admin with `mustChangePassword` can use.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"\",\n  \"new_password\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (pm.response.code === 200 && json?.data?.accessToken) {",
+                  "  pm.collectionVariables.set(\"adminToken\", json.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List drivers by review status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "drivers"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "incomplete",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Drivers with the given review status (default `pending`), oldest change first, so the driver who has waited\nlongest comes first. Needs the permission `drivers.read`.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get a driver with their documents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers/:userId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "drivers",
+                ":userId"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "description": "Path parameter userId"
+                }
+              ]
+            },
+            "description": "The driver, their account and every document with private download links (valid for `urlExpiresInSeconds`)\nand the full document number. Looking at a driver is written to the audit log. Needs `drivers.read`.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Approve a driver",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers/:userId/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "drivers",
+                ":userId",
+                "approve"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "description": "Path parameter userId"
+                }
+              ]
+            },
+            "description": "Moves a driver from `pending` to `approved`. Every required document must be approved and not expired;\notherwise 409 with one error per problem and nothing changes. A driver in any other status gets 409.\nAudited. Needs `drivers.review`.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reject a driver",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers/:userId/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "drivers",
+                ":userId",
+                "reject"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "description": "Path parameter userId"
+                }
+              ]
+            },
+            "description": "Moves a driver from `pending` to `rejected` with a reason code (and a note, which `OTHER` requires). The\ndriver sees the reason and can upload again. Audited. Needs `drivers.review`.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason_code\": \"DOCUMENT_UNREADABLE\",\n  \"note\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Approve a document",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/driver-documents/:documentId/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "driver-documents",
+                ":documentId",
+                "approve"
+              ],
+              "variable": [
+                {
+                  "key": "documentId",
+                  "value": "{{documentId}}",
+                  "description": "Path parameter documentId"
+                }
+              ]
+            },
+            "description": "A document is decided once: `pending` to `approved`. A document whose expiry date has passed cannot be\napproved (409). Audited. Needs `drivers.review`.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reject a document",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/driver-documents/:documentId/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "driver-documents",
+                ":documentId",
+                "reject"
+              ],
+              "variable": [
+                {
+                  "key": "documentId",
+                  "value": "{{documentId}}",
+                  "description": "Path parameter documentId"
+                }
+              ]
+            },
+            "description": "A document is decided once: `pending` to `rejected`, with a reason code (and a note, which `OTHER` requires).\nIf the driver is in review (`pending`), the driver is rejected too, with the same reason, so that uploading a\nnew document puts them back in review; `driverKycStatus` in the answer shows the result. Audited.\nNeeds `drivers.review`.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason_code\": \"DOCUMENT_UNREADABLE\",\n  \"note\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List vehicles by review status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicles"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "incomplete",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Vehicles with the given status (default `pending`), oldest change first. Needs `vehicles.review`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get a vehicle with its documents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles/:vehicleId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicles",
+                ":vehicleId"
+              ],
+              "variable": [
+                {
+                  "key": "vehicleId",
+                  "value": "{{vehicleId}}",
+                  "description": "Path parameter vehicleId"
+                }
+              ]
+            },
+            "description": "The vehicle, its owner and its documents with private links and full numbers. Looking is written to the audit\nlog. `typeIsActive` false means the type is switched off (Bike before its legal approval) and the vehicle\ncannot be approved. Needs `vehicles.review`.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Approve a vehicle with its verified seats",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles/:vehicleId/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicles",
+                ":vehicleId",
+                "approve"
+              ],
+              "variable": [
+                {
+                  "key": "vehicleId",
+                  "value": "{{vehicleId}}",
+                  "description": "Path parameter vehicleId"
+                }
+              ]
+            },
+            "description": "Moves a `pending` vehicle to `approved`. `passenger_seats` is the number the reviewer verified on the RC; it\nbecomes `passengerSeatCapacity`, the only number rides use. It may not exceed the type's maximum, and a bike is\nalways 1 (422). Every required vehicle document must be approved and not expired, and the type must be switched\non (409 otherwise, and nothing changes). Audited. Needs `vehicles.review`.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"passenger_seats\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reject a vehicle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles/:vehicleId/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicles",
+                ":vehicleId",
+                "reject"
+              ],
+              "variable": [
+                {
+                  "key": "vehicleId",
+                  "value": "{{vehicleId}}",
+                  "description": "Path parameter vehicleId"
+                }
+              ]
+            },
+            "description": "Moves a `pending` vehicle to `rejected` with a reason code and note. Audited. Needs `vehicles.review`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason_code\": \"DOCUMENT_UNREADABLE\",\n  \"note\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Approve a vehicle document",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicle-documents/:documentId/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicle-documents",
+                ":documentId",
+                "approve"
+              ],
+              "variable": [
+                {
+                  "key": "documentId",
+                  "value": "{{documentId}}",
+                  "description": "Path parameter documentId"
+                }
+              ]
+            },
+            "description": "Like the driver documents, for a vehicle's document. Needs `vehicles.review`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reject a vehicle document",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicle-documents/:documentId/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicle-documents",
+                ":documentId",
+                "reject"
+              ],
+              "variable": [
+                {
+                  "key": "documentId",
+                  "value": "{{documentId}}",
+                  "description": "Path parameter documentId"
+                }
+              ]
+            },
+            "description": "Like the driver documents, for a vehicle's document. A vehicle in review is rejected too, with the same\nreason, so the replacement upload puts it back in review; `vehicleStatus` shows the result. Needs\n`vehicles.review`.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason_code\": \"DOCUMENT_UNREADABLE\",\n  \"note\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List support tickets (requires support.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/support/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "support",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "open",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "priority",
+                  "value": "low",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "assigned_admin_id",
+                  "value": "507f1f77bcf86cd799439011",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "List support tickets (requires support.read)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Assign support ticket to an admin (requires support.manage)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/support/tickets/:ticketId/assign",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "support",
+                "tickets",
+                ":ticketId",
+                "assign"
+              ],
+              "variable": [
+                {
+                  "key": "ticketId",
+                  "value": "{{ticketId}}",
+                  "description": "Path parameter ticketId"
+                }
+              ]
+            },
+            "description": "Assign support ticket to an admin (requires support.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigned_admin_id\": \"507f1f77bcf86cd799439011\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Transition support ticket status (requires support.manage)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/support/tickets/:ticketId/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "support",
+                "tickets",
+                ":ticketId",
+                "status"
+              ],
+              "variable": [
+                {
+                  "key": "ticketId",
+                  "value": "{{ticketId}}",
+                  "description": "Path parameter ticketId"
+                }
+              ]
+            },
+            "description": "Transition support ticket status (requires support.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"open\",\n  \"resolution_note\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reply to a support ticket as admin (requires support.manage)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/support/tickets/:ticketId/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "support",
+                "tickets",
+                ":ticketId",
+                "messages"
+              ],
+              "variable": [
+                {
+                  "key": "ticketId",
+                  "value": "{{ticketId}}",
+                  "description": "Path parameter ticketId"
+                }
+              ]
+            },
+            "description": "Reply to a support ticket as admin (requires support.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"\",\n  \"attachments\": [\n    {\n      \"objectKey\": \"\",\n      \"mimeType\": \"image/jpeg\",\n      \"sizeBytes\": 1,\n      \"originalName\": \"\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List SOS alerts for operations (requires sos.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/sos/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "sos",
+                "alerts"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "triggered",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "List SOS alerts for operations (requires sos.read)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Escalate an SOS alert (requires sos.manage)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/sos/alerts/:alertId/escalate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "sos",
+                "alerts",
+                ":alertId",
+                "escalate"
+              ],
+              "variable": [
+                {
+                  "key": "alertId",
+                  "value": "{{alertId}}",
+                  "description": "Path parameter alertId"
+                }
+              ]
+            },
+            "description": "Escalate an SOS alert (requires sos.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Resolve or mark false alarm on an SOS alert (requires sos.manage)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/sos/alerts/:alertId/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "sos",
+                "alerts",
+                ":alertId",
+                "resolve"
+              ],
+              "variable": [
+                {
+                  "key": "alertId",
+                  "value": "{{alertId}}",
+                  "description": "Path parameter alertId"
+                }
+              ]
+            },
+            "description": "Resolve or mark false alarm on an SOS alert (requires sos.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"resolved\",\n  \"resolution_note\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List cities (requires masterdata.manage)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "cities"
+              ]
+            },
+            "description": "List cities (requires masterdata.manage)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a city (requires masterdata.manage)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "cities"
+              ]
+            },
+            "description": "Create a city (requires masterdata.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update city details (requires masterdata.manage)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities/:cityId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "cities",
+                ":cityId"
+              ],
+              "variable": [
+                {
+                  "key": "cityId",
+                  "value": "{{cityId}}",
+                  "description": "Path parameter cityId"
+                }
+              ]
+            },
+            "description": "Update city details (requires masterdata.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Activate or deactivate a city (requires masterdata.manage)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities/:cityId/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "cities",
+                ":cityId",
+                "status"
+              ],
+              "variable": [
+                {
+                  "key": "cityId",
+                  "value": "{{cityId}}",
+                  "description": "Path parameter cityId"
+                }
+              ]
+            },
+            "description": "Activate or deactivate a city (requires masterdata.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List service areas (requires masterdata.manage)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/service-areas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "service-areas"
+              ]
+            },
+            "description": "List service areas (requires masterdata.manage)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a draft service-area polygon (requires masterdata.manage)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/service-areas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "service-areas"
+              ]
+            },
+            "description": "Create a draft service-area polygon (requires masterdata.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Activate a service area version (requires masterdata.manage)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/service-areas/:areaId/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "service-areas",
+                ":areaId",
+                "activate"
+              ],
+              "variable": [
+                {
+                  "key": "areaId",
+                  "value": "{{areaId}}",
+                  "description": "Path parameter areaId"
+                }
+              ]
+            },
+            "description": "Activate a service area version (requires masterdata.manage)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Retire a service area version (requires masterdata.manage)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/service-areas/:areaId/retire",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "service-areas",
+                ":areaId",
+                "retire"
+              ],
+              "variable": [
+                {
+                  "key": "areaId",
+                  "value": "{{areaId}}",
+                  "description": "Path parameter areaId"
+                }
+              ]
+            },
+            "description": "Retire a service area version (requires masterdata.manage)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get active city config (requires settings.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities/:cityId/config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "cities",
+                ":cityId",
+                "config"
+              ],
+              "variable": [
+                {
+                  "key": "cityId",
+                  "value": "{{cityId}}",
+                  "description": "Path parameter cityId"
+                }
+              ]
+            },
+            "description": "Get active city config (requires settings.read)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create initial city config version (requires settings.manage)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities/:cityId/config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "cities",
+                ":cityId",
+                "config"
+              ],
+              "variable": [
+                {
+                  "key": "cityId",
+                  "value": "{{cityId}}",
+                  "description": "Path parameter cityId"
+                }
+              ]
+            },
+            "description": "Create initial city config version (requires settings.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Publish new city config version (requires settings.manage)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities/:cityId/config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "cities",
+                ":cityId",
+                "config"
+              ],
+              "variable": [
+                {
+                  "key": "cityId",
+                  "value": "{{cityId}}",
+                  "description": "Path parameter cityId"
+                }
+              ]
+            },
+            "description": "Publish new city config version (requires settings.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get global booking settings (requires settings.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/settings/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "settings",
+                "booking"
+              ]
+            },
+            "description": "Get global booking settings (requires settings.read)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update global booking settings (requires settings.manage)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/settings/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "settings",
+                "booking"
+              ]
+            },
+            "description": "Update global booking settings (requires settings.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patch\": {},\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List driver and vehicle document types (requires masterdata.manage)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/document-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "document-types"
+              ],
+              "query": [
+                {
+                  "key": "applies_to",
+                  "value": "driver",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "is_active",
+                  "value": "true",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Returns both active and inactive document types, ordered by `appliesTo`, `sortOrder`, and `code`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a driver or vehicle document type (requires masterdata.manage)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/document-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "document-types"
+              ]
+            },
+            "description": "Adds a new KYC document requirement for either drivers or vehicles. `code` is unique and immutable.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"POLICE_VERIFICATION\",\n  \"name\": \"Police verification certificate\",\n  \"applies_to\": \"driver\",\n  \"is_required\": false,\n  \"has_expiry\": false,\n  \"has_number\": false,\n  \"is_active\": true,\n  \"sort_order\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update a driver or vehicle document type (requires masterdata.manage)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/document-types/:documentTypeId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "document-types",
+                ":documentTypeId"
+              ],
+              "variable": [
+                {
+                  "key": "documentTypeId",
+                  "value": "{{documentTypeId}}",
+                  "description": "Path parameter documentTypeId"
+                }
+              ]
+            },
+            "description": "Updates display name, requirement flags, sort order, or active status. `code` and `applies_to` are locked\nand cannot be changed (sending them returns 422). Set `is_active: false` to hide a document without\ndeleting historical submissions.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"is_required\": true,\n  \"has_expiry\": true,\n  \"has_number\": true,\n  \"is_active\": true,\n  \"sort_order\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List vehicle types and capacity/document config (requires masterdata.manage)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicle-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicle-types"
+              ]
+            },
+            "description": "List vehicle types and capacity/document config (requires masterdata.manage)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a new vehicle type (requires masterdata.manage)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicle-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicle-types"
+              ]
+            },
+            "description": "Creates a dynamic vehicle type (e.g. `AUTO`, `SUV`, `EV_CAR`). Codes must match\n`^[A-Z][A-Z0-9_]{1,23}$` and are unique (duplicate returns 409). Document codes must exist in\n`documentTypes` with `appliesTo: vehicle`. Platform safety rules remain enforced: `BIKE` is locked\nto 1 passenger seat.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"AUTO\",\n  \"name\": \"Auto Rickshaw\",\n  \"default_passenger_seats\": 1,\n  \"max_passenger_seats\": 1,\n  \"required_doc_codes\": [\n    \"\"\n  ],\n  \"optional_doc_codes\": [\n    \"\"\n  ],\n  \"is_active\": false,\n  \"sort_order\": 0,\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update vehicle type configuration (requires masterdata.manage)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicle-types/:code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicle-types",
+                ":code"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": "{{code}}",
+                  "description": "Path parameter code"
+                }
+              ]
+            },
+            "description": "Updates display name, default/max passenger seats, required/optional document type codes, and active\nswitch. Platform safety rules cannot be bypassed: BIKE stays locked to 1 passenger seat.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"default_passenger_seats\": 1,\n  \"max_passenger_seats\": 1,\n  \"required_doc_codes\": [\n    \"\"\n  ],\n  \"optional_doc_codes\": [\n    \"\"\n  ],\n  \"is_active\": true,\n  \"sort_order\": 0,\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Suspend an approved driver (requires drivers.manage)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers/:userId/suspend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "drivers",
+                ":userId",
+                "suspend"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "description": "Path parameter userId"
+                }
+              ]
+            },
+            "description": "Suspend an approved driver (requires drivers.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reactivate a suspended driver (requires drivers.manage)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers/:userId/reactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "drivers",
+                ":userId",
+                "reactivate"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "description": "Path parameter userId"
+                }
+              ]
+            },
+            "description": "Reactivate a suspended driver (requires drivers.manage)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Suspend an approved vehicle (requires drivers.manage)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles/:vehicleId/suspend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicles",
+                ":vehicleId",
+                "suspend"
+              ],
+              "variable": [
+                {
+                  "key": "vehicleId",
+                  "value": "{{vehicleId}}",
+                  "description": "Path parameter vehicleId"
+                }
+              ]
+            },
+            "description": "Suspend an approved vehicle (requires drivers.manage)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reactivate a suspended vehicle (requires drivers.manage)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles/:vehicleId/reactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "vehicles",
+                ":vehicleId",
+                "reactivate"
+              ],
+              "variable": [
+                {
+                  "key": "vehicleId",
+                  "value": "{{vehicleId}}",
+                  "description": "Path parameter vehicleId"
+                }
+              ]
+            },
+            "description": "Reactivate a suspended vehicle (requires drivers.manage)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get permission-aware admin dashboard summary counts (requires dashboard.view)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/dashboard/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "dashboard",
+                "summary"
+              ]
+            },
+            "description": "Returns aggregated counts for each admin section the caller has permission to read, executed concurrently\nin a single request. Any section whose read permission is missing is returned as `null` (fail closed).\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List immutable audit log entries (requires audit.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/audit-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "entity",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "entity_id",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "action",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "actor_id",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "actor_type",
+                  "value": "admin",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Paginated audit trail ordered newest first with optional entity, action, and actor filters.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List rides for operations (requires rides.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/rides",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "rides"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "scheduled",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "city_id",
+                  "value": "507f1f77bcf86cd799439011",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "driver_id",
+                  "value": "507f1f77bcf86cd799439011",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "List rides for operations (requires rides.read)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get operational ride detail (requires rides.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/rides/:rideId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "rides",
+                ":rideId"
+              ],
+              "variable": [
+                {
+                  "key": "rideId",
+                  "value": "{{rideId}}",
+                  "description": "Path parameter rideId"
+                }
+              ]
+            },
+            "description": "Get operational ride detail (requires rides.read)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List bookings for operations (requires bookings.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "ride_id",
+                  "value": "507f1f77bcf86cd799439011",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "passenger_id",
+                  "value": "507f1f77bcf86cd799439011",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "driver_id",
+                  "value": "507f1f77bcf86cd799439011",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "List bookings for operations (requires bookings.read)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get operational booking detail (requires bookings.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/bookings/:bookingId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "bookings",
+                ":bookingId"
+              ],
+              "variable": [
+                {
+                  "key": "bookingId",
+                  "value": "{{bookingId}}",
+                  "description": "Path parameter bookingId"
+                }
+              ]
+            },
+            "description": "Get operational booking detail (requires bookings.read)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Approve or hide a flagged review (requires reviews.moderate)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/reviews/:reviewId/moderate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "reviews",
+                ":reviewId",
+                "moderate"
+              ],
+              "variable": [
+                {
+                  "key": "reviewId",
+                  "value": "{{reviewId}}",
+                  "description": "Path parameter reviewId"
+                }
+              ]
+            },
+            "description": "Approve or hide a flagged review (requires reviews.moderate)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"visible\",\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get full support ticket detail (requires support.read)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/admin/support/tickets/:ticketId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "admin",
+                "support",
+                "tickets",
+                ":ticketId"
+              ],
+              "variable": [
+                {
+                  "key": "ticketId",
+                  "value": "{{ticketId}}",
+                  "description": "Path parameter ticketId"
+                }
+              ]
+            },
+            "description": "Get full support ticket detail (requires support.read)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Maps",
+      "item": [
+        {
+          "name": "Search places in India",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/maps/autocomplete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "maps",
+                "autocomplete"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": false,
+                  "description": "Search text (2 to 200 characters)."
+                },
+                {
+                  "key": "lat",
+                  "value": "-90",
+                  "disabled": true,
+                  "description": "Optional bias latitude (-90 to 90). Must be paired with `lng`."
+                },
+                {
+                  "key": "lng",
+                  "value": "-180",
+                  "disabled": true,
+                  "description": "Optional bias longitude (-180 to 180). Must be paired with `lat`."
+                },
+                {
+                  "key": "radius_m",
+                  "value": "25000",
+                  "disabled": true,
+                  "description": "Bias radius in meters (100 to 50000)."
+                },
+                {
+                  "key": "limit",
+                  "value": "5",
+                  "disabled": true,
+                  "description": "Maximum predictions returned (1 to 10)."
+                },
+                {
+                  "key": "session_token",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional Places billing session token (8 to 128 characters)."
+                }
+              ]
+            },
+            "description": "Server-side proxy for place autocomplete, restricted to India (`IN`). Optionally biased around a\ncoordinate pair (`lat` and `lng` must be sent together). Cached briefly in Redis using hashed keys\nand rounded bias coordinates to reduce provider latency and cost. Limited per authenticated user.\nRoles: passenger, driver.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Resolve a place ID to coordinates and address",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/maps/place/:placeId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "maps",
+                "place",
+                ":placeId"
+              ],
+              "variable": [
+                {
+                  "key": "placeId",
+                  "value": "{{placeId}}",
+                  "description": "Path parameter placeId"
+                }
+              ],
+              "query": [
+                {
+                  "key": "session_token",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional Places billing session token (8 to 128 characters)."
+                }
+              ]
+            },
+            "description": "Resolves a provider place ID on the server and returns authoritative GeoJSON `[longitude, latitude]`\ncoordinates. Cached in Redis for 24 hours. Limited per authenticated user.\nRoles: passenger, driver.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Look up an address for coordinates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/maps/reverse-geocode",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "maps",
+                "reverse-geocode"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "-90",
+                  "disabled": false,
+                  "description": ""
+                },
+                {
+                  "key": "lng",
+                  "value": "-180",
+                  "disabled": false,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Converts latitude/longitude coordinates into a human-readable address on the server. Response returns\ncoordinates in GeoJSON `[longitude, latitude]` order. Cached in Redis by rounded coordinate cell\n(~11 m) while preserving the requested coordinates in the response. Limited per authenticated user.\nRoles: passenger, driver.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rides",
+      "item": [
+        {
+          "name": "Search available rides along a pickup/drop segment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/rides/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "rides",
+                "search"
+              ]
+            },
+            "description": "Returns non-authoritative matching rides with snapped pickup/drop points, integer-paise\nsegment fare quotes, and availability strictly projected from per-segment capacity bins\n(never a global seat counter). Rides without initialized bins or sufficient overlapping-bin\nseats are excluded. Booking re-verifies capacity, fare, and status inside a transaction.\nRoles: passenger.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup\": [\n    1\n  ],\n  \"drop\": [\n    1\n  ],\n  \"departure_at\": \"2030-06-01T10:00:00Z\",\n  \"seats\": 1,\n  \"vehicle_types\": [\n    \"BIKE\"\n  ],\n  \"window_minutes\": 5,\n  \"match_radius_meters\": 100,\n  \"page\": 1,\n  \"limit\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet",
+      "item": [
+        {
+          "name": "Create a Razorpay order for wallet top-up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/wallet/topup/create-order",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "wallet",
+                "topup",
+                "create-order"
+              ]
+            },
+            "description": "Creates an idempotent Razorpay top-up order (`₹10` to `₹50,000` in integer paise) and\npersists a pending `payments` record (`status: created`). Retrying with the same\n`idempotency_key` and parameters returns the existing order (200) without calling Razorpay\nagain. Roles: passenger.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount_paise\": 1000,\n  \"idempotency_key\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verify Razorpay checkout signature and credit wallet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/wallet/topup/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "wallet",
+                "topup",
+                "verify"
+              ]
+            },
+            "description": "Verifies the Razorpay checkout HMAC-SHA256 signature (`order_id|payment_id`) in constant\ntime and atomically marks the payment `captured` and credits the passenger wallet once\nusing a shared idempotency key (`topup:<paymentId>`) with webhook processing.\nRoles: passenger.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpay_order_id\": \"\",\n  \"razorpay_payment_id\": \"\",\n  \"razorpay_signature\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "Razorpay webhook receiver",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/payments/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "payments",
+                "webhook"
+              ]
+            },
+            "description": "Public gateway endpoint. Verifies `X-Razorpay-Signature` against the exact raw JSON body\nusing HMAC-SHA256 in constant time, deduplicates by `(provider, eventId)`, safely handles\nout-of-order deliveries, credits passenger wallets idempotently via `topup:<paymentId>`,\nand persists transactional outbox events.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "Generate an immutable booking fare quote and wallet precondition",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/bookings/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "bookings",
+                "quote"
+              ]
+            },
+            "description": "Computes and persists an append-only fare quote (valid for 5 minutes) using E02 route\nmatching, E03 exact integer-paise pricing, E04/E05 segment capacity, and F01 wallet\nbalance check. Returns exact wallet shortfall so passengers can top up before booking.\nDoes not reserve seats or hold funds. Roles: passenger.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ride_id\": \"507f1f77bcf86cd799439011\",\n  \"pickup\": {\n    \"address\": \"\",\n    \"location\": [\n      1\n    ]\n  },\n  \"drop\": {\n    \"address\": \"\",\n    \"location\": [\n      1\n    ]\n  },\n  \"seats\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List my bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Lists bookings belonging to the signed-in passenger. Roles: passenger.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a booking atomically from a valid quote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "bookings"
+              ]
+            },
+            "description": "In a single MongoDB transaction, re-checks ride status and `routeVersion`, reserves\noverlapping segment capacity bins (E05), places the passenger wallet hold (F02), confirms\ncapacity immediately for `instant` rides (or sets expiry for `awaiting_driver`), and\npersists the booking. Any failure rolls back every earlier step. Roles: passenger.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quote_id\": \"507f1f77bcf86cd799439011\",\n  \"idempotency_key\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one of my bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/bookings/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "bookings",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}",
+                  "description": "Path parameter id"
+                }
+              ]
+            },
+            "description": "Returns a single booking owned by the signed-in passenger. Another user returns 404. Roles: passenger.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancel my booking",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/bookings/:id/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "bookings",
+                ":id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}",
+                  "description": "Path parameter id"
+                }
+              ]
+            },
+            "description": "Cancels a `pending`, `awaiting_driver`, or `confirmed` booking belonging to the signed-in\npassenger, releases segment capacity, applies the configured time-window cancellation\npolicy (`>= 60 min` free, `15–59 min` 10%, `< 15 min` 25% fee settled from held wallet\nfunds with remainder released), and emits `booking.cancelled_by_passenger`. Roles: passenger.\n",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Issue or rotate the 6-digit pickup verification OTP",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/bookings/:id/pickup-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "bookings",
+                ":id",
+                "pickup-otp"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}",
+                  "description": "Path parameter id"
+                }
+              ]
+            },
+            "description": "Generates a CSPRNG 6-digit pickup OTP bound via HMAC-SHA256 to the booking and passenger,\nresets the attempt counter (with 30-second rotation cooldown), and returns the code once\nto the owning passenger. Roles: passenger.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get latest live driver location for an active booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/bookings/:id/tracking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "bookings",
+                ":id",
+                "tracking"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{id}}",
+                  "description": "Path parameter id"
+                }
+              ]
+            },
+            "description": "Returns the latest sanitized driver coordinates and age from Redis (`ride:{rideId}:loc`)\nonly for the owning passenger of a `confirmed` or `picked_up` booking. Returns 404 on\nanother passenger's booking (no IDOR) and 409 once the booking is no longer trackable.\nRoles: passenger.\n",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reviews",
+      "item": [
+        {
+          "name": "Submit a review for a completed booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "reviews"
+              ]
+            },
+            "description": "Allows either the passenger or driver of a completed booking to submit one review within 7 days. Spam links, contact info, and abusive language are auto-flagged for moderation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"booking_id\": \"507f1f77bcf86cd799439011\",\n  \"rating\": 1,\n  \"comment\": \"\",\n  \"tags\": [\n    \"polite\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List visible reviews for a user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/users/:userId/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "users",
+                ":userId",
+                "reviews"
+              ],
+              "variable": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "description": "Path parameter userId"
+                }
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Returns bounded paginated public reviews (moderationStatus=visible only). Private reviewer and booking identifiers are omitted.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Support",
+      "item": [
+        {
+          "name": "List caller's support tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/support/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "support",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "description": "List caller's support tickets",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a support ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/support/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "support",
+                "tickets"
+              ]
+            },
+            "description": "Create a support ticket",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"booking\",\n  \"subject\": \"\",\n  \"description\": \"\",\n  \"booking_id\": \"507f1f77bcf86cd799439011\",\n  \"ride_id\": \"507f1f77bcf86cd799439011\",\n  \"attachments\": [\n    {\n      \"objectKey\": \"\",\n      \"mimeType\": \"image/jpeg\",\n      \"sizeBytes\": 1,\n      \"originalName\": \"\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get one support ticket owned by caller",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/support/tickets/:ticketId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "support",
+                "tickets",
+                ":ticketId"
+              ],
+              "variable": [
+                {
+                  "key": "ticketId",
+                  "value": "{{ticketId}}",
+                  "description": "Path parameter ticketId"
+                }
+              ]
+            },
+            "description": "Get one support ticket owned by caller",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add a reply to caller's support ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/support/tickets/:ticketId/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "support",
+                "tickets",
+                ":ticketId",
+                "messages"
+              ],
+              "variable": [
+                {
+                  "key": "ticketId",
+                  "value": "{{ticketId}}",
+                  "description": "Path parameter ticketId"
+                }
+              ]
+            },
+            "description": "Add a reply to caller's support ticket",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"\",\n  \"attachments\": [\n    {\n      \"objectKey\": \"\",\n      \"mimeType\": \"image/jpeg\",\n      \"sizeBytes\": 1,\n      \"originalName\": \"\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List caller's recent SOS alerts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/sos/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "sos",
+                "alerts"
+              ]
+            },
+            "description": "List caller's recent SOS alerts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Trigger an emergency SOS alert",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/sos/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "sos",
+                "alerts"
+              ]
+            },
+            "description": "Persists alert immediately before dispatching independent emergency contact and operations alerts.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lat\": -90,\n  \"lng\": -180,\n  \"booking_id\": \"507f1f77bcf86cd799439011\",\n  \"ride_id\": \"507f1f77bcf86cd799439011\",\n  \"note\": \"\",\n  \"emergency_contacts\": [\n    {\n      \"name\": \"\",\n      \"phone\": \"\",\n      \"email\": \"user@example.com\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

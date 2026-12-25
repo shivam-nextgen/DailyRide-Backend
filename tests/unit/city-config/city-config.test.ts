@@ -20,8 +20,15 @@ import { CityConfigModel } from '../../../src/modules/city-config/city-config.mo
 const valid = (): CityConfigValues => defaultCityConfigValues('IN');
 const withChange = (change: object): unknown => ({ ...valid(), ...change });
 const accepts = (value: unknown): boolean => cityConfigValuesSchema.safeParse(value).success;
-const vehicles = (CAR: object, BIKE: object = valid().vehicles.BIKE) => ({ BIKE, CAR });
-const car = (change: object) => ({ ...valid().vehicles.CAR, ...change });
+const vehicles = (
+  CAR: object,
+  BIKE: object = valid().vehicles['BIKE'] ?? {
+    enabled: false,
+    minPricePerKmPaise: null,
+    maxPricePerKmPaise: null,
+  },
+) => ({ BIKE, CAR });
+const car = (change: object) => ({ ...valid().vehicles['CAR'], ...change });
 
 describe('default values for a new city', () => {
   it('start from the confirmed business values: 5% commission and a 20 rupee minimum fare', () => {
@@ -130,11 +137,14 @@ describe('validation of a full configuration', () => {
       expect(accepts(withChange({ currency }))).toBe(false);
   });
 
-  it('needs both vehicle types and no others', () => {
-    expect(accepts(withChange({ vehicles: { CAR: valid().vehicles.CAR } }))).toBe(false);
+  it('requires at least one valid uppercase vehicle type code', () => {
+    expect(accepts(withChange({ vehicles: {} }))).toBe(false);
     expect(
-      accepts(withChange({ vehicles: { ...valid().vehicles, TRUCK: valid().vehicles.CAR } })),
+      accepts(withChange({ vehicles: { 'bad-code': valid().vehicles['CAR'] } })),
     ).toBe(false);
+    expect(
+      accepts(withChange({ vehicles: { ...valid().vehicles, AUTO: valid().vehicles['CAR'] } })),
+    ).toBe(true);
   });
 
   it('accepts a complete fare band, or none, but not half of one', () => {
@@ -246,7 +256,7 @@ describe('patches', () => {
     ['empty', {}],
     ['empty vehicles', { vehicles: {} }],
     ['an unknown field', { comission: 6 }],
-    ['an unknown vehicle', { vehicles: { TRUCK: { enabled: true } } }],
+    ['an invalid vehicle code', { vehicles: { 'bad-code': { enabled: true } } }],
     ['an unknown vehicle field', { vehicles: { CAR: { seats: 4 } } }],
   ])('rejects a patch that is %s', (_label, patch) => {
     expect(cityConfigPatchSchema.safeParse(patch).success).toBe(false);

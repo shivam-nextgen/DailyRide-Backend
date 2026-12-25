@@ -428,4 +428,28 @@ export const INDEX_MIGRATIONS: readonly IndexMigration[] = [
       index('supportTickets', 'assignedAdminId_status', { assignedAdminId: asc, status: asc }),
     ],
   },
+  {
+    version: 19,
+    description: 'Vehicles: allow at most one Bike and one Car per driver',
+    create: [
+      index(
+        'vehicles',
+        'driverId_vehicleTypeCode_unique',
+        { driverId: asc, vehicleTypeCode: asc },
+        unique,
+      ),
+    ],
+  },
+  {
+    version: 20,
+    description:
+      'Wallets: separate passenger spending wallet and driver earnings wallet per account',
+    create: [index('wallets', 'userId_ownerRole_unique', { userId: asc, ownerRole: asc }, unique)],
+    drop: [{ collection: 'wallets', name: 'userId_unique' }],
+  },
+  {
+    version: 21,
+    description: 'Driver payout accounts: one saved bank/UPI payout destination per driver',
+    create: [index('driverPayoutAccounts', 'driverId_unique', { driverId: asc }, unique)],
+  },
 ];

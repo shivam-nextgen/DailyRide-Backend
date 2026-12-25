@@ -70,9 +70,11 @@ export async function loadAdminAccess(adminId: string): Promise<AdminAccess | nu
   if (!isObjectIdString(adminId)) return null;
   const admin = await AdminModel.findOne({ _id: adminId, isActive: true }).lean();
   if (!admin) return null;
-  const role = await RoleModel.findById(admin.roleId).lean();
+  const [role, rows] = await Promise.all([
+    RoleModel.findById(admin.roleId).lean(),
+    RolePermissionModel.find({ roleId: admin.roleId }).select('permissionKey').lean(),
+  ]);
   if (!role) return null;
-  const rows = await RolePermissionModel.find({ roleId: role._id }).select('permissionKey').lean();
   return {
     principal: {
       kind: 'admin',

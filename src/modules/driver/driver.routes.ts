@@ -5,9 +5,11 @@ import { requireUserRole } from '../../middlewares/authorize.js';
 import { validate } from '../../middlewares/validate.js';
 import { successBody } from '../../utils/response.js';
 import type { DriverService } from './driver.service.js';
+import type { OnboardingSummaryService } from './onboarding-summary.service.js';
 
 export interface DriverRouterDependencies {
   driver: DriverService;
+  onboarding?: OnboardingSummaryService;
   /** Requires a valid access token and sets `req.auth`. */
   authenticate: RequestHandler;
 }
@@ -25,7 +27,11 @@ function currentUserId(auth: Express.Request['auth']): string {
  * Driver endpoints. Only the driver app's accounts get through (`requireUserRole('driver')`), and every call
  * is about the owner of the access token: there is no driver id in any path or body.
  */
-export function createDriverRouter({ driver, authenticate }: DriverRouterDependencies): Router {
+export function createDriverRouter({
+  driver,
+  onboarding,
+  authenticate,
+}: DriverRouterDependencies): Router {
   const router = Router();
   const driversOnly = requireUserRole('driver');
 
@@ -48,6 +54,13 @@ export function createDriverRouter({ driver, authenticate }: DriverRouterDepende
       .json(successBody(await driver.getVerificationStatus(currentUserId(req.auth)), 'OK'));
   });
 
+  router.get('/driver/onboarding/summary', authenticate, driversOnly, async (req, res) => {
+    if (!onboarding) {
+      throw new AppError('SERVICE_UNAVAILABLE', 'Onboarding summary is not configured.');
+    }
+    res.status(200).json(successBody(await onboarding.getSummary(currentUserId(req.auth)), 'OK'));
+  });
+
   return router;
 }
 
@@ -62,6 +75,9 @@ export function inertDriverDependencies(): DriverRouterDependencies {
       getProfile: unavailable,
       getVerificationStatus: unavailable,
       transitionKycStatus: unavailable,
+    },
+    onboarding: {
+      getSummary: unavailable,
     },
     authenticate: (_req, _res, next) => {
       next(new Error('Inert driver dependencies cannot handle requests'));

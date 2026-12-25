@@ -73,6 +73,18 @@ export function createRideBodySchema(clock: Clock = systemClock) {
         .min(0, 'Detour limit cannot be negative')
         .max(50_000, 'Detour limit exceeds allowed ceiling')
         .default(0),
+      pickup_radius_meters: z
+        .number()
+        .int('Pickup radius must be a whole number of meters')
+        .min(100, 'Pickup radius must be at least 100 meters')
+        .max(10_000, 'Pickup radius exceeds allowed ceiling')
+        .optional(),
+      drop_radius_meters: z
+        .number()
+        .int('Drop radius must be a whole number of meters')
+        .min(100, 'Drop radius must be at least 100 meters')
+        .max(10_000, 'Drop radius exceeds allowed ceiling')
+        .optional(),
       rules: z.array(plainText(120, 'Rule')).max(10).default([]),
     })
     .strict();
@@ -124,6 +136,18 @@ export function updateRideBodySchema(clock: Clock = systemClock) {
         .min(0, 'Detour limit cannot be negative')
         .max(50_000, 'Detour limit exceeds allowed ceiling')
         .optional(),
+      pickup_radius_meters: z
+        .number()
+        .int('Pickup radius must be a whole number of meters')
+        .min(100, 'Pickup radius must be at least 100 meters')
+        .max(10_000, 'Pickup radius exceeds allowed ceiling')
+        .optional(),
+      drop_radius_meters: z
+        .number()
+        .int('Drop radius must be a whole number of meters')
+        .min(100, 'Drop radius must be at least 100 meters')
+        .max(10_000, 'Drop radius exceeds allowed ceiling')
+        .optional(),
       rules: z.array(plainText(120, 'Rule')).max(10).optional(),
     })
     .strict()
@@ -150,8 +174,8 @@ export const searchRidesBodySchema = z
     pickup: lngLatSchema,
     drop: lngLatSchema,
     departure_at: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
-    seats: z.number().int().min(1).max(8).default(1),
-    vehicle_types: z.array(VehicleTypeCode.schema).min(1).max(2).optional(),
+    seats: z.number().int().min(1).max(MAX_PASSENGER_SEATS_ANY_TYPE).default(1),
+    vehicle_types: z.array(VehicleTypeCode.schema).min(1).max(20).optional(),
     window_minutes: z.number().int().min(5).max(240).optional(),
     match_radius_meters: z.number().int().min(100).max(10_000).optional(),
     page: z.number().int().min(1).max(5).default(1),

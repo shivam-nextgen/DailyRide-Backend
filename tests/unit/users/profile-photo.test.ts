@@ -7,7 +7,10 @@ import {
 } from '../../../src/modules/users/profile.service.js';
 import { UserModel, type UserDocument } from '../../../src/modules/users/user.model.js';
 import type { MalwareScanner } from '../../../src/services/malware-scan.js';
-import { FakeObjectStorage } from '../../../src/services/storage/index.js';
+import {
+  buildUserStorageFolder,
+  FakeObjectStorage,
+} from '../../../src/services/storage/index.js';
 import { fixedClock } from '../../../src/utils/date.js';
 
 const PNG_BYTES = Buffer.from([
@@ -47,7 +50,13 @@ describe('profile photo upload in ProfileService', () => {
     jest.restoreAllMocks();
   });
 
-  function mockAccountLookup(doc: { role: string; status: string; profilePhotoKey?: string }) {
+  function mockAccountLookup(doc: {
+    role: string;
+    status: string;
+    mobile?: string;
+    name?: string;
+    profilePhotoKey?: string;
+  }) {
     return jest.spyOn(UserModel, 'findById').mockReturnValue({
       select: jest.fn().mockReturnValue({
         lean: jest.fn<() => Promise<typeof doc | null>>().mockResolvedValue(doc),
@@ -68,7 +77,12 @@ describe('profile photo upload in ProfileService', () => {
   ])('uploads a valid %s photo to private storage and returns a signed URL', async (ext, bytes) => {
     const userId = new Types.ObjectId().toHexString();
     let capturedKey = '';
-    mockAccountLookup({ role: 'passenger', status: 'active' });
+    mockAccountLookup({
+      role: 'passenger',
+      status: 'active',
+      mobile: '+919876543210',
+      name: 'Asha Patel',
+    });
     jest.spyOn(UserModel, 'findOneAndUpdate').mockImplementation((_filter, update) => {
       const setObj = (update as { $set?: { profilePhotoKey?: string } }).$set ?? {};
       capturedKey = setObj.profilePhotoKey ?? '';
@@ -84,17 +98,22 @@ describe('profile photo upload in ProfileService', () => {
     const service = createProfileService({ clock, storage, signedUrlTtlSeconds: 300 });
     const result = await service.update(userId, {}, bytes);
 
-    expect(capturedKey).toMatch(new RegExp(`^profilePic/${userId}/[0-9a-f-]+\\.${ext}$`));
+    expect(capturedKey).toMatch(new RegExp(`^98765_Asha/profilePic/[0-9a-f-]+\\.${ext}$`));
     expect(storage.keys()).toEqual([capturedKey]);
     expect(result.profilePhotoUrl).toContain(capturedKey);
   });
 
   it('deletes the previous photo key after successfully replacing the photo', async () => {
     const userId = new Types.ObjectId().toHexString();
-    const oldKey = `profilePic/${userId}/old-photo.png`;
+    const oldKey = '98765_Ravi/profilePic/old-photo.png';
     await storage.put({ key: oldKey, body: PNG_BYTES, contentType: 'image/png' });
 
-    mockAccountLookup({ role: 'driver', status: 'active', profilePhotoKey: oldKey });
+    mockAccountLookup({
+      role: 'driver',
+      status: 'active',
+      mobile: '+919876543210',
+      profilePhotoKey: oldKey,
+    });
     let capturedKey = '';
     jest.spyOn(UserModel, 'findOneAndUpdate').mockImplementation((_filter, update) => {
       const setObj = (update as { $set?: { profilePhotoKey?: string } }).$set ?? {};
@@ -202,5 +221,13 @@ describe('profile photo upload in ProfileService', () => {
 
     const result = await service.update(userId, { name: 'Asha' });
     expect(result.profilePhotoUrl).toBeNull();
+  });
+
+  it('builds safe per-user storage folders as <first5mobile>_<firstName>', () => {
+    expect(buildUserStorageFolder('+919876543210', 'Asha Patel')).toBe('98765_Asha');
+    expect(buildUserStorageFolder('+917265876203', '  Dharmit   Shah ')).toBe('72658_Dharmit');
+    expect(buildUserStorageFolder('+919876543210', 'આશા પટેલ')).toBe('98765_user');
+    expect(buildUserStorageFolder('+919876543210', undefined)).toBe('98765_user');
+    expect(buildUserStorageFolder('+919876543210', "Ann-Marie O'Neil")).toBe('98765_AnnMarie');
   });
 });

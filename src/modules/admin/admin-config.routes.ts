@@ -43,6 +43,30 @@ import {
   listServiceAreasSchema,
 } from '../service-areas/service-area.validation.js';
 import {
+  createDocumentType,
+  createDocumentTypeSchema,
+  listAdminDocumentTypes,
+  listAdminDocumentTypesQuerySchema,
+  updateDocumentType,
+  updateDocumentTypeSchema,
+  type AdminDocumentTypeDto,
+  type CreateDocumentTypeInput,
+  type ListAdminDocumentTypesQuery,
+  type UpdateDocumentTypeInput,
+} from '../driver/document-type.service.js';
+import {
+  createVehicleType,
+  createVehicleTypeSchema,
+  listAdminVehicleTypes,
+  updateVehicleTypeConfig,
+  updateVehicleTypeConfigSchema,
+  vehicleTypeCodeParamsSchema,
+  type AdminVehicleTypeDto,
+  type CreateVehicleTypeInput,
+  type UpdateVehicleTypeConfigInput,
+} from '../vehicles/vehicle-type.service.js';
+import type { VehicleTypeCode } from '../../types/enums.js';
+import {
   bookingSettingsPatchSchema,
   createBookingSettingsService,
   type BookingSettings,
@@ -68,6 +92,18 @@ export interface AdminConfigService {
     patch: BookingSettingsPatch;
     reason: string;
   }): Promise<BookingSettings>;
+  listDocumentTypes(query: ListAdminDocumentTypesQuery): Promise<AdminDocumentTypeDto[]>;
+  createDocumentType(input: CreateDocumentTypeInput): Promise<AdminDocumentTypeDto>;
+  updateDocumentType(
+    documentTypeId: string,
+    input: UpdateDocumentTypeInput,
+  ): Promise<AdminDocumentTypeDto>;
+  listVehicleTypes(): Promise<AdminVehicleTypeDto[]>;
+  createVehicleType(input: CreateVehicleTypeInput): Promise<AdminVehicleTypeDto>;
+  updateVehicleType(
+    code: VehicleTypeCode,
+    input: UpdateVehicleTypeConfigInput,
+  ): Promise<AdminVehicleTypeDto>;
 }
 
 export function createDefaultAdminConfigService(): AdminConfigService {
@@ -86,6 +122,12 @@ export function createDefaultAdminConfigService(): AdminConfigService {
     publishCityConfig: (cityId, input) => publishCityConfig(cityId, input),
     getBookingSettings: () => bookingSettings.get(),
     updateBookingSettings: (input) => bookingSettings.update(input),
+    listDocumentTypes: (query) => listAdminDocumentTypes(query),
+    createDocumentType: (input) => createDocumentType(input),
+    updateDocumentType: (documentTypeId, input) => updateDocumentType(documentTypeId, input),
+    listVehicleTypes: () => listAdminVehicleTypes(),
+    createVehicleType: (input) => createVehicleType(input),
+    updateVehicleType: (code, input) => updateVehicleTypeConfig(code, input),
   };
 }
 
@@ -96,6 +138,7 @@ export interface AdminConfigRouterDependencies {
 
 const cityParamsSchema = z.object({ cityId: idSchema<'City'>() });
 const areaParamsSchema = z.object({ areaId: idSchema<'ServiceArea'>() });
+const documentTypeParamsSchema = z.object({ documentTypeId: idSchema<'DocumentType'>() });
 const setCityStatusBodySchema = z.object({ status: ActivationStatus.schema }).strict();
 
 const initialCityConfigBodySchema = z
@@ -304,6 +347,85 @@ export function createAdminConfigRouter({
     },
   );
 
+  // --- Document types (driver & vehicle KYC requirements) ---
+  router.get(
+    '/admin/document-types',
+    authenticateAdmin,
+    actorContext,
+    canMasterdata,
+    validate({ query: listAdminDocumentTypesQuerySchema }),
+    async (req, res) => {
+      const query = req.query as unknown as ListAdminDocumentTypesQuery;
+      const data = await config.listDocumentTypes(query);
+      res.status(200).json(successBody(data, 'OK'));
+    },
+  );
+
+  router.post(
+    '/admin/document-types',
+    authenticateAdmin,
+    actorContext,
+    canMasterdata,
+    validate({ body: createDocumentTypeSchema }),
+    async (req, res) => {
+      const docType = await config.createDocumentType(req.body as CreateDocumentTypeInput);
+      res.status(201).json(successBody(docType, 'Document type created'));
+    },
+  );
+
+  router.put(
+    '/admin/document-types/:documentTypeId',
+    authenticateAdmin,
+    actorContext,
+    canMasterdata,
+    validate({ params: documentTypeParamsSchema, body: updateDocumentTypeSchema }),
+    async (req, res) => {
+      const { documentTypeId } = req.params as { documentTypeId: string };
+      const docType = await config.updateDocumentType(
+        documentTypeId,
+        req.body as UpdateDocumentTypeInput,
+      );
+      res.status(200).json(successBody(docType, 'Document type updated'));
+    },
+  );
+
+  // --- Vehicle types (capacity & document requirements) ---
+  router.get(
+    '/admin/vehicle-types',
+    authenticateAdmin,
+    actorContext,
+    canMasterdata,
+    async (_req, res) => {
+      const data = await config.listVehicleTypes();
+      res.status(200).json(successBody(data, 'OK'));
+    },
+  );
+
+  router.post(
+    '/admin/vehicle-types',
+    authenticateAdmin,
+    actorContext,
+    canMasterdata,
+    validate({ body: createVehicleTypeSchema }),
+    async (req, res) => {
+      const data = await config.createVehicleType(req.body as CreateVehicleTypeInput);
+      res.status(201).json(successBody(data, 'Vehicle type created'));
+    },
+  );
+
+  router.put(
+    '/admin/vehicle-types/:code',
+    authenticateAdmin,
+    actorContext,
+    canMasterdata,
+    validate({ params: vehicleTypeCodeParamsSchema, body: updateVehicleTypeConfigSchema }),
+    async (req, res) => {
+      const { code } = req.params as { code: VehicleTypeCode };
+      const data = await config.updateVehicleType(code, req.body as UpdateVehicleTypeConfigInput);
+      res.status(200).json(successBody(data, 'Vehicle type updated'));
+    },
+  );
+
   return router;
 }
 
@@ -327,6 +449,12 @@ export function inertAdminConfigDependencies(): AdminConfigRouterDependencies {
       publishCityConfig: unavailable,
       getBookingSettings: unavailable,
       updateBookingSettings: unavailable,
+      listDocumentTypes: unavailable,
+      createDocumentType: unavailable,
+      updateDocumentType: unavailable,
+      listVehicleTypes: unavailable,
+      createVehicleType: unavailable,
+      updateVehicleType: unavailable,
     },
     authenticateAdmin: (_req, _res, next) => {
       next(new Error('Inert admin config dependencies cannot handle requests'));

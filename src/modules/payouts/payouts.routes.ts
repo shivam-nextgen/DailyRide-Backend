@@ -3,11 +3,17 @@ import { AppError } from '../../errors/app-error.js';
 import { requireUserRole } from '../../middlewares/authorize.js';
 import { validate } from '../../middlewares/validate.js';
 import { successBody } from '../../utils/response.js';
+import {
+  upsertPayoutAccountSchema,
+  type PayoutAccountService,
+  type UpsertPayoutAccountInput,
+} from './payout-account.service.js';
 import type { PayoutService } from './payout.service.js';
 import { requestPayoutBodySchema, type RequestPayoutBody } from './payouts.validation.js';
 
 export interface PayoutsRouterDependencies {
   payouts: PayoutService;
+  payoutAccounts?: PayoutAccountService;
   authenticate: RequestHandler;
 }
 
@@ -16,7 +22,11 @@ function currentUserId(auth: Express.Request['auth']): string {
   return auth.userId;
 }
 
-export function createPayoutsRouter({ payouts, authenticate }: PayoutsRouterDependencies): Router {
+export function createPayoutsRouter({
+  payouts,
+  payoutAccounts,
+  authenticate,
+}: PayoutsRouterDependencies): Router {
   const router = Router();
   const driversOnly = requireUserRole('driver');
 
@@ -46,6 +56,31 @@ export function createPayoutsRouter({ payouts, authenticate }: PayoutsRouterDepe
     },
   );
 
+  router.get('/driver/payout-account', authenticate, driversOnly, async (req, res) => {
+    if (!payoutAccounts) {
+      throw new AppError('SERVICE_UNAVAILABLE', 'Payout accounts are not configured.');
+    }
+    const account = await payoutAccounts.get(currentUserId(req.auth));
+    res.status(200).json(successBody(account, 'OK'));
+  });
+
+  router.put(
+    '/driver/payout-account',
+    authenticate,
+    driversOnly,
+    validate({ body: upsertPayoutAccountSchema }),
+    async (req, res) => {
+      if (!payoutAccounts) {
+        throw new AppError('SERVICE_UNAVAILABLE', 'Payout accounts are not configured.');
+      }
+      const account = await payoutAccounts.upsert(
+        currentUserId(req.auth),
+        req.body as UpsertPayoutAccountInput,
+      );
+      res.status(200).json(successBody(account, 'Payout account saved'));
+    },
+  );
+
   return router;
 }
 
@@ -61,6 +96,10 @@ export function inertPayoutsDependencies(): PayoutsRouterDependencies {
       approveAndInitiatePayout: unavailable,
       rejectPayout: unavailable,
       handlePayoutWebhook: unavailable,
+    },
+    payoutAccounts: {
+      get: unavailable,
+      upsert: unavailable,
     },
     authenticate: (_req, _res, next) => {
       next(new Error('Inert payouts dependencies cannot handle requests'));

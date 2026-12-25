@@ -15,7 +15,11 @@ import { InMemoryRateLimiter, type RateLimiter } from '../../services/rate-limit
 import { idSchema } from '../../types/ids.js';
 import { successBody } from '../../utils/response.js';
 import { uploadDocumentFieldsSchema, type UploadDocumentFields } from './document.validation.js';
-import { MAX_DOCUMENT_BYTES, type DocumentService } from './document.service.js';
+import {
+  MAX_DOCUMENT_BYTES,
+  type DocumentCorrectionInput,
+  type DocumentService,
+} from './document.service.js';
 
 export interface DriverDocumentsRouterDependencies {
   documents: DocumentService;
@@ -26,12 +30,34 @@ export interface DriverDocumentsRouterDependencies {
   uploadsPerHour: number;
 }
 
-const FILE_FIELDS = ['file_front', 'file_back'] as const;
+const FILE_FIELDS = ['file_front', 'file_back', 'file_side', 'file_interior'] as const;
 
 const typesQuerySchema = z
   .object({ applies_to: z.enum(['driver', 'vehicle']).default('driver') })
   .strict();
 const vehicleParamsSchema = z.object({ vehicleId: idSchema<'Vehicle'>() });
+const documentParamsSchema = z.object({ documentId: idSchema<'DriverDocument'>() });
+const correctionBodySchema = z
+  .object({
+    holder_name: z.string().trim().min(1).max(100).optional(),
+    owner_name: z.string().trim().min(1).max(100).optional(),
+    dob: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD')
+      .optional(),
+    expiry_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD')
+      .optional(),
+    plate_number: z.string().trim().min(4).max(20).optional(),
+    manufacturer: z.string().trim().min(1).max(50).optional(),
+    model: z.string().trim().min(1).max(50).optional(),
+    document_number: z.string().trim().min(1).max(40).optional(),
+  })
+  .strict()
+  .refine((body) => Object.values(body).some((value) => value !== undefined), {
+    message: 'Send at least one field to correct',
+  });
 
 /** Two files plus room for the text fields and the multipart framing. Nothing larger is read. */
 const MAX_REQUEST_BYTES = FILE_FIELDS.length * MAX_DOCUMENT_BYTES + 64 * 1024;
@@ -59,7 +85,7 @@ const parser = multer({
     fields: 5,
     fieldSize: 512,
     fieldNameSize: 50,
-    parts: FILE_FIELDS.length + 5,
+    parts: FILE_FIELDS.length + 6,
     headerPairs: 30,
   },
 }).fields(FILE_FIELDS.map((name) => ({ name, maxCount: 1 })));
@@ -166,6 +192,8 @@ export function createDriverDocumentsRouter({
       fields: req.body as UploadDocumentFields,
       front: front.buffer,
       back: files.file_back?.[0]?.buffer,
+      side: files.file_side?.[0]?.buffer,
+      interior: files.file_interior?.[0]?.buffer,
       vehicleId: req.params['vehicleId'] as string | undefined,
     });
     res
@@ -203,6 +231,21 @@ export function createDriverDocumentsRouter({
     validate({ body: fieldsSchema }),
     handleUpload,
   );
+
+  router.put(
+    '/driver/documents/:documentId/correction',
+    authenticate,
+    driversOnly,
+    validate({ params: documentParamsSchema, body: correctionBodySchema }),
+    async (req, res) => {
+      const result = await documents.saveCorrection(
+        currentUserId(req.auth),
+        req.params['documentId'] as string,
+        req.body as DocumentCorrectionInput,
+      );
+      res.status(200).json(successBody(result, 'Document correction saved for review'));
+    },
+  );
   return router;
 }
 
@@ -212,7 +255,12 @@ export function inertDriverDocumentsDependencies(): DriverDocumentsRouterDepende
     throw new Error('Inert document dependencies cannot handle requests');
   };
   return {
-    documents: { listTypes: unavailable, upload: unavailable, list: unavailable },
+    documents: {
+      listTypes: unavailable,
+      upload: unavailable,
+      list: unavailable,
+      saveCorrection: unavailable,
+    },
     authenticate: (_req, _res, next) => {
       next(new Error('Inert document dependencies cannot handle requests'));
     },

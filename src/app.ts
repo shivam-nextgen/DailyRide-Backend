@@ -59,7 +59,9 @@ import {
   type TrackingAuthService,
 } from './modules/tracking/tracking-auth.service.js';
 import { createTopupService, type TopupService } from './modules/payments/topup.service.js';
+import { createPayoutAccountService } from './modules/payouts/payout-account.service.js';
 import { createPayoutService, type PayoutService } from './modules/payouts/payout.service.js';
+import { createOnboardingSummaryService } from './modules/driver/onboarding-summary.service.js';
 import {
   createReviewService as createRideReviewService,
   type ReviewService as RideReviewService,
@@ -214,7 +216,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   // Security baseline: headers, CORS allowlist, rate limit, then body parsing with a size cap.
   // Raw-body webhook route (Razorpay, F04) MUST be mounted before express.json().
-  app.use(createHelmet());
+  app.use(createHelmet({ upgradeInsecureRequests: env.NODE_ENV === 'production' }));
   app.use(createCors(env.CORS_ALLOWED_ORIGINS));
   app.use(createRateLimiter({ windowMs: env.RATE_LIMIT_WINDOW_MS, limit: env.RATE_LIMIT_MAX }));
   app.use(
@@ -391,6 +393,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const payoutGateway = options.payoutGateway ?? new FakeRazorpayXProvider();
   const payoutService =
     options.payoutService ?? createPayoutService({ wallet: walletService, gateway: payoutGateway });
+  const payoutAccountService = createPayoutAccountService({ encryptionKey });
+  const onboardingSummaryService = createOnboardingSummaryService({
+    payoutAccounts: payoutAccountService,
+  });
   const trackingAuthService =
     options.trackingAuthService ??
     createTrackingAuthService({ hotStore: createRedisLocationStore(() => getRedis()) });
@@ -417,10 +423,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
       users: {
         profile: profileService,
         authenticate,
+        signAccessToken: (claims) => accessTokens.sign(claims),
         limiter,
         uploadsPerHour: env.DOCUMENT_UPLOAD_LIMIT_PER_HOUR,
       },
-      driver: { driver: driverService, authenticate },
+      driver: { driver: driverService, onboarding: onboardingSummaryService, authenticate },
       vehicles: { vehicles: vehicleService, authenticate },
       maps: {
         maps: mapsService,
@@ -446,7 +453,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
         trackingAuth: trackingAuthService,
         authenticate,
       },
-      payouts: { payouts: payoutService, authenticate },
+      payouts: {
+        payouts: payoutService,
+        payoutAccounts: payoutAccountService,
+        authenticate,
+      },
       reviews: { reviews: rideReviewService, authenticate },
       support: { support: supportTicketService, authenticate, authenticateAdmin },
       sos: { sos: sosService, authenticate, authenticateAdmin },

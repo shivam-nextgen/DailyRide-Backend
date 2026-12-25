@@ -2,6 +2,7 @@ import { Types, type ClientSession } from 'mongoose';
 import { getLogger } from '../../config/logger.js';
 import { inTransaction } from '../../database/transaction.js';
 import { AppError } from '../../errors/app-error.js';
+import type { OcrExtractedFields, OcrStatus } from '../../services/ocr/ocr-provider.js';
 import type { ObjectStorage } from '../../services/storage/object-storage.js';
 import type {
   DocumentStatus,
@@ -19,7 +20,12 @@ import { startOfUtcDay, systemClock, type Clock } from '../../utils/date.js';
 import { decryptField } from '../../utils/field-encryption.js';
 import { requireActor } from '../audit/actor.js';
 import { recordAudit } from '../audit/audit.service.js';
-import { getUserForAdmin, getUsersForAdmin, type UserForAdmin } from '../users/user.service.js';
+import {
+  getUserForAdmin,
+  getUsersForAdmin,
+  searchDriverUserIdsForAdmin,
+  type UserForAdmin,
+} from '../users/user.service.js';
 import {
   DocumentTypeModel,
   DriverDocumentModel,
@@ -58,10 +64,19 @@ export interface ReviewDocumentView {
   expiryDate: string | null;
   /** The full number, for the reviewer. `null` when the document has none. */
   documentNumber: string | null;
+  vehicleClass: string | null;
   frontUrl: string;
   backUrl: string | null;
+  sideUrl: string | null;
+  interiorUrl: string | null;
   urlExpiresInSeconds: number;
   scan: { status: 'clean' | 'skipped'; scanner: string };
+  ocrStatus?: OcrStatus | undefined;
+  ocrProvider?: string | null | undefined;
+  ocrConfidence?: number | null | undefined;
+  ocrExtracted?: OcrExtractedFields | null | undefined;
+  ocrMismatchFlags?: string[] | undefined;
+  driverCorrections?: Record<string, string> | null | undefined;
   uploadedAt: string;
   reviewedAt: string | null;
   reviewedBy: string | null;
@@ -112,13 +127,20 @@ export interface ReviewService {
   listDrivers(input: {
     status: KycStatus;
     page: PageQuery;
+    search?: string | undefined;
   }): Promise<{ items: ReviewListItem[]; pagination: PageMeta }>;
   getDriver(userId: string): Promise<ReviewDriverDetail>;
   approveDocument(documentId: string): Promise<DocumentDecisionView>;
   rejectDocument(documentId: string, input: RejectInput): Promise<DocumentDecisionView>;
   approveDriver(userId: string): Promise<DriverProfileView>;
   rejectDriver(userId: string, input: RejectInput): Promise<DriverProfileView>;
-  listVehicles(input: { status: VehicleStatus; page: PageQuery }): Promise<{
+  suspendDriver(userId: string, reason: string): Promise<DriverProfileView>;
+  reactivateDriver(userId: string): Promise<DriverProfileView>;
+  listVehicles(input: {
+    status: VehicleStatus;
+    page: PageQuery;
+    search?: string | undefined;
+  }): Promise<{
     items: ReviewVehicleItem[];
     pagination: PageMeta;
   }>;
@@ -128,6 +150,8 @@ export interface ReviewService {
   /** `passengerSeats` is the number the reviewer verified on the registration certificate. */
   approveVehicle(vehicleId: string, passengerSeats: number): Promise<VehicleView>;
   rejectVehicle(vehicleId: string, input: RejectInput): Promise<VehicleView>;
+  suspendVehicle(vehicleId: string, reason: string): Promise<VehicleView>;
+  reactivateVehicle(vehicleId: string): Promise<VehicleView>;
 }
 
 export interface ReviewServiceDependencies {
@@ -166,17 +190,26 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     return actor.id;
   }
 
-  async function documentLinks(
-    doc: DriverDocumentRecord,
-  ): Promise<{ front: string; back: string | null }> {
+  async function documentLinks(doc: DriverDocumentRecord): Promise<{
+    front: string;
+    back: string | null;
+    side: string | null;
+    interior: string | null;
+  }> {
     const ttl = deps.signedUrlTtlSeconds;
-    const [front, back] = await Promise.all([
+    const [front, back, side, interior] = await Promise.all([
       storage.getSignedUrl(doc.fileFront.key, { ttlSeconds: ttl }),
       doc.fileBack
         ? storage.getSignedUrl(doc.fileBack.key, { ttlSeconds: ttl })
         : Promise.resolve(null),
+      doc.fileSide
+        ? storage.getSignedUrl(doc.fileSide.key, { ttlSeconds: ttl })
+        : Promise.resolve(null),
+      doc.fileInterior
+        ? storage.getSignedUrl(doc.fileInterior.key, { ttlSeconds: ttl })
+        : Promise.resolve(null),
     ]);
-    return { front, back };
+    return { front, back, side, interior };
   }
 
   function readNumber(
@@ -394,10 +427,19 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
           rejectionReasonCode: doc.rejectionReasonCode ?? null,
           expiryDate: doc.expiryDate ? doc.expiryDate.toISOString().slice(0, 10) : null,
           documentNumber: readNumber(doc, userId),
+          vehicleClass: doc.vehicleClass ?? null,
           frontUrl: links.front,
           backUrl: links.back,
+          sideUrl: links.side,
+          interiorUrl: links.interior,
           urlExpiresInSeconds: deps.signedUrlTtlSeconds,
           scan: { status: doc.scan.status, scanner: doc.scan.scanner },
+          ocrStatus: doc.ocrStatus ?? 'not_started',
+          ocrProvider: doc.ocrProvider ?? null,
+          ocrConfidence: doc.ocrConfidence ?? null,
+          ocrExtracted: doc.ocrExtracted ?? null,
+          ocrMismatchFlags: doc.ocrMismatchFlags ?? [],
+          driverCorrections: doc.driverCorrections ?? null,
           uploadedAt: doc.createdAt.toISOString(),
           reviewedAt: doc.reviewedAt ? doc.reviewedAt.toISOString() : null,
           reviewedBy: doc.reviewedBy ? doc.reviewedBy.toHexString() : null,
@@ -407,15 +449,23 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
   }
 
   return {
-    async listDrivers({ status, page }) {
+    async listDrivers({ status, page, search }) {
       const { skip, limit } = toSkipLimit(page);
+      const filter: Record<string, unknown> = { kycStatus: status };
+      if (search?.trim()) {
+        const matchedIds = await searchDriverUserIdsForAdmin(search);
+        if (matchedIds.length === 0) {
+          return { items: [], pagination: buildPageMeta(page, 0) };
+        }
+        filter['userId'] = { $in: matchedIds.map((id) => new Types.ObjectId(id)) };
+      }
       const [profiles, total] = await Promise.all([
-        DriverProfileModel.find({ kycStatus: status })
+        DriverProfileModel.find(filter)
           .sort({ updatedAt: 1, _id: 1 })
           .skip(skip)
           .limit(limit)
           .lean() as unknown as Promise<DriverProfileDocument[]>,
-        DriverProfileModel.countDocuments({ kycStatus: status }),
+        DriverProfileModel.countDocuments(filter),
       ]);
       const users = await getUsersForAdmin(profiles.map((profile) => profile.userId.toHexString()));
       return {
@@ -525,9 +575,28 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
       });
     },
 
-    async listVehicles({ status, page }) {
+    suspendDriver(userId, reason) {
       admin();
-      const result = await vehicles.listForReview({ status, page });
+      return driver.transitionKycStatus({
+        userId,
+        to: 'suspended',
+        reason,
+        onlyFrom: ['approved'],
+      });
+    },
+
+    reactivateDriver(userId) {
+      admin();
+      return driver.transitionKycStatus({
+        userId,
+        to: 'approved',
+        onlyFrom: ['suspended'],
+      });
+    },
+
+    async listVehicles({ status, page, search }) {
+      admin();
+      const result = await vehicles.listForReview({ status, page, search });
       const owners = await getUsersForAdmin([
         ...new Set(result.items.map((item) => item.driverId)),
       ]);
@@ -620,6 +689,34 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
         reason: reasonText(code, note),
         reasonCode: code,
         onlyFrom: ['pending'],
+      });
+    },
+
+    suspendVehicle(vehicleId, reason) {
+      admin();
+      return vehicles.transitionStatus({
+        vehicleId,
+        to: 'suspended',
+        reason,
+        onlyFrom: ['approved'],
+      });
+    },
+
+    async reactivateVehicle(vehicleId) {
+      admin();
+      const vehicle = await vehicles.getForReview(vehicleId);
+      if (!vehicle) throw noVehicle();
+      if (!vehicle.typeIsActive) {
+        throw new AppError(
+          'CONFLICT',
+          `${vehicle.vehicleTypeCode === 'BIKE' ? 'Bikes are' : 'This vehicle type is'} not enabled, so the vehicle cannot be reactivated.`,
+        );
+      }
+      return vehicles.transitionStatus({
+        vehicleId,
+        to: 'approved',
+        approvedSeats: vehicle.passengerSeatCapacity ?? vehicle.declaredPassengerSeats,
+        onlyFrom: ['suspended'],
       });
     },
   };

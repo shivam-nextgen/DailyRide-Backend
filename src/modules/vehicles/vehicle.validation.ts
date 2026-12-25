@@ -41,6 +41,8 @@ function yearSchema(clock: Clock) {
     .refine((year) => year <= clock.now().getUTCFullYear() + 1, 'The year is in the future');
 }
 
+export const fuelTypeSchema = z.enum(['petrol', 'diesel', 'cng', 'ev']);
+
 /** Body of POST /driver/vehicles. Unknown fields (status, seats capacity, owner) are refused. */
 export function createVehicleBodySchema(clock: Clock = systemClock) {
   return z
@@ -50,6 +52,7 @@ export function createVehicleBodySchema(clock: Clock = systemClock) {
       model: text(50, 'Model'),
       color: text(30, 'Colour'),
       year: yearSchema(clock),
+      fuel_type: fuelTypeSchema.optional(),
       plate_number: plateNumberSchema,
       passenger_seats: seatsSchema,
       ac_available: z.boolean().optional(),
@@ -69,6 +72,7 @@ export function updateVehicleBodySchema(clock: Clock = systemClock) {
       model: text(50, 'Model').optional(),
       color: text(30, 'Colour').optional(),
       year: yearSchema(clock).optional(),
+      fuel_type: fuelTypeSchema.optional(),
       plate_number: plateNumberSchema.optional(),
       passenger_seats: seatsSchema.optional(),
       ac_available: z.boolean().optional(),

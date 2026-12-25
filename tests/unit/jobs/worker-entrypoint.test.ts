@@ -5,7 +5,7 @@ import { createWorkerManager, QUEUE_NAMES, type WorkerLike } from '../../../src/
 import { registerCoreWorkers } from '../../../src/worker.js';
 
 describe('BullMQ worker runtime registration', () => {
-  it('registers all 6 core background queue workers cleanly', async () => {
+  it('registers all 7 core background queue workers cleanly', async () => {
     class FakeWorker extends EventEmitter implements WorkerLike {
       readonly close = jest.fn(() => Promise.resolve());
       constructor(public readonly name: string) {
@@ -30,6 +30,7 @@ describe('BullMQ worker runtime registration', () => {
       dispatchOutboxBatch: () => Promise.resolve({ dispatched: 0 }),
       dispatchNotification: () => Promise.resolve({ deliveredCount: 0 }),
       generateRecurringRides: () => Promise.resolve({ processed: 0 }),
+      processOcrDocument: () => Promise.resolve({ processed: true }),
     });
 
     expect(created).toEqual([
@@ -39,6 +40,7 @@ describe('BullMQ worker runtime registration', () => {
       QUEUE_NAMES.OUTBOX_DISPATCH,
       QUEUE_NAMES.NOTIFICATIONS,
       QUEUE_NAMES.RECURRING_RIDES,
+      QUEUE_NAMES.OCR_PROCESSING,
     ]);
 
     await manager.close();

@@ -55,8 +55,8 @@ describe('the first configuration of a city', () => {
       effectiveMaxDetourMeters: 0,
       reason: 'Initial configuration',
     });
-    expect(config.vehicles.CAR.enabled).toBe(true);
-    expect(config.vehicles.BIKE.enabled).toBe(false);
+    expect(config.vehicles['CAR']?.enabled).toBe(true);
+    expect(config.vehicles['BIKE']?.enabled).toBe(false);
 
     // The numbers really are in the database, in the units the arithmetic uses.
     const raw = await mongoose.connection
@@ -103,7 +103,7 @@ describe('the first configuration of a city', () => {
       maxDetourMeters: 4000,
       effectiveMaxDetourMeters: 4000,
     });
-    expect(config.vehicles.BIKE.enabled).toBe(true);
+    expect(config.vehicles['BIKE']?.enabled).toBe(true);
     expect(config.reason).toBe('Pilot with higher commission');
   });
 
@@ -306,11 +306,11 @@ describe('changing the configuration (publishing a version)', () => {
       minPricePerKmPaise: 600,
       maxPricePerKmPaise: 1200,
     });
-    expect(withBand.vehicles.BIKE.enabled).toBe(false);
+    expect(withBand.vehicles['BIKE']?.enabled).toBe(false);
 
     const bikeOn = (await publish(city.id, { vehicles: { BIKE: { enabled: true } } })).config;
-    expect(bikeOn.vehicles.BIKE.enabled).toBe(true);
-    expect(bikeOn.vehicles.CAR.maxPricePerKmPaise).toBe(1200);
+    expect(bikeOn.vehicles['BIKE']?.enabled).toBe(true);
+    expect(bikeOn.vehicles['CAR']?.maxPricePerKmPaise).toBe(1200);
 
     const cleared = (
       await publish(city.id, {
@@ -462,7 +462,7 @@ describe('changing the configuration (publishing a version)', () => {
       final.commissionPercent === 6,
       final.minFarePaise === 2500,
       final.maxDetourMeters === 3000,
-      final.vehicles.BIKE.enabled,
+      final.vehicles['BIKE']?.enabled === true,
     ].filter(Boolean).length;
     expect(applied).toBe(succeeded);
   });

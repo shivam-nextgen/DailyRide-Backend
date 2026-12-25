@@ -6,6 +6,7 @@ import {
   lockFields,
   refField,
 } from '../../database/schema-conventions.js';
+import type { OcrExtractedFields, OcrStatus } from '../../services/ocr/ocr-provider.js';
 import { DocumentStatus, ReviewReasonCode } from '../../types/enums.js';
 import { MAX_REASON_LENGTH } from './kyc-status.js';
 
@@ -86,6 +87,11 @@ export interface DriverDocument {
   documentNumberLast4?: string | undefined;
   fileFront: StoredFile;
   fileBack?: StoredFile | undefined;
+  /** Optional 3rd & 4th photos (used for vehicle onboarding: side profile & interior). */
+  fileSide?: StoredFile | undefined;
+  fileInterior?: StoredFile | undefined;
+  /** Optional vehicle class for Driving Licence (for example `LMV / MCWG`). */
+  vehicleClass?: string | undefined;
   /** UTC midnight of the last valid day. */
   expiryDate?: Date | undefined;
   status: DocumentStatus;
@@ -94,6 +100,17 @@ export interface DriverDocument {
   reviewedBy?: Types.ObjectId | undefined;
   reviewedAt?: Date | undefined;
   scan: ScanResult;
+  /** Asynchronous OCR pipeline metadata (never auto-approves the document). */
+  ocrStatus?: OcrStatus | undefined;
+  ocrProvider?: string | undefined;
+  ocrConfidence?: number | undefined;
+  ocrExtracted?: OcrExtractedFields | undefined;
+  ocrMismatchFlags?: string[] | undefined;
+  ocrJobId?: string | undefined;
+  ocrProcessedAt?: Date | undefined;
+  ocrErrorCode?: string | undefined;
+  /** Optional driver-submitted corrections when OCR extraction is incomplete or mismatched. */
+  driverCorrections?: Record<string, string> | undefined;
 }
 
 export type DriverDocumentRecord = DriverDocument & {
@@ -105,7 +122,11 @@ export type DriverDocumentRecord = DriverDocument & {
 const storedFileSchema = new Schema(
   {
     key: { type: String, required: true },
-    contentType: { type: String, required: true, enum: ['image/jpeg', 'image/png', 'image/webp'] },
+    contentType: {
+      type: String,
+      required: true,
+      enum: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+    },
     sizeBytes: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
     sha256: { type: String, required: true, match: /^[0-9a-f]{64}$/ },
   },
@@ -121,6 +142,9 @@ const driverDocumentSchema = createSchema(
     documentNumberLast4: { type: String, match: /^[A-Z0-9]{1,4}$/ },
     fileFront: { type: storedFileSchema, required: true },
     fileBack: { type: storedFileSchema },
+    fileSide: { type: storedFileSchema },
+    fileInterior: { type: storedFileSchema },
+    vehicleClass: { type: String, trim: true, maxlength: 40 },
     expiryDate: { type: Date },
     status: enumField(DocumentStatus, { default: 'pending' }),
     rejectionReason: { type: String, trim: true, maxlength: MAX_REASON_LENGTH },
@@ -138,6 +162,19 @@ const driverDocumentSchema = createSchema(
       ),
       required: true,
     },
+    ocrStatus: {
+      type: String,
+      enum: ['not_started', 'queued', 'processing', 'completed', 'failed', 'mismatch'],
+      default: 'not_started',
+    },
+    ocrProvider: { type: String, maxlength: 50 },
+    ocrConfidence: { type: Number, min: 0, max: 1 },
+    ocrExtracted: { type: Schema.Types.Mixed },
+    ocrMismatchFlags: { type: [String], default: [] },
+    ocrJobId: { type: String, maxlength: 120 },
+    ocrProcessedAt: { type: Date },
+    ocrErrorCode: { type: String, maxlength: 80 },
+    driverCorrections: { type: Schema.Types.Mixed },
   },
   { collection: 'driverDocuments' },
 );
@@ -149,6 +186,9 @@ lockFields(driverDocumentSchema, [
   'documentTypeId',
   'fileFront',
   'fileBack',
+  'fileSide',
+  'fileInterior',
+  'vehicleClass',
   'documentNumberEncrypted',
   'documentNumberLast4',
   'expiryDate',

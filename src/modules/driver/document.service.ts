@@ -4,14 +4,19 @@ import { getLogger } from '../../config/logger.js';
 import { inTransaction } from '../../database/transaction.js';
 import { AppError } from '../../errors/app-error.js';
 import type { MalwareScanner, ScanVerdict } from '../../services/malware-scan.js';
-import { StorageError, type ObjectStorage } from '../../services/storage/object-storage.js';
+import {
+  buildUserStorageFolder,
+  StorageError,
+  type ObjectStorage,
+} from '../../services/storage/index.js';
+import type { OcrExtractedFields, OcrStatus } from '../../services/ocr/ocr-provider.js';
 import type { DocumentStatus, KycStatus, ReviewReasonCode } from '../../types/enums.js';
 import { systemClock, type Clock } from '../../utils/date.js';
 import { encryptField } from '../../utils/field-encryption.js';
 import {
-  detectImageType,
-  IMAGE_EXTENSIONS,
-  type AllowedImageType,
+  detectDocumentType,
+  DOCUMENT_EXTENSIONS,
+  type AllowedDocumentType,
 } from '../../utils/image-type.js';
 import { runWithActor } from '../audit/actor.js';
 import {
@@ -23,6 +28,7 @@ import {
 } from './document.model.js';
 import type { UploadDocumentFields } from './document.validation.js';
 import type { DriverService } from './driver.service.js';
+import { getUserStorageOwner } from '../users/user.service.js';
 import type { VehicleService } from '../vehicles/vehicle.service.js';
 
 const DUPLICATE_KEY = 11000;
@@ -57,12 +63,32 @@ export interface DriverDocumentView {
   expiryDate: string | null;
   /** For example `****1234`. The full number is never returned. */
   documentNumberMasked: string | null;
+  vehicleClass: string | null;
   /** Download links that stop working after `urlExpiresInSeconds`. */
   frontUrl: string;
   backUrl: string | null;
+  sideUrl: string | null;
+  interiorUrl: string | null;
   urlExpiresInSeconds: number;
   uploadedAt: string;
   reviewedAt: string | null;
+  ocrStatus?: OcrStatus | undefined;
+  ocrProvider?: string | null | undefined;
+  ocrConfidence?: number | null | undefined;
+  ocrExtracted?: OcrExtractedFields | null | undefined;
+  ocrMismatchFlags?: string[] | undefined;
+  driverCorrections?: Record<string, string> | null | undefined;
+}
+
+export interface DocumentCorrectionInput {
+  holder_name?: string | undefined;
+  owner_name?: string | undefined;
+  dob?: string | undefined;
+  expiry_date?: string | undefined;
+  plate_number?: string | undefined;
+  manufacturer?: string | undefined;
+  model?: string | undefined;
+  document_number?: string | undefined;
 }
 
 export interface UploadDocumentInput {
@@ -70,6 +96,8 @@ export interface UploadDocumentInput {
   fields: UploadDocumentFields;
   front: Buffer;
   back?: Buffer | undefined;
+  side?: Buffer | undefined;
+  interior?: Buffer | undefined;
   /** Upload for this vehicle of the driver (RC, insurance, PUC, photo). Without it the document is the driver's. */
   vehicleId?: string | undefined;
 }
@@ -80,6 +108,11 @@ export interface DocumentService {
     input: UploadDocumentInput,
   ): Promise<{ document: DriverDocumentView; submittedForReview: boolean }>;
   list(userId: string): Promise<DriverDocumentView[]>;
+  saveCorrection(
+    userId: string,
+    documentId: string,
+    corrections: DocumentCorrectionInput,
+  ): Promise<DriverDocumentView>;
 }
 
 export interface DocumentServiceDependencies {
@@ -120,10 +153,16 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
 
   async function view(doc: DriverDocumentRecord, code: string): Promise<DriverDocumentView> {
     const ttl = deps.signedUrlTtlSeconds;
-    const [frontUrl, backUrl] = await Promise.all([
+    const [frontUrl, backUrl, sideUrl, interiorUrl] = await Promise.all([
       storage.getSignedUrl(doc.fileFront.key, { ttlSeconds: ttl }),
       doc.fileBack
         ? storage.getSignedUrl(doc.fileBack.key, { ttlSeconds: ttl })
+        : Promise.resolve(null),
+      doc.fileSide
+        ? storage.getSignedUrl(doc.fileSide.key, { ttlSeconds: ttl })
+        : Promise.resolve(null),
+      doc.fileInterior
+        ? storage.getSignedUrl(doc.fileInterior.key, { ttlSeconds: ttl })
         : Promise.resolve(null),
     ]);
     return {
@@ -136,11 +175,20 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
       rejectionReasonCode: doc.rejectionReasonCode ?? null,
       expiryDate: doc.expiryDate ? doc.expiryDate.toISOString().slice(0, 10) : null,
       documentNumberMasked: doc.documentNumberLast4 ? `****${doc.documentNumberLast4}` : null,
+      vehicleClass: doc.vehicleClass ?? null,
       frontUrl,
       backUrl,
+      sideUrl,
+      interiorUrl,
       urlExpiresInSeconds: ttl,
       uploadedAt: doc.createdAt.toISOString(),
       reviewedAt: doc.reviewedAt ? doc.reviewedAt.toISOString() : null,
+      ocrStatus: doc.ocrStatus ?? 'not_started',
+      ocrProvider: doc.ocrProvider ?? null,
+      ocrConfidence: doc.ocrConfidence ?? null,
+      ocrExtracted: doc.ocrExtracted ?? null,
+      ocrMismatchFlags: doc.ocrMismatchFlags ?? [],
+      driverCorrections: doc.driverCorrections ?? null,
     };
   }
 
@@ -268,7 +316,7 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
       return types.map(toTypeView);
     },
 
-    async upload({ userId, fields, front, back, vehicleId }) {
+    async upload({ userId, fields, front, back, side, interior, vehicleId }) {
       const { kycStatus } = await driver.getVerificationStatus(userId);
       // A vehicle document is for one of the driver's own vehicles (another driver's vehicle is a 404).
       const vehicle = vehicleId ? await vehicles.requireOwned(userId, vehicleId) : undefined;
@@ -296,14 +344,17 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
       }
 
       // What the files really are comes from their bytes. The declared type and file name are ignored.
-      const files: { field: string; body: Buffer; contentType: AllowedImageType }[] = [];
+      const files: { field: string; body: Buffer; contentType: AllowedDocumentType }[] = [];
       for (const [field, body] of [
         ['file_front', front],
         ['file_back', back],
+        ['file_side', side],
+        ['file_interior', interior],
       ] as const) {
         if (!body) continue;
-        const contentType = detectImageType(body);
-        if (!contentType) throw fieldError(field, 'Only JPEG, PNG or WebP images are accepted');
+        const contentType = detectDocumentType(body);
+        if (!contentType)
+          throw fieldError(field, 'Only JPEG, PNG, WebP images or PDF documents are accepted');
         files.push({ field, body, contentType });
       }
 
@@ -337,28 +388,38 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
       }
       const scannedAt = clock.now();
 
-      // Store the files under names made here, never from the client's file name.
+      // Store the files under `<first5mobile>_<firstName>/...` with UUID filenames (never client filenames).
+      const owner = await getUserStorageOwner(userId);
+      const userFolder = buildUserStorageFolder(owner?.mobile, owner?.name);
       const stored: StoredFile[] = [];
       const keys: string[] = [];
+      const byField = new Map<string, StoredFile>();
       try {
         for (const file of files) {
-          const folder = vehicle ? `kyc/${userId}/vehicles/${vehicle.id}` : `kyc/${userId}`;
-          const key = `${folder}/${randomUUID()}.${IMAGE_EXTENSIONS[file.contentType]}`;
+          const folder = vehicle
+            ? `${userFolder}/vehicles/${vehicle.id}`
+            : `${userFolder}/kyc`;
+          const key = `${folder}/${randomUUID()}.${DOCUMENT_EXTENSIONS[file.contentType]}`;
           await storage.put({ key, body: file.body, contentType: file.contentType });
           keys.push(key);
-          stored.push({
+          const entry: StoredFile = {
             key,
             contentType: file.contentType,
             sizeBytes: file.body.length,
             sha256: createHash('sha256').update(file.body).digest('hex'),
-          });
+          };
+          stored.push(entry);
+          byField.set(file.field, entry);
         }
       } catch (error) {
         await removeFiles(keys);
         throw error instanceof StorageError ? unavailable(error) : error;
       }
 
-      const [fileFront, fileBack] = stored;
+      const fileFront = byField.get('file_front');
+      const fileBack = byField.get('file_back');
+      const fileSide = byField.get('file_side');
+      const fileInterior = byField.get('file_interior');
       if (!fileFront) throw new Error('The front file was not stored');
       let replacedKeys: string[] = [];
       let created: DriverDocumentRecord;
@@ -385,6 +446,8 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
             replacedKeys = [
               previous.fileFront.key,
               ...(previous.fileBack ? [previous.fileBack.key] : []),
+              ...(previous.fileSide ? [previous.fileSide.key] : []),
+              ...(previous.fileInterior ? [previous.fileInterior.key] : []),
             ];
           }
           const [doc] = await DriverDocumentModel.create(
@@ -405,6 +468,9 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
                   : {}),
                 fileFront,
                 ...(fileBack ? { fileBack } : {}),
+                ...(fileSide ? { fileSide } : {}),
+                ...(fileInterior ? { fileInterior } : {}),
+                ...(fields.vehicle_class ? { vehicleClass: fields.vehicle_class } : {}),
                 ...(fields.expiry_date
                   ? { expiryDate: new Date(`${fields.expiry_date}T00:00:00.000Z`) }
                   : {}),
@@ -460,6 +526,63 @@ export function createDocumentService(deps: DocumentServiceDependencies): Docume
       return Promise.all(
         docs.map((doc) => view(doc, codes.get(doc.documentTypeId.toHexString()) ?? 'UNKNOWN')),
       );
+    },
+
+    async saveCorrection(userId, documentId, corrections) {
+      await driver.getVerificationStatus(userId);
+      const doc = (await DriverDocumentModel.findOne({
+        _id: documentId,
+        driverId: new Types.ObjectId(userId),
+      }).lean()) as unknown as DriverDocumentRecord | null;
+      if (!doc) {
+        throw new AppError('NOT_FOUND', 'Document not found.');
+      }
+      if (doc.status === 'approved') {
+        throw new AppError(
+          'CONFLICT',
+          'Approved documents cannot be edited. Contact support to change them.',
+        );
+      }
+
+      const type = (await DocumentTypeModel.findById(doc.documentTypeId)
+        .select('code')
+        .lean()) as unknown as { code: string } | null;
+      const code = type?.code ?? 'UNKNOWN';
+
+      const sanitized: Record<string, string> = {};
+      if (corrections.holder_name !== undefined) sanitized['holderName'] = corrections.holder_name;
+      if (corrections.owner_name !== undefined) sanitized['ownerName'] = corrections.owner_name;
+      if (corrections.dob !== undefined) sanitized['dob'] = corrections.dob;
+      if (corrections.expiry_date !== undefined) sanitized['expiryDate'] = corrections.expiry_date;
+      if (corrections.plate_number !== undefined) {
+        sanitized['plateNumber'] = corrections.plate_number;
+      }
+      if (corrections.manufacturer !== undefined) {
+        sanitized['manufacturer'] = corrections.manufacturer;
+      }
+      if (corrections.model !== undefined) sanitized['model'] = corrections.model;
+      // Never retain full Aadhaar number in driver correction payload.
+      if (corrections.document_number !== undefined && code !== 'AADHAAR_CARD') {
+        sanitized['documentNumber'] = corrections.document_number;
+      }
+
+      if (Object.keys(sanitized).length === 0) {
+        throw fieldError('body', 'Send at least one allowed field to correct');
+      }
+
+      const updated = (await DriverDocumentModel.findOneAndUpdate(
+        {
+          _id: doc._id,
+          driverId: new Types.ObjectId(userId),
+          status: { $ne: 'approved' },
+        },
+        { $set: { driverCorrections: sanitized } },
+        { returnDocument: 'after' },
+      ).lean()) as unknown as DriverDocumentRecord | null;
+      if (!updated) {
+        throw new AppError('CONFLICT', 'This document could not be updated.');
+      }
+      return view(updated, code);
     },
   };
 }

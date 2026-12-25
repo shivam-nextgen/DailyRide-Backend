@@ -11,6 +11,17 @@ import { DocumentTypeModel, type DocumentType } from './document.model.js';
  */
 export const DEFAULT_DRIVER_DOCUMENT_TYPES: readonly DocumentType[] = [
   {
+    code: 'DRIVER_SELFIE',
+    name: 'Live selfie verification',
+    appliesTo: 'driver',
+    // Separate mandatory KYC selfie (distinct from the profile photo on PUT /users/me).
+    isRequired: true,
+    hasExpiry: false,
+    hasNumber: false,
+    isActive: true,
+    sortOrder: 0,
+  },
+  {
     code: 'DRIVING_LICENCE',
     name: 'Driving licence',
     appliesTo: 'driver',
@@ -21,14 +32,25 @@ export const DEFAULT_DRIVER_DOCUMENT_TYPES: readonly DocumentType[] = [
     sortOrder: 1,
   },
   {
-    code: 'GOVERNMENT_ID',
-    name: 'Government ID (Aadhaar, PAN or Voter ID)',
+    code: 'AADHAAR_CARD',
+    name: 'Aadhaar card',
     appliesTo: 'driver',
     isRequired: true,
     hasExpiry: false,
+    // Full Aadhaar numbers are never stored unnecessarily (masked last-4 only when extracted).
     hasNumber: false,
     isActive: true,
     sortOrder: 2,
+  },
+  {
+    code: 'PAN_CARD',
+    name: 'PAN card',
+    appliesTo: 'driver',
+    isRequired: true,
+    hasExpiry: false,
+    hasNumber: true,
+    isActive: true,
+    sortOrder: 3,
   },
   {
     code: 'VEHICLE_RC',
@@ -44,7 +66,8 @@ export const DEFAULT_DRIVER_DOCUMENT_TYPES: readonly DocumentType[] = [
     code: 'VEHICLE_INSURANCE',
     name: 'Insurance certificate',
     appliesTo: 'vehicle',
-    isRequired: true,
+    // Optional for initial onboarding; configurable by Admin anytime.
+    isRequired: false,
     hasExpiry: true,
     hasNumber: true,
     isActive: true,
@@ -54,7 +77,8 @@ export const DEFAULT_DRIVER_DOCUMENT_TYPES: readonly DocumentType[] = [
     code: 'VEHICLE_PUC',
     name: 'Pollution under control (PUC) certificate',
     appliesTo: 'vehicle',
-    isRequired: true,
+    // Optional for initial onboarding; configurable by Admin anytime.
+    isRequired: false,
     hasExpiry: true,
     hasNumber: false,
     isActive: true,

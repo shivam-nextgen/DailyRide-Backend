@@ -204,7 +204,7 @@ export function createRecurringRideService(deps: RecurringRideDependencies): Rec
 
       const cityConfig = await getCityConfig(area.cityId);
       const vehicleConfig = cityConfig.vehicles[vehicle.vehicleTypeCode];
-      if (!vehicleConfig.enabled) {
+      if (!vehicleConfig?.enabled) {
         throw new AppError(
           'FORBIDDEN',
           `${vehicle.vehicleTypeCode === 'BIKE' ? 'Bikes are' : 'This vehicle type is'} not enabled in this city.`,
@@ -214,6 +214,20 @@ export function createRecurringRideService(deps: RecurringRideDependencies): Rec
         throw new AppError(
           'VALIDATION_ERROR',
           `Detour limit cannot exceed the city maximum of ${String(cityConfig.effectiveMaxDetourMeters)} meters.`,
+        );
+      }
+      if (input.price_per_seat_full_route_paise < cityConfig.minFarePaise) {
+        throw new AppError(
+          'PRICE_OUT_OF_RANGE',
+          `The price per seat must be at least ₹${(cityConfig.minFarePaise / 100).toFixed(2)}.`,
+          {
+            errors: [
+              {
+                path: 'price_per_seat_full_route_paise',
+                minAllowedPaise: cityConfig.minFarePaise,
+              },
+            ],
+          },
         );
       }
       if (vehicleConfig.minPricePerKmPaise !== null && vehicleConfig.maxPricePerKmPaise !== null) {

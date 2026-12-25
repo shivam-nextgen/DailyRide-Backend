@@ -273,6 +273,55 @@ describe('createRideService', () => {
     ).rejects.toMatchObject({ code: 'PRICE_OUT_OF_RANGE', statusCode: 422 });
   });
 
+  it('rejects full-route fare below city minFarePaise (₹19.99) and accepts ₹20 when fare band is unset', async () => {
+    const { service, getCityConfig } = makeDeps();
+    getCityConfig.mockResolvedValue(
+      makeCityConfig({
+        minFarePaise: 2_000,
+        vehicles: {
+          CAR: { enabled: true, minPricePerKmPaise: null, maxPricePerKmPaise: null },
+          BIKE: { enabled: false, minPricePerKmPaise: null, maxPricePerKmPaise: null },
+        },
+      }),
+    );
+
+    await expect(
+      service.create(DRIVER_ID, { ...baseInput, price_per_seat_full_route_paise: 1_999 }),
+    ).rejects.toMatchObject({ code: 'PRICE_OUT_OF_RANGE', statusCode: 422 });
+
+    const created = await service.create(DRIVER_ID, {
+      ...baseInput,
+      price_per_seat_full_route_paise: 2_000,
+    });
+    expect(created.pricePerSeatFullRoutePaise).toBe(2_000);
+  });
+
+  it('rejects pickup/drop radius exceeding configured city maximums', async () => {
+    const { service, getCityConfig } = makeDeps();
+    getCityConfig.mockResolvedValue(
+      makeCityConfig({
+        effectiveMaxPickupRadiusMeters: 600,
+        effectiveMaxDropRadiusMeters: 800,
+      }),
+    );
+
+    await expect(
+      service.create(DRIVER_ID, { ...baseInput, pickup_radius_meters: 700 }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 422 });
+
+    await expect(
+      service.create(DRIVER_ID, { ...baseInput, drop_radius_meters: 900 }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', statusCode: 422 });
+
+    const created = await service.create(DRIVER_ID, {
+      ...baseInput,
+      pickup_radius_meters: 500,
+      drop_radius_meters: 750,
+    });
+    expect(created.pickupRadiusMeters).toBe(500);
+    expect(created.dropRadiusMeters).toBe(750);
+  });
+
   it('rejects degenerate short routes and overlapping active rides', async () => {
     const { service, computeRoute, hasOverlappingRide } = makeDeps();
     computeRoute.mockResolvedValueOnce({

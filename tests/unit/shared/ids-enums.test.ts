@@ -108,7 +108,7 @@ describe('enums', () => {
     );
   });
 
-  it.each(allEnums)(
+  it.each(allEnums.filter(([name]) => name !== 'VehicleTypeCode'))(
     '%s has unique, non-empty values and a working schema and guard',
     (_name, definition) => {
       expect(definition.values.length).toBeGreaterThan(0);
@@ -127,6 +127,10 @@ describe('enums', () => {
   it('matches the confirmed business values', () => {
     expect(enums.UserRole.values).toEqual(['passenger', 'driver']);
     expect(enums.VehicleTypeCode.values).toEqual(['BIKE', 'CAR']);
+    expect(enums.VehicleTypeCode.is('AUTO')).toBe(true);
+    expect(enums.VehicleTypeCode.is('EV_CAR')).toBe(true);
+    expect(enums.VehicleTypeCode.is('car')).toBe(false);
+    expect(enums.VehicleTypeCode.is('AUTO-1')).toBe(false);
     expect(enums.BookingMode.values).toEqual(['instant', 'approval']);
     expect(enums.Language.values).toEqual(['en', 'hi', 'gu']);
     expect(enums.Currency.values).toEqual(['INR']);

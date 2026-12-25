@@ -185,11 +185,16 @@ describe('toProfile', () => {
     expect(toProfile(base)).toEqual({
       id: base._id.toHexString(),
       role: 'passenger',
+      roles: ['passenger'],
       mobile: '+919876543210',
       name: null,
       email: null,
       gender: null,
       dob: null,
+      address: null,
+      city: null,
+      pincode: null,
+      emergencyContact: null,
       profilePhotoUrl: null,
       language: 'gu',
       profileComplete: false,
@@ -214,6 +219,13 @@ describe('toProfile', () => {
       dob: '1994-08-17',
       profileComplete: true,
     });
+  });
+
+  it('uses roles[] when present on a dual-role account', () => {
+    expect(toProfile({ ...base, roles: ['passenger', 'driver'] }).roles).toEqual([
+      'passenger',
+      'driver',
+    ]);
   });
 
   it('never exposes internal fields', () => {

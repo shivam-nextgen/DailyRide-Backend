@@ -29,9 +29,15 @@ describe('shared primitives match openapi.yaml', () => {
     expect(await lintOpenApi(doc)).toEqual([]);
   });
 
+  it('VehicleTypeCode uses the dynamic uppercase code pattern in code and contract', () => {
+    expect(schemas['VehicleTypeCode'].pattern).toBe('^[A-Z][A-Z0-9_]{1,23}$');
+    expect(VehicleTypeCode.is('BIKE')).toBe(true);
+    expect(VehicleTypeCode.is('AUTO')).toBe(true);
+    expect(VehicleTypeCode.is('auto')).toBe(false);
+  });
+
   it.each([
     ['UserRole', UserRole],
-    ['VehicleTypeCode', VehicleTypeCode],
     ['BookingMode', BookingMode],
     ['RideStatus', RideStatus],
     ['BookingStatus', BookingStatus],

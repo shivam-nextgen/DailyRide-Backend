@@ -46,6 +46,10 @@ export interface CityConfigDto extends CityConfigValues {
   commissionBasisPoints: number;
   /** The detour limit to enforce: the configured value, or 0 while it is still unset. */
   effectiveMaxDetourMeters: number;
+  /** Corridor pickup radius cap to enforce (defaults to 1000m when unset). */
+  effectiveMaxPickupRadiusMeters?: number | undefined;
+  /** Corridor drop radius cap to enforce (defaults to 1000m when unset). */
+  effectiveMaxDropRadiusMeters?: number | undefined;
   reason: string;
   effectiveFrom: Date;
   effectiveTo?: Date | undefined;
@@ -57,20 +61,23 @@ const conflict = (message: string): AppError => new AppError('CONFLICT', message
 type StoredConfig = CityConfig & { _id: { toString(): string }; createdAt: Date };
 
 function toValues(doc: CityConfig): CityConfigValues {
+  const vehicles: Record<string, ReturnType<typeof pickVehicle>> = {};
+  for (const [code, cfg] of Object.entries(doc.vehicles)) {
+    vehicles[code] = pickVehicle(cfg);
+  }
   return {
     currency: doc.currency,
     timezone: doc.timezone,
     commissionPercent: doc.commissionBasisPoints / 100,
     minFarePaise: doc.minFarePaise,
     maxDetourMeters: doc.maxDetourMeters,
-    vehicles: {
-      BIKE: pickVehicle(doc.vehicles.BIKE),
-      CAR: pickVehicle(doc.vehicles.CAR),
-    },
+    maxPickupRadiusMeters: doc.maxPickupRadiusMeters ?? null,
+    maxDropRadiusMeters: doc.maxDropRadiusMeters ?? null,
+    vehicles,
   };
 }
 
-function pickVehicle(vehicle: CityConfig['vehicles']['BIKE']) {
+function pickVehicle(vehicle: CityConfig['vehicles'][string]) {
   return {
     enabled: vehicle.enabled,
     minPricePerKmPaise: vehicle.minPricePerKmPaise ?? null,
@@ -93,6 +100,8 @@ function toDto(raw: object): CityConfigDto {
     commissionBasisPoints: doc.commissionBasisPoints,
     maxDetourMeters: doc.maxDetourMeters ?? null,
     effectiveMaxDetourMeters: doc.maxDetourMeters ?? 0,
+    effectiveMaxPickupRadiusMeters: doc.maxPickupRadiusMeters ?? 1_000,
+    effectiveMaxDropRadiusMeters: doc.maxDropRadiusMeters ?? 1_000,
     reason: doc.reason,
     effectiveFrom: doc.effectiveFrom,
     ...(doc.effectiveTo ? { effectiveTo: doc.effectiveTo } : {}),
@@ -132,6 +141,8 @@ function storedFields(values: CityConfigValues) {
     commissionBasisPoints: percentToBasisPoints(values.commissionPercent),
     minFarePaise: values.minFarePaise,
     maxDetourMeters: values.maxDetourMeters,
+    maxPickupRadiusMeters: values.maxPickupRadiusMeters ?? null,
+    maxDropRadiusMeters: values.maxDropRadiusMeters ?? null,
     vehicles: values.vehicles,
   };
 }

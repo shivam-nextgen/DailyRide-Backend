@@ -9,7 +9,7 @@ import {
   paiseField,
   refField,
 } from '../../database/schema-conventions.js';
-import { BookingMode, VehicleTypeCode } from '../../types/enums.js';
+import { BookingMode, VEHICLE_TYPE_CODE_PATTERN, type VehicleTypeCode } from '../../types/enums.js';
 import { BIKE_PASSENGER_SEATS, MAX_PASSENGER_SEATS_ANY_TYPE } from '../vehicles/vehicle-rules.js';
 
 export interface RecurringRideTemplate {
@@ -88,7 +88,12 @@ const recurringRideSchema = createSchema(
     driverId: { ...refField('users'), immutable: true },
     vehicleId: { ...refField('vehicles'), immutable: true },
     cityId: { ...refField('cities'), immutable: true },
-    vehicleTypeCode: { ...enumField(VehicleTypeCode), immutable: true },
+    vehicleTypeCode: {
+      type: String,
+      required: true,
+      immutable: true,
+      match: VEHICLE_TYPE_CODE_PATTERN,
+    },
     template: { type: templateSchema, required: true },
     daysOfWeek: {
       type: [{ type: Number, min: 0, max: 6 }],

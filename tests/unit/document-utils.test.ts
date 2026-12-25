@@ -7,9 +7,13 @@ import {
 } from '../../src/modules/driver/document.validation.js';
 import { fixedClock } from '../../src/utils/date.js';
 import { decryptField, encryptField, parseDataKey } from '../../src/utils/field-encryption.js';
+import { DEFAULT_DRIVER_DOCUMENT_TYPES } from '../../src/modules/driver/document.seed.js';
 import {
+  ALLOWED_DOCUMENT_TYPES,
   ALLOWED_IMAGE_TYPES,
+  detectDocumentType,
   detectImageType,
+  DOCUMENT_EXTENSIONS,
   IMAGE_EXTENSIONS,
 } from '../../src/utils/image-type.js';
 
@@ -50,6 +54,43 @@ describe('detectImageType', () => {
 
   it('knows an extension for every accepted type', () => {
     for (const type of ALLOWED_IMAGE_TYPES) expect(IMAGE_EXTENSIONS[type]).toMatch(/^[a-z]+$/);
+  });
+});
+
+describe('detectDocumentType', () => {
+  it('recognises JPEG, PNG, WebP and PDF by magic bytes', () => {
+    expect(detectDocumentType(JPEG)).toBe('image/jpeg');
+    expect(detectDocumentType(PNG)).toBe('image/png');
+    expect(detectDocumentType(WEBP)).toBe('image/webp');
+    expect(detectDocumentType(Buffer.from('%PDF-1.7\n%....'))).toBe('application/pdf');
+  });
+
+  it('rejects malformed PDF header and non-document bytes', () => {
+    expect(detectDocumentType(Buffer.from('%PDF'))).toBeNull();
+    expect(detectDocumentType(Buffer.from('<html>not a pdf</html>'))).toBeNull();
+    for (const type of ALLOWED_DOCUMENT_TYPES) {
+      expect(DOCUMENT_EXTENSIONS[type]).toMatch(/^[a-z]+$/);
+    }
+  });
+});
+
+describe('DEFAULT_DRIVER_DOCUMENT_TYPES seed rules', () => {
+  it('separates Aadhaar (no stored full number) and PAN (encrypted number)', () => {
+    const aadhaar = DEFAULT_DRIVER_DOCUMENT_TYPES.find((t) => t.code === 'AADHAAR_CARD');
+    const pan = DEFAULT_DRIVER_DOCUMENT_TYPES.find((t) => t.code === 'PAN_CARD');
+    const dl = DEFAULT_DRIVER_DOCUMENT_TYPES.find((t) => t.code === 'DRIVING_LICENCE');
+    expect(dl).toMatchObject({ appliesTo: 'driver', isRequired: true, hasExpiry: true });
+    expect(aadhaar).toMatchObject({ appliesTo: 'driver', isRequired: true, hasNumber: false });
+    expect(pan).toMatchObject({ appliesTo: 'driver', isRequired: true, hasNumber: true });
+  });
+
+  it('keeps RC mandatory and marks Insurance and PUC optional for onboarding', () => {
+    const rc = DEFAULT_DRIVER_DOCUMENT_TYPES.find((t) => t.code === 'VEHICLE_RC');
+    const insurance = DEFAULT_DRIVER_DOCUMENT_TYPES.find((t) => t.code === 'VEHICLE_INSURANCE');
+    const puc = DEFAULT_DRIVER_DOCUMENT_TYPES.find((t) => t.code === 'VEHICLE_PUC');
+    expect(rc).toMatchObject({ appliesTo: 'vehicle', isRequired: true });
+    expect(insurance).toMatchObject({ appliesTo: 'vehicle', isRequired: false });
+    expect(puc).toMatchObject({ appliesTo: 'vehicle', isRequired: false });
   });
 });
 

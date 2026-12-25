@@ -19,15 +19,26 @@ export interface DriverReviewRouterDependencies {
 
 const listQuerySchema = z.intersection(
   pageQuerySchema,
-  z.object({ status: KycStatus.schema.default('pending') }),
+  z.object({
+    status: KycStatus.schema.default('pending'),
+    search: z.string().trim().min(1).max(60).optional(),
+  }),
 );
 const driverParamsSchema = z.object({ userId: idSchema<'User'>() });
 const documentParamsSchema = z.object({ documentId: idSchema<'DriverDocument'>() });
 const vehicleParamsSchema = z.object({ vehicleId: idSchema<'Vehicle'>() });
 const vehicleListQuerySchema = z.intersection(
   pageQuerySchema,
-  z.object({ status: VehicleStatus.schema.default('pending') }),
+  z.object({
+    status: VehicleStatus.schema.default('pending'),
+    search: z.string().trim().min(1).max(60).optional(),
+  }),
 );
+const suspendBodySchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
 const approveVehicleBodySchema = z
   .object({
     passenger_seats: z
@@ -37,8 +48,14 @@ const approveVehicleBodySchema = z
   })
   .strict();
 
-type ListQuery = PageQuery & { status: z.output<typeof KycStatus.schema> };
-type VehicleListQuery = PageQuery & { status: z.output<typeof VehicleStatus.schema> };
+type ListQuery = PageQuery & {
+  status: z.output<typeof KycStatus.schema>;
+  search?: string | undefined;
+};
+type VehicleListQuery = PageQuery & {
+  status: z.output<typeof VehicleStatus.schema>;
+  search?: string | undefined;
+};
 
 /**
  * Admin review of drivers. Each route is guarded in the same order: sign-in, the audit actor, then the permission.
@@ -61,10 +78,12 @@ export function createDriverReviewRouter({
     ...guard('drivers.read'),
     validate({ query: listQuerySchema }),
     async (req, res) => {
-      const { status, page, limit } = req.query as unknown as ListQuery;
+      const { status, page, limit, search } = req.query as unknown as ListQuery;
       res
         .status(200)
-        .json(successBody(await review.listDrivers({ status, page: { page, limit } }), 'OK'));
+        .json(
+          successBody(await review.listDrivers({ status, page: { page, limit }, search }), 'OK'),
+        );
     },
   );
 
@@ -104,6 +123,27 @@ export function createDriverReviewRouter({
   );
 
   router.post(
+    '/admin/drivers/:userId/suspend',
+    ...guard('drivers.manage'),
+    validate({ params: driverParamsSchema, body: suspendBodySchema }),
+    async (req, res) => {
+      const { reason } = req.body as z.output<typeof suspendBodySchema>;
+      const result = await review.suspendDriver(req.params['userId'] as string, reason);
+      res.status(200).json(successBody(result, 'Driver suspended'));
+    },
+  );
+
+  router.post(
+    '/admin/drivers/:userId/reactivate',
+    ...guard('drivers.manage'),
+    validate({ params: driverParamsSchema }),
+    async (req, res) => {
+      const result = await review.reactivateDriver(req.params['userId'] as string);
+      res.status(200).json(successBody(result, 'Driver reactivated'));
+    },
+  );
+
+  router.post(
     '/admin/driver-documents/:documentId/approve',
     ...guard('drivers.review'),
     validate({ params: documentParamsSchema }),
@@ -133,10 +173,12 @@ export function createDriverReviewRouter({
     ...guard('vehicles.review'),
     validate({ query: vehicleListQuerySchema }),
     async (req, res) => {
-      const { status, page, limit } = req.query as unknown as VehicleListQuery;
+      const { status, page, limit, search } = req.query as unknown as VehicleListQuery;
       res
         .status(200)
-        .json(successBody(await review.listVehicles({ status, page: { page, limit } }), 'OK'));
+        .json(
+          successBody(await review.listVehicles({ status, page: { page, limit }, search }), 'OK'),
+        );
     },
   );
 
@@ -173,6 +215,27 @@ export function createDriverReviewRouter({
         note: body.note,
       });
       res.status(200).json(successBody(result, 'Vehicle rejected'));
+    },
+  );
+
+  router.post(
+    '/admin/vehicles/:vehicleId/suspend',
+    ...guard('drivers.manage'),
+    validate({ params: vehicleParamsSchema, body: suspendBodySchema }),
+    async (req, res) => {
+      const { reason } = req.body as z.output<typeof suspendBodySchema>;
+      const result = await review.suspendVehicle(req.params['vehicleId'] as string, reason);
+      res.status(200).json(successBody(result, 'Vehicle suspended'));
+    },
+  );
+
+  router.post(
+    '/admin/vehicles/:vehicleId/reactivate',
+    ...guard('drivers.manage'),
+    validate({ params: vehicleParamsSchema }),
+    async (req, res) => {
+      const result = await review.reactivateVehicle(req.params['vehicleId'] as string);
+      res.status(200).json(successBody(result, 'Vehicle reactivated'));
     },
   );
 
@@ -216,12 +279,16 @@ export function inertDriverReviewDependencies(): DriverReviewRouterDependencies 
       rejectDocument: unavailable,
       approveDriver: unavailable,
       rejectDriver: unavailable,
+      suspendDriver: unavailable,
+      reactivateDriver: unavailable,
       listVehicles: unavailable,
       getVehicle: unavailable,
       approveVehicleDocument: unavailable,
       rejectVehicleDocument: unavailable,
       approveVehicle: unavailable,
       rejectVehicle: unavailable,
+      suspendVehicle: unavailable,
+      reactivateVehicle: unavailable,
     },
     authenticateAdmin: (_req, _res, next) => {
       next(new Error('Inert review dependencies cannot handle requests'));

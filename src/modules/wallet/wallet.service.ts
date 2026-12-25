@@ -84,7 +84,11 @@ export interface WalletLedgerStore {
     work: (session: ClientSession) => Promise<T>,
     session?: ClientSession,
   ): Promise<T>;
-  findWalletByUserId(userId: string, session?: ClientSession): Promise<WalletDocument | null>;
+  findWalletByUserId(
+    userId: string,
+    session?: ClientSession,
+    ownerRole?: UserRole,
+  ): Promise<WalletDocument | null>;
   createWallet(
     input: { userId: string; ownerRole: UserRole },
     session: ClientSession,
@@ -256,8 +260,10 @@ const defaultStore: WalletLedgerStore = {
     return inTransaction(work);
   },
 
-  async findWalletByUserId(userId, session) {
-    return WalletModel.findOne({ userId: new Types.ObjectId(userId) })
+  async findWalletByUserId(userId, session, ownerRole) {
+    const filter: Record<string, unknown> = { userId: new Types.ObjectId(userId) };
+    if (ownerRole !== undefined) filter['ownerRole'] = ownerRole;
+    return WalletModel.findOne(filter)
       .session(session ?? null)
       .lean<WalletDocument>()
       .exec();
@@ -361,7 +367,11 @@ export interface WalletService {
     ownerRole: UserRole;
     session?: ClientSession | undefined;
   }): Promise<WalletView>;
-  getWallet(userId: string, session?: ClientSession): Promise<WalletView | null>;
+  getWallet(
+    userId: string,
+    session?: ClientSession,
+    ownerRole?: UserRole,
+  ): Promise<WalletView | null>;
   recordLedgerEntry(input: RecordLedgerEntryInput): Promise<RecordLedgerEntryResult>;
   listTransactions(input: {
     userId: string;
@@ -371,7 +381,11 @@ export interface WalletService {
   }): Promise<WalletTransactionView[]>;
   reconcileWallet(
     userId: string,
-    options?: { maxEntries?: number | undefined; session?: ClientSession | undefined },
+    options?: {
+      maxEntries?: number | undefined;
+      session?: ClientSession | undefined;
+      ownerRole?: UserRole | undefined;
+    },
   ): Promise<WalletReconciliationResult>;
 }
 
@@ -383,7 +397,7 @@ export function createWalletService(deps: WalletServiceDependencies = {}): Walle
       assertObjectId(input.userId, 'userId');
       try {
         const wallet = await store.runInTransaction(async (session) => {
-          const existing = await store.findWalletByUserId(input.userId, session);
+          const existing = await store.findWalletByUserId(input.userId, session, input.ownerRole);
           if (existing) {
             if (existing.ownerRole !== input.ownerRole) {
               throw new AppError('ROLE_MISMATCH', 'Wallet role does not match user role');
@@ -395,7 +409,7 @@ export function createWalletService(deps: WalletServiceDependencies = {}): Walle
         return toWalletView(wallet);
       } catch (error) {
         if (!input.session && isDuplicateKeyError(error)) {
-          const existing = await store.findWalletByUserId(input.userId);
+          const existing = await store.findWalletByUserId(input.userId, undefined, input.ownerRole);
           if (existing) {
             if (existing.ownerRole !== input.ownerRole) {
               throw new AppError('ROLE_MISMATCH', 'Wallet role does not match user role');
@@ -407,9 +421,9 @@ export function createWalletService(deps: WalletServiceDependencies = {}): Walle
       }
     },
 
-    async getWallet(userId, session) {
+    async getWallet(userId, session, ownerRole) {
       assertObjectId(userId, 'userId');
-      const wallet = await store.findWalletByUserId(userId, session);
+      const wallet = await store.findWalletByUserId(userId, session, ownerRole);
       return wallet ? toWalletView(wallet) : null;
     },
 
@@ -435,7 +449,7 @@ export function createWalletService(deps: WalletServiceDependencies = {}): Walle
                 'Idempotency key already used with different ledger parameters',
               );
             }
-            const wallet = await store.findWalletByUserId(input.userId, session);
+            const wallet = await store.findWalletByUserId(input.userId, session, input.ownerRole);
             if (!wallet) {
               throw new AppError('CONFLICT', 'Wallet missing for existing ledger transaction');
             }
@@ -446,7 +460,7 @@ export function createWalletService(deps: WalletServiceDependencies = {}): Walle
             };
           }
 
-          let wallet = await store.findWalletByUserId(input.userId, session);
+          let wallet = await store.findWalletByUserId(input.userId, session, input.ownerRole);
           if (!wallet) {
             if (input.type !== 'credit') {
               throw new AppError('NOT_FOUND', 'Wallet not found');
@@ -521,7 +535,7 @@ export function createWalletService(deps: WalletServiceDependencies = {}): Walle
                 'Idempotency key already used with different ledger parameters',
               );
             }
-            const wallet = await store.findWalletByUserId(input.userId);
+            const wallet = await store.findWalletByUserId(input.userId, undefined, input.ownerRole);
             if (!wallet) {
               throw new AppError('CONFLICT', 'Wallet missing for existing ledger transaction');
             }
@@ -550,7 +564,7 @@ export function createWalletService(deps: WalletServiceDependencies = {}): Walle
 
     async reconcileWallet(userId, options = {}) {
       assertObjectId(userId, 'userId');
-      const wallet = await store.findWalletByUserId(userId, options.session);
+      const wallet = await store.findWalletByUserId(userId, options.session, options.ownerRole);
       if (!wallet) {
         throw new AppError('NOT_FOUND', 'Wallet not found');
       }

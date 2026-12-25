@@ -1,6 +1,6 @@
 # Daily Ride Admin Panel — Next.js (App Router) + BFF Master Spec
 
-> **How to use this document:** Drop this file directly into your new Next.js Admin Panel repository and give it to Antigravity (or any coding agent) as the single source of truth. Every endpoint, response shape, pagination format, and security rule below is verified against the live **Daily Ride Backend** (`100` OpenAPI routes, `40` implemented `/admin/*` endpoints).
+> **How to use this document:** Drop this file directly into your new Next.js Admin Panel repository and give it to Antigravity (or any coding agent) as the single source of truth. Every endpoint, response shape, pagination format, and security rule below is verified against the live **Daily Ride Backend** (`113` OpenAPI routes, `50` implemented `/admin/*` endpoints).
 
 ---
 
@@ -238,7 +238,7 @@ Write `normalizePaginatedResponse<T>(data)` returning one unified shape: `{ item
 
 ---
 
-## 5. Complete Backend API Reference (All 40 Real `/admin/*` Endpoints)
+## 5. Complete Backend API Reference (All 50 Real `/admin/*` Endpoints)
 
 ### Standard Envelopes
 
@@ -252,29 +252,44 @@ Write `normalizePaginatedResponse<T>(data)` returning one unified shape: `{ item
 | `POST` | `/admin/auth/login`           | `{ email, password }`                |
 | `POST` | `/admin/auth/change-password` | `{ current_password, new_password }` |
 
-### B. Driver KYC & Documents (`drivers.read` / `drivers.review`) — Shape A Pagination
+### B. Driver KYC & Documents (`drivers.read` / `drivers.review` / `drivers.manage`) — Shape A Pagination
 
-| Method | Backend Path                                  | Query / Body                                                                 |
-| ------ | --------------------------------------------- | ---------------------------------------------------------------------------- |
-| `GET`  | `/admin/drivers`                              | `?status=incomplete\|pending\|approved\|rejected\|suspended&page=1&limit=20` |
-| `GET`  | `/admin/drivers/:userId`                      | —                                                                            |
-| `POST` | `/admin/drivers/:userId/approve`              | —                                                                            |
-| `POST` | `/admin/drivers/:userId/reject`               | `{ reason_code, note }`                                                      |
-| `POST` | `/admin/driver-documents/:documentId/approve` | —                                                                            |
-| `POST` | `/admin/driver-documents/:documentId/reject`  | `{ reason_code, note }`                                                      |
+| Method | Backend Path                                  | Permission       | Query / Body                                                                                |
+| ------ | --------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------- |
+| `GET`  | `/admin/drivers`                              | `drivers.read`   | `?status=incomplete\|pending\|approved\|rejected\|suspended&search=&page=1&limit=20`        |
+| `GET`  | `/admin/drivers/:userId`                      | `drivers.read`   | Returns profile, user (incl. signed `profilePhotoUrl`), and documents with **OCR metadata** |
+| `POST` | `/admin/drivers/:userId/approve`              | `drivers.review` | — (fails `409` if any required document is missing/unapproved/expired)                      |
+| `POST` | `/admin/drivers/:userId/reject`               | `drivers.review` | `{ reason_code, note }`                                                                     |
+| `POST` | `/admin/drivers/:userId/suspend`              | `drivers.manage` | `{ reason }` (3–500 chars; only from `approved`)                                            |
+| `POST` | `/admin/drivers/:userId/reactivate`           | `drivers.manage` | — (only from `suspended`)                                                                   |
+| `POST` | `/admin/driver-documents/:documentId/approve` | `drivers.review` | —                                                                                           |
+| `POST` | `/admin/driver-documents/:documentId/reject`  | `drivers.review` | `{ reason_code, note }`                                                                     |
 
-`reason_code`: `DOCUMENT_UNREADABLE | DOCUMENT_EXPIRED | DOCUMENT_MISMATCH | DOCUMENT_INVALID | DOCUMENT_MISSING | OTHER` (`OTHER` requires `note`).
+- `search` matches driver name or mobile fragment safely (ReDoS-escaped on backend).
+- Default driver KYC document types: `DRIVING_LICENCE`, **`AADHAAR_CARD`** (`hasNumber: false`, masked last-4 only), **`PAN_CARD`** (`hasNumber: true`, encrypted at rest).
+- Uploaded files support **JPEG, PNG, WebP, and PDF (`%PDF-`)** (max 5 MB, private Cloudflare R2 signed URLs).
+- Each document in `GET /admin/drivers/:userId` returns: `ocrStatus` (`not_started|queued|processing|completed|failed|mismatch`), `ocrProvider`, `ocrConfidence` (`0..1`), `ocrExtracted`, `ocrMismatchFlags` (`LOW_CONFIDENCE`, `PLATE_MISMATCH`, `PLATE_UNREADABLE`, `DOCUMENT_EXPIRED`, `INVALID_PAN_FORMAT`), and `driverCorrections`. *(Live OCR uses `MockOcrProvider` until a vendor is configured — OCR never auto-approves.)*
+- `reason_code`: `DOCUMENT_UNREADABLE | DOCUMENT_EXPIRED | DOCUMENT_MISMATCH | DOCUMENT_INVALID | DOCUMENT_MISSING | OTHER` (`OTHER` requires `note`).
+- Viewing `GET /admin/drivers/:userId` automatically records an immutable `driver.kyc_viewed` audit entry.
+- **Unified Dual-Role Single Account:** One mobile number maps to one `userId` (`mobile_unique`). `user.roles` lists all enabled roles (e.g. `['passenger', 'driver']`); users enable the second role post-profile via `POST /users/me/roles/enable` (requires `18+` for `'driver'`) and rotate tokens via `POST /users/me/switch-role`. Wallets remain cleanly separated per `{ userId, ownerRole }` (index migration `v20`). Role upgrades emit audit action `user.role_enabled`.
 
-### C. Vehicle Onboarding & Documents (`vehicles.review`) — Shape A Pagination
+### C. Vehicle Onboarding & Documents (`vehicles.review` / `drivers.manage`) — Shape A Pagination
 
-| Method | Backend Path                                   | Query / Body                                                                 |
-| ------ | ---------------------------------------------- | ---------------------------------------------------------------------------- |
-| `GET`  | `/admin/vehicles`                              | `?status=incomplete\|pending\|approved\|rejected\|suspended&page=1&limit=20` |
-| `GET`  | `/admin/vehicles/:vehicleId`                   | —                                                                            |
-| `POST` | `/admin/vehicles/:vehicleId/approve`           | `{ passenger_seats }` (**BIKE = max 1!**)                                    |
-| `POST` | `/admin/vehicles/:vehicleId/reject`            | `{ reason_code, note }`                                                      |
-| `POST` | `/admin/vehicle-documents/:documentId/approve` | —                                                                            |
-| `POST` | `/admin/vehicle-documents/:documentId/reject`  | `{ reason_code, note }`                                                      |
+| Method | Backend Path                                   | Permission        | Query / Body                                                                         |
+| ------ | ---------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------ |
+| `GET`  | `/admin/vehicles`                              | `vehicles.review` | `?status=incomplete\|pending\|approved\|rejected\|suspended&search=&page=1&limit=20` |
+| `GET`  | `/admin/vehicles/:vehicleId`                   | `vehicles.review` | Returns vehicle, owner, and docs with **OCR metadata & plate comparison**            |
+| `POST` | `/admin/vehicles/:vehicleId/approve`           | `vehicles.review` | `{ passenger_seats }` (**BIKE = max 1!**, `CAR = 1..max`)                            |
+| `POST` | `/admin/vehicles/:vehicleId/reject`            | `vehicles.review` | `{ reason_code, note }`                                                              |
+| `POST` | `/admin/vehicles/:vehicleId/suspend`           | `drivers.manage`  | `{ reason }` (3–500 chars; only from `approved`)                                     |
+| `POST` | `/admin/vehicles/:vehicleId/reactivate`        | `drivers.manage`  | — (only from `suspended`; blocked `409` if vehicle type is disabled)                 |
+| `POST` | `/admin/vehicle-documents/:documentId/approve` | `vehicles.review` | —                                                                                    |
+| `POST` | `/admin/vehicle-documents/:documentId/reject`  | `vehicles.review` | `{ reason_code, note }`                                                              |
+
+- `search` matches normalized `plateNumber` fragment (e.g. `GJ05AB` or `GJ 05 AB`).
+- **Per-driver vehicle limit:** max **1 `BIKE` + 1 `CAR`** (enforced by unique DB index `driverId_vehicleTypeCode_unique`).
+- Default vehicle document types: **`VEHICLE_RC`** (**mandatory**), **`VEHICLE_PHOTO`** (**mandatory** unless changed by Admin), **`VEHICLE_INSURANCE`** (**optional** for onboarding), **`VEHICLE_PUC`** (**optional** for onboarding).
+- Viewing `GET /admin/vehicles/:vehicleId` automatically records `vehicle.documents_viewed` in audit logs.
 
 ### D. Rides Lookup (`rides.read`) — Shape B Pagination
 
@@ -349,7 +364,7 @@ Poll every 15s (`refetchInterval: 15_000`), show Leaflet map pin (`ssr: false`),
 | `POST` | `/admin/cities/:cityId/config` | `{ values?, reason }`                |
 | `PUT`  | `/admin/cities/:cityId/config` | `{ patch, reason, expectedVersion }` |
 
-Fields: `currency` (`INR`), `timezone` (`Asia/Kolkata`), `commissionPercent` (`0-50`, max 2 decimals), `minFarePaise`, `maxDetourMeters` (nullable), `vehicles.BIKE` / `vehicles.CAR` (`enabled`, `minPricePerKmPaise`, `maxPricePerKmPaise`).
+Fields: `currency` (`INR`), `timezone` (`Asia/Kolkata`), `commissionPercent` (`0-50`, max 2 decimals), `minFarePaise` (default `2000` = ₹20 — strictly enforced on ride create, update & recurring!), `maxDetourMeters` (nullable), **`maxPickupRadiusMeters`** (nullable, `100–10000`, separate from detour), **`maxDropRadiusMeters`** (nullable, `100–10000`, separate from detour), `vehicles.BIKE` / `vehicles.CAR` (`enabled`, `minPricePerKmPaise`, `maxPricePerKmPaise`).
 Handle `409 CONFLICT` on stale `expectedVersion` by prompting reload. Mandatory `reason` (3–500 chars).
 
 ### L. Global Booking Settings (`settings.read` / `settings.manage`)
@@ -360,6 +375,38 @@ Handle `409 CONFLICT` on stale `expectedVersion` by prompting reload. Mandatory 
 | `PUT`  | `/admin/settings/booking` | `{ patch, reason }` |
 
 Fields: `approvalTimeoutMinutes` (1–120), `instantBookingAllowed`, `freeCancelMinutesBeforeDeparture`, `lateCancelMinutesBeforeDeparture` (`<= freeCancel`), `lateCancelFeeBasisPoints` (0–10000), `veryLateCancelFeeBasisPoints` (`>= lateCancelFee`), `driverStrikeSuspensionThreshold` (1–10).
+
+### M. Document Types Management (`masterdata.manage`) — Plain Array Response
+
+> Note: Request bodies & query params use `snake_case`; response objects use `camelCase`. Not paginated (`data: AdminDocumentType[]`).
+
+| Method | Backend Path                             | Query / Body                                                                                              |
+| ------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/admin/document-types`                  | `?applies_to=driver\|vehicle&is_active=true\|false`                                                       |
+| `POST` | `/admin/document-types`                  | `{ code, name, applies_to, is_required, has_expiry, has_number, is_active, sort_order }`                  |
+| `PUT`  | `/admin/document-types/:documentTypeId`  | Partial `{ name?, is_required?, has_expiry?, has_number?, is_active?, sort_order? }` (**code/applies_to locked!**) |
+
+- Duplicate `code` returns `409 CONFLICT`. Deactivate with `{ is_active: false }` (never hard-delete).
+- Changes reflect immediately in driver app (`GET /driver/document-types`).
+
+### N. Vehicle Types Management (`masterdata.manage`) — Plain Array Response
+
+| Method | Backend Path                  | Body                                                                                                                          |
+| ------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/admin/vehicle-types`        | — (`data: AdminVehicleType[]`)                                                                                                |
+| `PUT`  | `/admin/vehicle-types/:code`  | `{ name?, default_passenger_seats?, max_passenger_seats?, required_doc_codes?, optional_doc_codes?, is_active?, legal_approval_reference?, sort_order?, reason }` |
+
+- `:code` is `BIKE` or `CAR` (case-insensitive). Mandatory `reason` (1–300 chars) + at least 1 changed field.
+- Platform safety guards: `BIKE` stays locked to **`default = 1, max = 1`**, `default <= max`, no overlap between `required_doc_codes` and `optional_doc_codes`, and enabling `BIKE` requires `legal_approval_reference`.
+
+### O. Audit Logs Viewer (`audit.read`) — Shape B Pagination
+
+| Method | Backend Path        | Query                                                                       |
+| ------ | ------------------- | --------------------------------------------------------------------------- |
+| `GET`  | `/admin/audit-logs` | `?entity=&entity_id=&action=&actor_id=&actor_type=admin\|user\|system&page=1&limit=20` |
+
+- Ordered newest first (`createdAt desc`), max `limit = 100`.
+- Sensitive keys (`password`, `token`, `aadhaar`, `panNumber`, `licenceNumber`, `frontUrl`, `backUrl`, `ocrRawText`, etc.) are automatically `[REDACTED]`.
 
 ---
 

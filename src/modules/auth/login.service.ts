@@ -37,7 +37,7 @@ export function createLoginService(deps: {
       // The code is checked first, so a wrong code reveals nothing about whether an account exists.
       await otp.verifyOtp({ mobile, appRole, otp: code });
       const { user, created } = await findOrCreateUserForLogin({ mobile, role: appRole });
-      const tokens = await sessions.start({ userId: user.id, role: user.role }, device);
+      const tokens = await sessions.start({ userId: user.id, role: appRole }, device);
       return { tokens, user, isNewUser: created, profileComplete: user.name !== null };
     },
 

@@ -28,6 +28,8 @@ import {
 import { OutboxEventModel } from './modules/payments/outbox-event.model.js';
 import { createWalletHoldService } from './modules/wallet/wallet-hold.service.js';
 import { createWalletService } from './modules/wallet/wallet.service.js';
+import { evaluateOcrResult, MockOcrProvider, type OcrDocumentKind } from './services/ocr/index.js';
+import { DocumentTypeModel, DriverDocumentModel } from './modules/driver/document.model.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 const OUTBOX_BATCH_SIZE = 100;
@@ -39,6 +41,7 @@ export interface CoreWorkerHandlers {
   dispatchOutboxBatch(): Promise<{ dispatched: number }>;
   dispatchNotification(input: DispatchNotificationInput): Promise<unknown>;
   generateRecurringRides(): Promise<{ processed: number }>;
+  processOcrDocument(input: { documentId: string }): Promise<unknown>;
 }
 
 /**
@@ -90,6 +93,17 @@ export function registerCoreWorkers(workers: WorkerManager, handlers: CoreWorker
     queueName: QUEUE_NAMES.RECURRING_RIDES,
     concurrency: 1,
     processor: () => handlers.generateRecurringRides(),
+  });
+
+  workers.register<{ documentId?: string }, unknown>({
+    queueName: QUEUE_NAMES.OCR_PROCESSING,
+    concurrency: 2,
+    processor: (data) => {
+      if (!data.documentId) {
+        return Promise.reject(unrecoverableJobError('Missing documentId for OCR job'));
+      }
+      return handlers.processOcrDocument({ documentId: data.documentId });
+    },
   });
 }
 
@@ -143,6 +157,55 @@ function buildDefaultHandlers(logger: Logger): CoreWorkerHandlers {
       return { dispatched };
     },
     generateRecurringRides: () => Promise.resolve({ processed: 0 }),
+    processOcrDocument: async ({ documentId }) => {
+      const doc = await DriverDocumentModel.findById(documentId).exec();
+      if (!doc) return { skipped: true, reason: 'not_found' };
+      const type = await DocumentTypeModel.findById(doc.documentTypeId)
+        .select('code')
+        .lean()
+        .exec();
+      const kind = (type?.code ?? 'OTHER') as OcrDocumentKind;
+      await DriverDocumentModel.updateOne(
+        { _id: doc._id },
+        { $set: { ocrStatus: 'processing' } },
+      ).exec();
+      try {
+        // Live OCR provider is not configured; MockOcrProvider routes docs to manual admin review.
+        const provider = new MockOcrProvider();
+        const result = await provider.extract({
+          documentKind: kind,
+          contentType: doc.fileFront.contentType,
+          bytes: Buffer.alloc(0),
+        });
+        const evaluation = evaluateOcrResult({ result, documentKind: kind });
+        await DriverDocumentModel.updateOne(
+          { _id: doc._id },
+          {
+            $set: {
+              ocrStatus: evaluation.needsManualReview ? 'mismatch' : 'completed',
+              ocrProvider: result.provider,
+              ocrConfidence: result.confidence,
+              ocrExtracted: evaluation.sanitizedFields,
+              ocrMismatchFlags: evaluation.mismatchFlags,
+              ocrProcessedAt: new Date(),
+            },
+            $unset: { ocrErrorCode: 1 },
+          },
+        ).exec();
+        return {
+          documentId,
+          provider: result.provider,
+          needsManualReview: evaluation.needsManualReview,
+          mismatchFlags: evaluation.mismatchFlags,
+        };
+      } catch (error) {
+        await DriverDocumentModel.updateOne(
+          { _id: doc._id },
+          { $set: { ocrStatus: 'failed', ocrErrorCode: 'OCR_PROVIDER_ERROR' } },
+        ).exec();
+        throw error;
+      }
+    },
   };
 }
 

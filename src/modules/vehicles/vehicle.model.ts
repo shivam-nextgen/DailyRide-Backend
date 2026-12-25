@@ -6,7 +6,12 @@ import {
   lockFields,
   refField,
 } from '../../database/schema-conventions.js';
-import { ReviewReasonCode, VehicleStatus, VehicleTypeCode } from '../../types/enums.js';
+import {
+  ReviewReasonCode,
+  VEHICLE_TYPE_CODE_PATTERN,
+  VehicleStatus,
+  type VehicleTypeCode,
+} from '../../types/enums.js';
 import {
   BIKE_PASSENGER_SEATS,
   MAX_PASSENGER_SEATS_ANY_TYPE,
@@ -16,8 +21,7 @@ import {
 /**
  * A kind of vehicle: Car or Bike. Master data, seeded by `npm run seed:vehicle-types` and changed with
  * `npm run vehicle-types`. `isActive` is the switch that decides whether drivers can register and get approved
- * vehicles of this type. A type that needs legal approval (Bike) can only be switched on with a reference to that
- * approval, and every change is audited.
+ * vehicles of this type.
  */
 /**
  * The bike rule for update queries. Document hooks (`pre('validate')`) do not run for `updateOne` and friends, so
@@ -111,11 +115,13 @@ export interface VehicleType {
   name: string;
   /** Passenger seats a vehicle of this type may have at most. The driver is not counted. Bike is always 1. */
   maxPassengerSeats: number;
+  /** Default passenger seats preselected when registering a vehicle of this type. Bike is always 1. */
+  defaultPassengerSeats?: number | undefined;
+  /** Document type codes required for vehicles of this type (e.g. `VEHICLE_RC`). */
+  requiredDocCodes?: string[] | undefined;
+  /** Document type codes accepted optionally for vehicles of this type (e.g. `VEHICLE_INSURANCE`). */
+  optionalDocCodes?: string[] | undefined;
   isActive: boolean;
-  /** True for types that may only be offered after a legal approval (Bike in Gujarat). */
-  requiresLegalApproval: boolean;
-  /** Reference of the approval (for example an order number), required to switch such a type on. */
-  legalApprovalReference?: string | undefined;
   sortOrder: number;
 }
 
@@ -127,7 +133,7 @@ export type VehicleTypeDocument = VehicleType & {
 
 const vehicleTypeSchema = createSchema(
   {
-    code: enumField(VehicleTypeCode),
+    code: { type: String, required: true, match: VEHICLE_TYPE_CODE_PATTERN },
     name: { type: String, required: true, trim: true, minlength: 1, maxlength: 50 },
     maxPassengerSeats: {
       type: Number,
@@ -139,21 +145,49 @@ const vehicleTypeSchema = createSchema(
         message: 'maxPassengerSeats must be a whole number',
       },
     },
+    defaultPassengerSeats: {
+      type: Number,
+      required: true,
+      default: 1,
+      min: 1,
+      max: MAX_PASSENGER_SEATS_ANY_TYPE,
+      validate: {
+        validator: Number.isSafeInteger,
+        message: 'defaultPassengerSeats must be a whole number',
+      },
+    },
+    requiredDocCodes: {
+      type: [String],
+      default: [],
+    },
+    optionalDocCodes: {
+      type: [String],
+      default: [],
+    },
     isActive: { type: Boolean, required: true, default: false },
-    requiresLegalApproval: { type: Boolean, required: true, default: false },
-    legalApprovalReference: { type: String, trim: true, maxlength: 200 },
     sortOrder: { type: Number, required: true, default: 0, min: 0 },
   },
   { collection: 'vehicleTypes' },
 );
 vehicleTypeSchema.pre('validate', function () {
   // The one-passenger rule of bikes also holds for the master data itself.
-  if (this.get('code') === 'BIKE' && this.get('maxPassengerSeats') !== BIKE_PASSENGER_SEATS) {
-    this.invalidate('maxPassengerSeats', 'A bike carries exactly one passenger');
+  if (this.get('code') === 'BIKE') {
+    if (this.get('maxPassengerSeats') !== BIKE_PASSENGER_SEATS) {
+      this.invalidate('maxPassengerSeats', 'A bike carries exactly one passenger');
+    }
+    const def = this.get('defaultPassengerSeats') as number | undefined;
+    if (def !== undefined && def !== BIKE_PASSENGER_SEATS) {
+      this.invalidate('defaultPassengerSeats', 'A bike carries exactly one passenger');
+    }
+  }
+  const maxSeats = this.get('maxPassengerSeats') as number | undefined;
+  const defaultSeats = this.get('defaultPassengerSeats') as number | undefined;
+  if (maxSeats !== undefined && defaultSeats !== undefined && defaultSeats > maxSeats) {
+    this.invalidate('defaultPassengerSeats', 'Default seats cannot exceed max seats');
   }
 });
-lockFields(vehicleTypeSchema, ['code', 'requiresLegalApproval']);
-guardBikeSeatsOnUpdate(vehicleTypeSchema, 'code', ['maxPassengerSeats']);
+lockFields(vehicleTypeSchema, ['code']);
+guardBikeSeatsOnUpdate(vehicleTypeSchema, 'code', ['maxPassengerSeats', 'defaultPassengerSeats']);
 
 export const VehicleTypeModel = defineModel<VehicleType>('VehicleType', vehicleTypeSchema);
 
@@ -178,6 +212,8 @@ export interface Vehicle {
   /** Normalised, for example GJ05AB1234. */
   plateNumber: string;
   declaredPassengerSeats: number;
+  /** Optional fuel type (e.g. petrol, diesel, cng, ev). */
+  fuelType?: 'petrol' | 'diesel' | 'cng' | 'ev' | undefined;
   /** Set when the vehicle is approved. */
   passengerSeatCapacity?: number | undefined;
   acAvailable: boolean;
@@ -204,11 +240,17 @@ const vehicleSchema = createSchema(
   {
     driverId: { ...refField('users'), immutable: true },
     vehicleTypeId: { ...refField('vehicleTypes'), immutable: true },
-    vehicleTypeCode: { ...enumField(VehicleTypeCode), immutable: true },
+    vehicleTypeCode: {
+      type: String,
+      required: true,
+      immutable: true,
+      match: VEHICLE_TYPE_CODE_PATTERN,
+    },
     make: { type: String, required: true, trim: true, minlength: 1, maxlength: 50 },
     model: { type: String, required: true, trim: true, minlength: 1, maxlength: 50 },
     color: { type: String, required: true, trim: true, minlength: 1, maxlength: 30 },
     year: { type: Number, required: true, min: 1980, max: 2100, validate: Number.isSafeInteger },
+    fuelType: { type: String, enum: ['petrol', 'diesel', 'cng', 'ev'] },
     plateNumber: { type: String, required: true, match: /^[A-Z0-9]{4,15}$/ },
     declaredPassengerSeats: { ...seats, required: true },
     passengerSeatCapacity: { ...seats },

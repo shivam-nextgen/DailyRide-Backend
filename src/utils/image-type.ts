@@ -12,7 +12,22 @@ export const IMAGE_EXTENSIONS: Readonly<Record<AllowedImageType, string>> = {
   'image/webp': 'webp',
 };
 
+/** Accepted MIME types for KYC and vehicle documents (images plus PDF). */
+export const ALLOWED_DOCUMENT_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+export type AllowedDocumentType = (typeof ALLOWED_DOCUMENT_TYPES)[number];
+
+export const DOCUMENT_EXTENSIONS: Readonly<Record<AllowedDocumentType, string>> = {
+  ...IMAGE_EXTENSIONS,
+  'application/pdf': 'pdf',
+};
+
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
 const startsWith = (bytes: Uint8Array, signature: readonly number[], offset = 0): boolean =>
   bytes.length >= offset + signature.length &&
   signature.every((byte, i) => bytes[offset + i] === byte);
@@ -28,5 +43,13 @@ export function detectImageType(bytes: Uint8Array): AllowedImageType | null {
   ) {
     return 'image/webp';
   }
+  return null;
+}
+
+/** The document type of `bytes` (JPEG, PNG, WebP or PDF), or null otherwise. */
+export function detectDocumentType(bytes: Uint8Array): AllowedDocumentType | null {
+  const image = detectImageType(bytes);
+  if (image) return image;
+  if (startsWith(bytes, PDF)) return 'application/pdf';
   return null;
 }

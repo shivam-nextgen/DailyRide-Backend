@@ -17,11 +17,10 @@ import { VehicleTypeCode } from '../src/types/enums.js';
 const USAGE = `Usage:
   vehicle-types show
   vehicle-types seed                                      create Car and Bike if they are missing (Bike starts off)
-  vehicle-types enable  --type BIKE --legal-ref "order no." --reason "why"
+  vehicle-types enable  --type BIKE --reason "why"
   vehicle-types disable --type BIKE --reason "why"
   vehicle-types set-max-seats --type CAR --seats 6 --reason "why"
-"enable" switches a type on for new registrations and approvals. A type that needs legal approval (Bike) needs
---legal-ref. Rides in a city are also limited by that city's configuration (npm run city-config).
+"enable" switches a type on for new registrations and approvals. Rides in a city are also limited by that city's configuration (npm run city-config).
 Every change is recorded in the audit trail as system:cli.`;
 
 function option(args: string[], name: string): string | undefined {
@@ -37,8 +36,7 @@ async function show(): Promise<void> {
   if (types.length === 0) console.info('No vehicle types. Run "vehicle-types seed".');
   for (const type of types) {
     console.info(
-      `${type.code.padEnd(5)} ${type.isActive ? 'on ' : 'off'}  max passenger seats ${String(type.maxPassengerSeats)}` +
-        `${type.requiresLegalApproval ? `  legal approval: ${type.legalApprovalReference ?? 'required, not given'}` : ''}`,
+      `${type.code.padEnd(5)} ${type.isActive ? 'on ' : 'off'}  max passenger seats ${String(type.maxPassengerSeats)}`,
     );
   }
 }
@@ -82,7 +80,6 @@ async function main(): Promise<number> {
           code,
           active: command === 'enable',
           reason,
-          legalApprovalReference: option(args, 'legal-ref'),
         });
         console.info(`${code} is now ${command === 'enable' ? 'on' : 'off'}.`);
       } else if (command === 'set-max-seats') {

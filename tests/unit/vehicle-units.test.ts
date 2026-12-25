@@ -143,11 +143,11 @@ describe('vehicle request bodies', () => {
   });
 
   it.each([
-    ['an unknown type', { vehicle_type_code: 'AUTO' }],
+    ['an invalid type code', { vehicle_type_code: 'AUTO-1' }],
     ['a type in lower case', { vehicle_type_code: 'car' }],
     ['no seats', { passenger_seats: 0 }],
     ['half a seat', { passenger_seats: 1.5 }],
-    ['too many seats', { passenger_seats: 9 }],
+    ['too many seats', { passenger_seats: 11 }],
     ['seats as text', { passenger_seats: '4' }],
     ['a year before 1980', { year: 1979 }],
     ['a year two years ahead', { year: 2032 }],

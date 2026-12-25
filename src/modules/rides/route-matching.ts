@@ -50,6 +50,8 @@ export interface MatchPickupDropInput {
   canonicalDistanceMeters?: number;
   driverDetourLimitMeters: number;
   maxSnapDistanceMeters?: number;
+  maxPickupSnapDistanceMeters?: number;
+  maxDropSnapDistanceMeters?: number;
   minSegmentDistanceMeters?: number;
   gpsSnapToleranceMeters?: number;
 }
@@ -64,6 +66,8 @@ export function matchPickupDropToRoute(input: MatchPickupDropInput): RouteMatchR
     ? buildRouteIndex(input.route)
     : (input.route as RouteIndex);
   const maxSnap = input.maxSnapDistanceMeters ?? DEFAULT_SNAPPING_TOLERANCE_METERS;
+  const maxPickupSnap = input.maxPickupSnapDistanceMeters ?? maxSnap;
+  const maxDropSnap = input.maxDropSnapDistanceMeters ?? maxSnap;
   const minSegment = input.minSegmentDistanceMeters ?? MIN_SEGMENT_DISTANCE_METERS;
   const gpsTolerance = input.gpsSnapToleranceMeters ?? DEFAULT_SNAP_TOLERANCE_METERS;
 
@@ -88,10 +92,10 @@ export function matchPickupDropToRoute(input: MatchPickupDropInput): RouteMatchR
     segmentIndex: detour.dropProjection.segmentIndex,
   };
 
-  if (pickup.offsetMeters > maxSnap) {
+  if (pickup.offsetMeters > maxPickupSnap) {
     return { matched: false, reason: 'PICKUP_OFF_ROUTE', pickup, drop };
   }
-  if (drop.offsetMeters > maxSnap) {
+  if (drop.offsetMeters > maxDropSnap) {
     return { matched: false, reason: 'DROP_OFF_ROUTE', pickup, drop };
   }
   if (pickup.routeFraction >= drop.routeFraction) {
@@ -148,15 +152,21 @@ export function matchCandidateRides(
   for (const ride of candidates) {
     const coords = ride.route.geometry.coordinates;
     if (coords.length < 2) continue;
+    const globalSnap = input.maxSnapDistanceMeters ?? DEFAULT_SNAPPING_TOLERANCE_METERS;
     const result = matchPickupDropToRoute({
       pickup: input.pickup,
       drop: input.drop,
       route: coords,
       canonicalDistanceMeters: ride.route.distanceMeters,
       driverDetourLimitMeters: ride.driverDetourLimitMeters,
-      ...(input.maxSnapDistanceMeters === undefined
-        ? {}
-        : { maxSnapDistanceMeters: input.maxSnapDistanceMeters }),
+      maxPickupSnapDistanceMeters:
+        ride.pickupRadiusMeters === undefined
+          ? globalSnap
+          : Math.min(globalSnap, ride.pickupRadiusMeters),
+      maxDropSnapDistanceMeters:
+        ride.dropRadiusMeters === undefined
+          ? globalSnap
+          : Math.min(globalSnap, ride.dropRadiusMeters),
       ...(input.minSegmentDistanceMeters === undefined
         ? {}
         : { minSegmentDistanceMeters: input.minSegmentDistanceMeters }),

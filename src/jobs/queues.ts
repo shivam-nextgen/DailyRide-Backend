@@ -12,8 +12,14 @@ export const QUEUE_NAMES = {
   OUTBOX_DISPATCH: 'outbox-dispatch',
   RECURRING_RIDES: 'recurring-rides',
   NOTIFICATIONS: 'notifications',
+  OCR_PROCESSING: 'ocr-processing',
   DEAD_LETTER: 'dead-letter',
 } as const;
+
+/** Deterministic BullMQ job ID so duplicate OCR triggers for the same document collapse to one job. */
+export function ocrJobId(documentId: string): string {
+  return `ocr-${documentId}`;
+}
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
 

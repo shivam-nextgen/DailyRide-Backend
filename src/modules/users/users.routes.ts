@@ -6,10 +6,12 @@ import {
   type Response,
 } from 'express';
 import multer, { MulterError } from 'multer';
+import { z } from 'zod';
 import { AppError } from '../../errors/app-error.js';
 import { createRouteLimit } from '../../middlewares/rate-limit.js';
 import { validate } from '../../middlewares/validate.js';
 import type { RateLimiter } from '../../services/rate-limiter.js';
+import { UserRole } from '../../types/enums.js';
 import { successBody } from '../../utils/response.js';
 import { MAX_PROFILE_PHOTO_BYTES, type ProfileService } from './profile.service.js';
 import {
@@ -24,11 +26,19 @@ export interface UsersRouterDependencies {
   profile: ProfileService;
   /** Requires a valid access token and sets `req.auth`. */
   authenticate: RequestHandler;
+  /** Signs a rotated access token when switching between enabled roles on the same account. */
+  signAccessToken?: (claims: {
+    userId: string;
+    role: UserRole;
+    sessionId: string;
+  }) => Promise<{ token: string; expiresInSeconds: number }>;
   /** Optional rate limiter applied only to multipart photo uploads on `PUT /users/me`. */
   limiter?: RateLimiter;
   /** Max profile photo uploads per user per hour when `limiter` is provided. */
   uploadsPerHour?: number;
 }
+
+const roleSwitchBodySchema = z.object({ role: UserRole.schema }).strict();
 
 const PHOTO_FIELD = 'photo';
 /** One photo plus room for text fields and multipart framing. */
@@ -106,6 +116,7 @@ function readOptionalProfilePhoto(req: Request, res: Response, next: NextFunctio
 export function createUsersRouter({
   profile,
   authenticate,
+  signAccessToken,
   limiter,
   uploadsPerHour = 20,
 }: UsersRouterDependencies): Router {
@@ -171,6 +182,51 @@ export function createUsersRouter({
     },
   );
 
+  router.post(
+    '/users/me/roles/enable',
+    authenticate,
+    validate({ body: roleSwitchBodySchema }),
+    async (req, res) => {
+      const { role } = req.body as z.output<typeof roleSwitchBodySchema>;
+      const result = await profile.enableRole(currentUserId(req.auth), role);
+      res.status(200).json(successBody(result, `${role} role enabled`));
+    },
+  );
+
+  router.post(
+    '/users/me/switch-role',
+    authenticate,
+    validate({ body: roleSwitchBodySchema }),
+    async (req, res) => {
+      if (req.auth?.kind !== 'user') {
+        throw new AppError('UNAUTHORIZED', 'Authentication required');
+      }
+      if (!signAccessToken) {
+        throw new AppError('SERVICE_UNAVAILABLE', 'Role switching is not configured.');
+      }
+      const { role } = req.body as z.output<typeof roleSwitchBodySchema>;
+      const updatedProfile = await profile.assertRoleEnabled(req.auth.userId, role);
+      const signed = await signAccessToken({
+        userId: req.auth.userId,
+        role,
+        sessionId: req.auth.sessionId,
+      });
+      res.status(200).json(
+        successBody(
+          {
+            accessToken: signed.token,
+            tokenType: 'Bearer',
+            expiresInSeconds: signed.expiresInSeconds,
+            activeRole: role,
+            roles: updatedProfile.roles,
+            profile: updatedProfile,
+          },
+          'Active role switched',
+        ),
+      );
+    },
+  );
+
   return router;
 }
 
@@ -180,7 +236,13 @@ export function inertUsersDependencies(): UsersRouterDependencies {
     throw new Error('Inert users dependencies cannot handle requests');
   };
   return {
-    profile: { get: unavailable, update: unavailable, setLanguage: unavailable },
+    profile: {
+      get: unavailable,
+      update: unavailable,
+      setLanguage: unavailable,
+      enableRole: unavailable,
+      assertRoleEnabled: unavailable,
+    },
     authenticate: (_req, _res, next) => {
       next(new Error('Inert users dependencies cannot handle requests'));
     },

@@ -247,8 +247,7 @@ const enableBike = () =>
     setVehicleTypeActive({
       code: 'BIKE',
       active: true,
-      reason: 'Legal approval received',
-      legalApprovalReference: 'GJ/RTO/2030/17',
+      reason: 'Enabling bikes',
     }),
   );
 
@@ -322,25 +321,17 @@ describe('vehicle types and the legal switch', () => {
     expect(await collection('vehicles').countDocuments()).toBe(0);
   });
 
-  it('needs a legal approval reference to switch bikes on, and records the change', async () => {
-    await expect(
-      runWithActor(systemActor('test'), () =>
-        setVehicleTypeActive({ code: 'BIKE', active: true, reason: 'Go live' }),
-      ),
-    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    expect((await VehicleTypeModel.findOne({ code: 'BIKE' }).lean())!.isActive).toBe(false);
-
+  it('switches bikes on and records the change in the audit trail', async () => {
     await enableBike();
     const bike = (await VehicleTypeModel.findOne({ code: 'BIKE' }).lean())!;
-    expect(bike).toMatchObject({ isActive: true, legalApprovalReference: 'GJ/RTO/2030/17' });
+    expect(bike).toMatchObject({ isActive: true });
     expect(await AuditLogModel.findOne({ action: 'vehicle_type.enabled' }).lean()).toMatchObject({
       actorType: 'system',
       actorId: 'test',
       newValue: {
         code: 'BIKE',
         isActive: true,
-        legalApprovalReference: 'GJ/RTO/2030/17',
-        reason: 'Legal approval received',
+        reason: 'Enabling bikes',
       },
     });
     await expect(enableBike()).rejects.toMatchObject({ code: 'CONFLICT' }); // already on
@@ -577,21 +568,23 @@ describe('POST /driver/vehicles', () => {
     expect(await collection('vehicles').countDocuments({ plateNumber: number })).toBe(1);
   });
 
-  it('caps a driver at five vehicles, even when they are added at the same moment', async () => {
+  it('caps a driver at one car even when several are added at the same moment', async () => {
     const driver = await newDriver();
     const results = await Promise.all(
-      Array.from({ length: 8 }, () => addVehicle(driver, carBody())),
+      Array.from({ length: 4 }, () => addVehicle(driver, carBody())),
     );
-    expect(results.filter((r) => r.status === 201)).toHaveLength(5);
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
     const refused = results.filter((r) => r.status !== 201);
     expect(refused).toHaveLength(3);
     for (const r of refused) expect(r.status).toBe(409);
     const stored = await collection('vehicles')
       .find({ driverId: new mongoose.Types.ObjectId(driver.id) })
       .toArray();
-    expect(stored.map((v) => v['slot']).sort()).toEqual([0, 1, 2, 3, 4]);
-    expect(stored.filter((v) => v['isDefault'])).toHaveLength(1);
-    expect((await addVehicle(driver, carBody())).body.message).toContain('at most 5 vehicles');
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.['isDefault']).toBe(true);
+    expect((await addVehicle(driver, carBody())).body.message).toContain(
+      'at most one bike and one car',
+    );
   }, 60_000);
 
   it.each([
@@ -1207,28 +1200,15 @@ describe('the vehicle-types command', () => {
       expect(seeded.status).toBe(0);
       expect(seeded.stdout).toContain('Created:  CAR, BIKE');
       expect(seeded.stdout).toMatch(/BIKE\s+off/);
-      const noRef = run('tools/vehicle-types.ts', [
-        'enable',
-        '--type',
-        'BIKE',
-        '--reason',
-        'go live',
-      ]);
-      expect(noRef.status).toBe(1);
-      expect(noRef.stderr).toContain('legal approval reference');
       const on = run('tools/vehicle-types.ts', [
         'enable',
         '--type',
         'BIKE',
-        '--legal-ref',
-        'GJ/RTO/2030/17',
         '--reason',
         'go live',
       ]);
       expect(on.status).toBe(0);
-      expect(on.stdout).toMatch(
-        /BIKE\s+on\s+max passenger seats 1\s+legal approval: GJ\/RTO\/2030\/17/,
-      );
+      expect(on.stdout).toMatch(/BIKE\s+on\s+max passenger seats 1/);
       expect(
         run('tools/vehicle-types.ts', [
           'set-max-seats',

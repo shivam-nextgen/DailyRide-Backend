@@ -236,8 +236,12 @@ export function createCandidateSearchService(
     const cityConfig = await getCityConfig(pickupZone.cityId);
 
     const requestedTypes: readonly VehicleTypeCode[] =
-      input.vehicleTypes && input.vehicleTypes.length > 0 ? input.vehicleTypes : ['CAR', 'BIKE'];
-    const allowedVehicleTypes = requestedTypes.filter((code) => cityConfig.vehicles[code].enabled);
+      input.vehicleTypes && input.vehicleTypes.length > 0
+        ? input.vehicleTypes
+        : Object.keys(cityConfig.vehicles);
+    const allowedVehicleTypes = requestedTypes.filter(
+      (code) => cityConfig.vehicles[code]?.enabled === true,
+    );
 
     const filter = buildCandidateQuery({
       cityId: pickupZone.cityId,
