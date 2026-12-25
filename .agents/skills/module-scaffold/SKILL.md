@@ -24,43 +24,48 @@ src/modules/<domain>/
 ├── models/<domain>.model.ts
 ├── validations/<domain>.validation.ts
 ├── interfaces/<domain>.interface.ts
-└── helpers/                               # optional: pure domain rules only
+└── helpers/                               # optional: pure domain math/mappers/policies only
 ```
+
+Keep each file focused and concise (`<= 400` lines). If a domain has multiple sub-areas, split into `<area>.service.ts`, `<area>.validation.ts`, and focused interface files re-exported from `interfaces/<domain>.interface.ts`.
 
 ## 2. Step-by-Step Build Order
 
-1. **Interfaces (`interfaces/<domain>.interface.ts`):**
+1. **Enums & IDs (`@/types/`):**
+   - Add any persistent or shared domain enums to `src/types/enums.ts` using `defineEnum(...)` and register their names in `tests/unit/shared/ids-enums.test.ts`. Never define `z.enum(...)` inside `models/` or `helpers/`.
+   - Reuse branded IDs (`UserId`, `RideId`, `BookingId`, etc.) and `idSchema` from `@/types/ids.js`.
+2. **Interfaces (`interfaces/<domain>.interface.ts`):**
    - Define `*Dto` response shapes, service/repository interfaces, and command/query payloads.
-   - Reuse branded IDs (`UserId`, `RideId`, `BookingId`, etc.) and enums from `@/types/*`.
-2. **Validations (`validations/<domain>.validation.ts`):**
+   - Respect `exactOptionalPropertyTypes: true` (`field?: Type | undefined`).
+3. **Validations (`validations/<domain>.validation.ts`):**
    - Define Zod schemas and export inferred types (`z.output<typeof ...>`).
    - Reuse `idSchema` (`@/types/ids.js`) and `pageQuerySchema` / `cursorQuerySchema` (`@/utils/pagination.js`).
-3. **Models (`models/<domain>.model.ts`):**
+4. **Models (`models/<domain>.model.ts`):**
    - Build schemas exclusively with `createSchema()` or `createAppendOnlySchema()` from `@/database/schema-conventions.js`.
-   - Keep schemas pure (no services, no Zod schemas). Add any new indexes as a new versioned migration in `src/database/indexes/definitions.ts`.
-4. **Repositories (`repositories/<domain>.repository.ts`):**
+   - Keep schemas pure (no services, no Zod schemas). Register all new indexes in `src/database/indexes/definitions.ts` (never `autoIndex`).
+5. **Repositories (`repositories/<domain>.repository.ts`):**
    - Encapsulate all Mongoose reads/writes; accept optional `session?: ClientSession`.
-   - Use `.lean()` and projections on read queries; use atomic conditional updates for state transitions.
+   - Use `.lean()` and strict projections on read queries; use atomic `findOneAndUpdate` preconditions for state transitions.
    - Reuse `assertObjectId`, `isDuplicateKeyError`, `runInTransaction`, `paginateModelQuery`, and `insertOutboxEventIdempotent` from `@/database/`.
-5. **Services (`services/<domain>.service.ts`):**
+6. **Services (`services/<domain>.service.ts`):**
    - Export `create<Domain>Service(deps)` returning the typed service interface.
-   - Keep external I/O (Maps, Razorpay, SMS, R2) outside MongoDB transactions.
-   - Add concise JSDoc on exported functions and interface methods.
-6. **Controllers (`controllers/<domain>.controller.ts`):**
+   - Keep external HTTP calls (Maps, Razorpay, SMS, R2) outside MongoDB transactions.
+   - Add concise `/** ... */` JSDoc on exported functions, interfaces, and methods.
+7. **Controllers (`controllers/<domain>.controller.ts`):**
    - Export `create<Domain>Controller(service)` returning named Express handler methods.
-   - Read `getAuthenticatedUserId(req)` / `getAuthenticatedAdminId(req)` from `@/middlewares/request-auth.js`, extract validated input, call service, and return `res.status(...).json(successBody(...))`. Zero Mongoose imports.
-7. **Routes (`routes/<domain>.routes.ts`):**
+   - Read `getAuthenticatedUserId(req)` / `getAuthenticatedAdminId(req)` from `@/middlewares/request-auth.js`, call the service, and return `res.status(...).json(successBody(...))`. Zero Mongoose imports.
+8. **Routes (`routes/<domain>.routes.ts`):**
    - Export `create<Domain>Router(deps)` and `inert<Domain>Dependencies()`.
-   - Keep routers **flat** (plain string paths, no nested `router.use('/x', child)` so `tools/openapi-coverage.ts` passes).
-8. **Public Barrel (`index.ts`):**
-   - Export only the module's router factory, `inert*Dependencies`, service factory/builder, and public interfaces/`*Dto` types. Never export `.model.ts` or `.repository.ts` for external consumption.
-9. **Wire & Document:**
-   - Register the router in `src/modules/index.ts` (`createRouteRegistry`) and module wiring in `src/app.ts` / `src/bootstrap/`.
-   - Document every route in `src/docs/openapi.yaml` (matching `operationId`, `tags`, `2xx`, and `4xx`/`5xx` responses).
+   - Keep routers **flat** (plain string paths, no nested `router.use('/x', child)` so `tools/openapi-coverage.ts` stays accurate).
+9. **Public Barrel (`index.ts`):**
+   - Export only the module's router factory, `inert*Dependencies`, service factories/builders, and public interfaces/`*Dto` types. Never export `.model.ts`, `.repository.ts`, or `.controller.ts` for external consumption.
+10. **Wire & Document:**
+    - Register the router in `src/modules/index.ts` (`createRouteRegistry`) and service wiring in `src/bootstrap/container.ts` (workers in `src/jobs/queues.ts` + `src/bootstrap/workers.ts`, realtime in `src/bootstrap/realtime.ts`). Keep `src/app.ts` thin.
+    - Document every route in `src/docs/openapi.yaml` (matching `operationId`, `tags`, `2xx`, and `4xx`/`5xx` responses).
 
 ## 3. Verification
 
-Run before finishing:
+Run before finishing (all imports use `@/*` with `.js` extensions):
 
 ```bash
 npm run format:check
@@ -68,7 +73,6 @@ npm run lint
 npm run typecheck
 npm run openapi:lint
 npm run openapi:coverage
+npm test -- --runInBand
 npm run build
 ```
-
-And run the relevant Jest unit/integration/e2e tests.
