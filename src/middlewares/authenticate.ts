@@ -3,9 +3,8 @@ import { getLogger } from '../config/logger.js';
 import { AppError } from '../errors/app-error.js';
 import type { AccessTokenService } from '../modules/auth/access-token.js';
 import type { SessionRevocations } from '../modules/auth/session-revocations.js';
-import { asId } from '../types/ids.js';
-
-const BEARER = /^Bearer\s+(\S{1,4096})$/i;
+import { extractBearerToken } from '@/utils/auth-header.js';
+import { asId } from '@/types/ids.js';
 
 /**
  * Authentication for passenger and driver endpoints. Reads `Authorization: Bearer <access token>`, checks the
@@ -22,9 +21,9 @@ export function createAuthenticate(deps: {
 }): RequestHandler {
   return async (req, _res, next) => {
     try {
-      const match = BEARER.exec(req.headers.authorization ?? '');
-      if (!match?.[1]) throw new AppError('UNAUTHORIZED', 'Authentication required');
-      const claims = await deps.accessTokens.verify(match[1]);
+      const token = extractBearerToken(req.headers.authorization);
+      if (!token) throw new AppError('UNAUTHORIZED', 'Authentication required');
+      const claims = await deps.accessTokens.verify(token);
 
       let revoked: boolean;
       try {

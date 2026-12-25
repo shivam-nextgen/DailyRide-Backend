@@ -1,5 +1,6 @@
 import { Redis } from 'ioredis';
-import type { ReadinessResult } from '../modules/health/health.routes.js';
+import type { ReadinessResult } from '@/types/health.js';
+import { computeBackoffDelay, withTimeout } from '@/utils/resilience.js';
 import type { Env } from './env.js';
 import { getLogger } from './logger.js';
 
@@ -15,8 +16,11 @@ const RETRY_MAX_MS = 5000;
  * whenever Redis comes back.
  */
 export function redisRetryDelay(attempt: number, random: () => number = Math.random): number {
-  const exponential = Math.min(RETRY_BASE_MS * 2 ** Math.max(attempt - 1, 0), RETRY_MAX_MS);
-  return Math.round(exponential + exponential * 0.2 * random());
+  return computeBackoffDelay(
+    attempt,
+    { baseDelayMs: RETRY_BASE_MS, maxDelayMs: RETRY_MAX_MS },
+    random,
+  );
 }
 
 let client: Redis | undefined;
@@ -48,14 +52,6 @@ export function createRedisClient(url: string): Redis {
   );
   redis.on('end', () => getLogger().info('Redis connection closed'));
   return redis;
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`Timed out after ${String(ms)} ms`)), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 /**

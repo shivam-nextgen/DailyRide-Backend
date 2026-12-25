@@ -1,17 +1,9 @@
 import { Router } from 'express';
-import { AppError } from '../../errors/app-error.js';
-import { successBody } from '../../utils/response.js';
+import { AppError } from '@/errors/app-error.js';
+import type { ReadinessCheck, ReadinessResult } from '@/types/health.js';
+import { successBody } from '@/utils/response.js';
 
-export interface ReadinessResult {
-  ready: boolean;
-  /** Short, client-safe reason when not ready. */
-  reason?: string;
-}
-
-export interface ReadinessCheck {
-  name: string;
-  check: () => Promise<ReadinessResult>;
-}
+export type { ReadinessCheck, ReadinessResult };
 
 async function runCheck({
   name,

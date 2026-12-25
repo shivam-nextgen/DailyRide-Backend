@@ -1,3 +1,5 @@
+import { extractBearerToken } from '@/utils/auth-header.js';
+
 /** Canonical Socket.IO namespace and room names (architecture doc section 8.9). */
 export const RIDES_NAMESPACE = '/rides';
 export const ADMIN_ROOM = 'admin';
@@ -26,10 +28,8 @@ export function extractHandshakeToken(input: {
       if (trimmed.length > 0) return trimmed;
     }
   }
-  if (typeof input.authorizationHeader === 'string') {
-    const match = /^Bearer\s+(\S+)$/i.exec(input.authorizationHeader.trim());
-    if (match?.[1]) return match[1];
-  }
+  const headerToken = extractBearerToken(input.authorizationHeader);
+  if (headerToken) return headerToken;
   return null;
 }
 

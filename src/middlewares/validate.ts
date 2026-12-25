@@ -29,3 +29,18 @@ export function validate(schemas: ValidationSchemas): RequestHandler {
     next();
   };
 }
+
+/** Validates only `req.body` against a Zod schema. */
+export function validateBody(schema: ZodType): RequestHandler {
+  return validate({ body: schema });
+}
+
+/** Validates only `req.query` against a Zod schema. */
+export function validateQuery(schema: ZodType): RequestHandler {
+  return validate({ query: schema });
+}
+
+/** Validates only `req.params` against a Zod schema. */
+export function validateParams(schema: ZodType): RequestHandler {
+  return validate({ params: schema });
+}

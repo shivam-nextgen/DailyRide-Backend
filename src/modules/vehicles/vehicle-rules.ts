@@ -1,4 +1,7 @@
-import type { VehicleStatus, VehicleTypeCode } from '../../types/enums.js';
+import type { VehicleStatus, VehicleTypeCode } from '@/types/enums.js';
+import { normalizePlateNumber } from '@/utils/vehicle-plate.js';
+
+export { normalizePlateNumber };
 
 /**
  * Rules about vehicles that hold whatever the database says.
@@ -22,23 +25,6 @@ export const MAX_VEHICLES_PER_DRIVER = 2;
 export function maxPassengerSeats(code: VehicleTypeCode, typeMaximum: number): number {
   if (code === 'BIKE') return BIKE_PASSENGER_SEATS;
   return Math.min(typeMaximum, MAX_PASSENGER_SEATS_ANY_TYPE);
-}
-
-/**
- * Indian registration numbers as people write them (`GJ 05 AB 1234`, `gj-05-ab-1234`) become one form: upper case,
- * no spaces or punctuation (`GJ05AB1234`). Two shapes are accepted:
- * - the state series: 2 letters, 1 or 2 digits, up to 3 letters, 1 to 4 digits (GJ05AB1234, DL3CAB1234, MH12A1);
- * - the Bharat series: 2 digits (year), BH, 4 digits, 1 or 2 letters (22BH1234AA).
- * Returns null for anything else.
- */
-const STATE_SERIES = /^[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{1,4}$/;
-const BHARAT_SERIES = /^\d{2}BH\d{4}[A-Z]{1,2}$/;
-
-export function normalizePlateNumber(input: string): string | null {
-  if (typeof input !== 'string' || input.length > 20) return null;
-  if (!/^[A-Za-z0-9\s\-.]+$/.test(input)) return null;
-  const plate = input.replace(/[\s\-.]/g, '').toUpperCase();
-  return STATE_SERIES.test(plate) || BHARAT_SERIES.test(plate) ? plate : null;
 }
 
 /**

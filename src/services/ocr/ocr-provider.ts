@@ -1,5 +1,5 @@
-import { startOfUtcDay } from '../../utils/date.js';
-import { normalizePlateNumber } from '../../modules/vehicles/vehicle-rules.js';
+import { startOfUtcDay } from '@/utils/date.js';
+import { normalizePlateNumber } from '@/utils/vehicle-plate.js';
 
 export type OcrDocumentKind =
   | 'DRIVING_LICENCE'

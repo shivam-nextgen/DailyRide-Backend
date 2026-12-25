@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { getLogger } from '../config/logger.js';
 import { AppError } from '../errors/app-error.js';
-import { isPermission, type Permission } from '../modules/admin/permissions.js';
+import { isPermission, type Permission } from '@/types/permissions.js';
 import type { UserRole } from '../types/enums.js';
 
 /**

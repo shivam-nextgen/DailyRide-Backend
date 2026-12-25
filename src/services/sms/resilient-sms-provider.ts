@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { Logger } from 'pino';
-import { getLogger } from '../../config/logger.js';
-import { AppError } from '../../errors/app-error.js';
+import { getLogger } from '@/config/logger.js';
+import { AppError } from '@/errors/app-error.js';
+import {
+  assertValidRetryPolicy,
+  computeBackoffDelay,
+  runWithAbortTimeout,
+  sleep as defaultSleep,
+  type RetryPolicy,
+} from '@/utils/resilience.js';
 import {
   SmsProviderError,
   type OtpMessage,
@@ -9,26 +16,7 @@ import {
   type SmsProvider,
 } from './sms-provider.js';
 
-/**
- * Timeout and retry policy applied to every SMS gateway.
- *
- * An OTP request is a user waiting on a screen, so the total time is bounded: each attempt gets
- * `timeoutMs`, attempts are spaced by exponential backoff with jitter, and nothing starts after
- * `totalTimeoutMs`. Only failures that can pass (timeouts, rate limits, gateway trouble) are retried.
- * A rejection, an invalid number or an unexpected error is returned at once.
- */
-export interface RetryPolicy {
-  /** Longest a single attempt may take. */
-  timeoutMs: number;
-  /** Attempts including the first. */
-  maxAttempts: number;
-  /** Wait before the second attempt. It doubles each time. */
-  baseDelayMs: number;
-  /** Upper limit of the wait between attempts. */
-  maxDelayMs: number;
-  /** Hard limit for everything, including waits. */
-  totalTimeoutMs: number;
-}
+export type { RetryPolicy };
 
 export const DEFAULT_SMS_POLICY: RetryPolicy = {
   timeoutMs: 5_000,
@@ -47,28 +35,13 @@ export interface ResilienceDependencies {
   logger?: Logger;
 }
 
-const defaultSleep = (milliseconds: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
-
 export function assertValidPolicy(policy: RetryPolicy): void {
-  const positive = (value: number): boolean => Number.isFinite(value) && value > 0;
-  if (!Number.isInteger(policy.maxAttempts) || policy.maxAttempts < 1) {
-    throw new RangeError('maxAttempts must be an integer of at least 1');
-  }
-  if (![policy.timeoutMs, policy.totalTimeoutMs].every(positive)) {
-    throw new RangeError('timeoutMs and totalTimeoutMs must be positive');
-  }
-  if (!(policy.baseDelayMs >= 0) || !(policy.maxDelayMs >= policy.baseDelayMs)) {
-    throw new RangeError('baseDelayMs must be 0 or more and not exceed maxDelayMs');
-  }
+  assertValidRetryPolicy(policy);
 }
 
 /** Wait before attempt number `attempt + 1`: base * 2^(attempt - 1), capped, plus up to 20% jitter. */
 export function backoffDelay(attempt: number, policy: RetryPolicy, random: () => number): number {
-  const exponential = Math.min(policy.baseDelayMs * 2 ** (attempt - 1), policy.maxDelayMs);
-  return Math.round(exponential + exponential * 0.2 * random());
+  return computeBackoffDelay(attempt, policy, random);
 }
 
 function toProviderError(error: unknown): SmsProviderError {
@@ -101,30 +74,12 @@ async function attemptOnce(
   message: OtpMessage,
   timeoutMs: number,
 ): Promise<SendResult> {
-  const controller = new AbortController();
-  let timer: NodeJS.Timeout | undefined;
-  const timedOut = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(
-        new SmsProviderError(
-          'TIMEOUT',
-          `No answer from ${provider.name} within ${String(timeoutMs)} ms`,
-        ),
-      );
-    }, timeoutMs);
-  });
-
-  // An adapter that throws synchronously is treated like one that rejects.
-  const call = new Promise<SendResult>((resolve) => {
-    resolve(provider.sendOtp(message, { signal: controller.signal }));
-  });
-  call.catch(() => undefined); // if the timeout wins, a late failure must not become an unhandled rejection
-  try {
-    return await Promise.race([call, timedOut]);
-  } finally {
-    clearTimeout(timer);
-  }
+  return runWithAbortTimeout(
+    (signal) => provider.sendOtp(message, { signal }),
+    timeoutMs,
+    (ms) =>
+      new SmsProviderError('TIMEOUT', `No answer from ${provider.name} within ${String(ms)} ms`),
+  );
 }
 
 /**

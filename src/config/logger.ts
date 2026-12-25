@@ -1,6 +1,7 @@
 import pino, { type DestinationStream, type Logger, type LoggerOptions } from 'pino';
 import { getEnv } from './env.js';
-import { getRequestId } from '../middlewares/request-context.js';
+import { getRequestId } from '@/utils/request-context.js';
+import { maskMobile } from '@/utils/mobile.js';
 
 /** Keys whose values must never appear in logs. Matched at depth 0, 1 and 2. */
 const SENSITIVE_KEYS = [
@@ -32,7 +33,6 @@ const SENSITIVE_KEYS = [
   'bankAccountNoEncrypted',
   'upiId',
   'upiIdEncrypted',
-  'documentNumber',
   'aadhaar',
   'pan',
 ] as const;
@@ -56,7 +56,7 @@ const MASKED_KEY_SET: ReadonlySet<string> = new Set(MASKED_KEYS);
 function censor(value: unknown, path: string[]): string {
   const key = path[path.length - 1];
   if (key !== undefined && MASKED_KEY_SET.has(key) && typeof value === 'string') {
-    return value.length <= 4 ? '****' : `${'*'.repeat(value.length - 4)}${value.slice(-4)}`;
+    return maskMobile(value);
   }
   return '[REDACTED]';
 }
