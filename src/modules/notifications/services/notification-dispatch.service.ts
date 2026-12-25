@@ -1,69 +1,17 @@
-import type { Logger } from 'pino';
-import type { NotificationProviderMap } from '../../services/notifications/adapters.js';
-import {
-  NotificationProviderError,
-  type NotificationChannel,
-} from '../../services/notifications/notification-provider.js';
-import type { Language } from '../../types/enums.js';
-import {
-  evaluateChannelPreference,
-  type NotificationPreference,
-} from './notification-preferences.model.js';
-import { renderNotificationTemplate, type NotificationTemplateId } from './templates.js';
-
-export type NotificationRecipients = Partial<Record<NotificationChannel, string>>;
-
-export interface DispatchNotificationInput {
-  userId: string;
-  templateId: NotificationTemplateId;
-  variables: Record<string, string | number | boolean>;
-  recipients: NotificationRecipients;
-  locale?: Language | undefined;
-  /** Override template's default channels if needed. */
-  channels?: readonly NotificationChannel[] | undefined;
-  /** Optional deep-link / metadata values for push payloads. */
-  data?: Record<string, string> | undefined;
-  /** Stable logical event key used to build per-channel idempotency keys. */
-  idempotencyKey?: string | undefined;
-  correlationId?: string | undefined;
-}
-
-export interface ChannelDeliveryOutcome {
-  channel: NotificationChannel;
-  status: 'delivered' | 'skipped' | 'failed';
-  provider?: string | undefined;
-  providerMessageId?: string | undefined;
-  attempts?: number | undefined;
-  reason?: string | undefined;
-  retryable?: boolean | undefined;
-}
-
-export interface DispatchReport {
-  templateId: NotificationTemplateId;
-  locale: Language;
-  outcomes: ChannelDeliveryOutcome[];
-  deliveredCount: number;
-  skippedCount: number;
-  failedCount: number;
-  /** True when at least one channel failed transiently so a BullMQ worker may retry safely. */
-  hasRetryableFailure: boolean;
-}
-
-export interface NotificationDispatcherDeps {
-  providers: NotificationProviderMap;
-  loadPreferences: (
-    userId: string,
-  ) => Promise<Pick<NotificationPreference, 'channels' | 'categories' | 'quietHours'> | null>;
-  logger: Logger;
-  /** Called when FCM/push reports an unregistered token so the caller can prune the device token. */
-  onUnregisteredToken?: (userId: string, token: string) => Promise<void>;
-  clock?: () => Date;
-}
+import { NotificationProviderError } from '@/services/notifications/notification-provider.js';
+import { renderNotificationTemplate } from '../helpers/notification-templates.helper.js';
+import type {
+  ChannelDeliveryOutcome,
+  DispatchNotificationInput,
+  DispatchReport,
+  NotificationDispatcherDeps,
+} from '../interfaces/notifications.interface.js';
+import { evaluateChannelPreference } from '../models/notification-preferences.model.js';
 
 /**
- * Multi-channel notification dispatcher combining localized templates (`en`/`hi`/`gu`),
- * user preference + quiet-hours evaluation, independent per-channel error isolation,
- * dead-token pruning callbacks, and PII-safe structured logging.
+ * Creates the multi-channel notification dispatcher combining localized templates (`en`/`hi`/`gu`),
+ * preference + quiet-hours evaluation, per-channel error isolation, dead push-token pruning, and
+ * structured delivery reporting.
  */
 export function createNotificationDispatcher(deps: NotificationDispatcherDeps) {
   const now = deps.clock ?? (() => new Date());

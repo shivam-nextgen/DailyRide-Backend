@@ -11,7 +11,12 @@ import {
   verifyPassword,
 } from '../helpers/password.helper.js';
 import type { AdminAuthService, AdminTokenService } from '../interfaces/admin-auth.interface.js';
-import { AdminModel } from '../models/admin.model.js';
+import {
+  findActiveAdminForPasswordChange,
+  findAdminForLoginByEmail,
+  rotateAdminPassword,
+  updateAdminLoginFields,
+} from '../repositories/admin.repository.js';
 
 /**
  * Sign-in of admins and the change of their password.
@@ -71,7 +76,7 @@ export function createAdminAuthService(deps: {
         'Too many sign-in attempts. Try again later.',
       );
 
-      const admin = await AdminModel.findOne({ email: normalized }).select('+passwordHash');
+      const admin = await findAdminForLoginByEmail(normalized);
       const stored = admin?.passwordHash ?? (await getDummyHash());
       const passwordOk = await verifyPassword(password, stored);
       if (!admin || !admin.isActive || !passwordOk) {
@@ -86,7 +91,7 @@ export function createAdminAuthService(deps: {
       const now = clock.now();
       const update: Record<string, unknown> = { lastLoginAt: now };
       if (needsRehash(stored)) update['passwordHash'] = await hashPassword(password);
-      await AdminModel.updateOne({ _id: admin._id }, { $set: update });
+      await updateAdminLoginFields(admin._id, update);
 
       await runWithActor({ type: 'admin', id: adminId, ...(ip ? { ip } : {}) }, () =>
         recordAudit({ action: 'admin.login', entity: 'admin', entityId: adminId }),
@@ -108,9 +113,7 @@ export function createAdminAuthService(deps: {
         ADMIN_PASSWORD_ATTEMPTS,
         'Too many attempts. Try again later.',
       );
-      const admin = await AdminModel.findOne({ _id: adminId, isActive: true }).select(
-        '+passwordHash',
-      );
+      const admin = await findActiveAdminForPasswordChange(adminId);
       if (!admin) throw new AppError('UNAUTHORIZED', 'Invalid or expired access token');
 
       if (!(await verifyPassword(currentPassword, admin.passwordHash))) {
@@ -132,18 +135,7 @@ export function createAdminAuthService(deps: {
       }
 
       const now = clock.now();
-      const updated = await AdminModel.findOneAndUpdate(
-        { _id: admin._id },
-        {
-          $set: {
-            passwordHash: await hashPassword(newPassword),
-            mustChangePassword: false,
-            passwordChangedAt: now,
-          },
-          $inc: { tokenVersion: 1 },
-        },
-        { returnDocument: 'after' },
-      ).lean();
+      const updated = await rotateAdminPassword(admin._id, await hashPassword(newPassword), now);
       if (!updated) throw new AppError('UNAUTHORIZED', 'Invalid or expired access token');
       await runWithActor({ type: 'admin', id: adminId, ...(ip ? { ip } : {}) }, () =>
         recordAudit({ action: 'admin.password_changed', entity: 'admin', entityId: adminId }),

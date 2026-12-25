@@ -49,3 +49,18 @@ export const listServiceAreasSchema = pageQuerySchema.and(
 );
 
 export type CreateServiceAreaInput = z.input<typeof createServiceAreaSchema>;
+
+/** Schema validating GeoJSON boundary seed files stored under `data/service-areas/`. */
+export const boundaryFileSchema = z.object({
+  type: z.literal('Feature'),
+  properties: z.object({
+    countryCode: z.string(),
+    stateCode: z.string(),
+    cityCode: z.string(),
+    zoneCode: zoneCodeSchema,
+    name: z.string().min(1),
+    source: z.string().optional(),
+    notes: z.string().optional(),
+  }),
+  geometry: z.unknown(),
+});

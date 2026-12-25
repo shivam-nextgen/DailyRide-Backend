@@ -93,6 +93,7 @@ export function createSessionRepository(): SessionRepository {
     async revokeActive(filter, reason, now, retainUntil, session) {
       const active = (await RefreshTokenModel.find({ ...filter, revokedAt: null })
         .select('familyId')
+        .limit(500)
         .session(session ?? null)
         .lean()) as unknown as { familyId: Types.ObjectId }[];
       if (active.length === 0) return [];

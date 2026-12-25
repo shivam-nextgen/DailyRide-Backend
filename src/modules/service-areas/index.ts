@@ -26,7 +26,7 @@ export {
   createServiceAreaEligibilityService,
   sampleInteriorFractions,
 } from './services/eligibility.service.js';
-export { boundaryFileSchema, seedServiceAreas } from './services/service-area-seed.service.js';
+export { seedServiceAreas } from './services/service-area-seed.service.js';
 export {
   activateServiceArea,
   createServiceAreaDraft,
@@ -37,6 +37,7 @@ export {
   retireServiceArea,
 } from './services/service-area.service.js';
 export {
+  boundaryFileSchema,
   createServiceAreaSchema,
   listServiceAreasSchema,
   locateSchema,

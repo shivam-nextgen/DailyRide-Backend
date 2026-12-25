@@ -18,6 +18,13 @@ export function createDocumentRepository(): DocumentRepository {
       return runInTransaction(work);
     },
 
+    async listAllActiveTypes() {
+      return (await DocumentTypeModel.find({ isActive: true })
+        .sort({ appliesTo: 1, sortOrder: 1, code: 1 })
+        .limit(LIST_LIMIT)
+        .lean()) as unknown as DocumentTypeDocument[];
+    },
+
     async listActiveTypesByScope(appliesTo) {
       return (await DocumentTypeModel.find({ appliesTo, isActive: true })
         .sort({ sortOrder: 1, code: 1 })
@@ -113,7 +120,9 @@ export function createDocumentRepository(): DocumentRepository {
       if (ids.length === 0) return [];
       return (await DocumentTypeModel.find({
         _id: { $in: [...ids] },
-      }).lean()) as unknown as DocumentTypeDocument[];
+      })
+        .limit(LIST_LIMIT)
+        .lean()) as unknown as DocumentTypeDocument[];
     },
 
     async findByIdAndDriver(documentId, driverId) {

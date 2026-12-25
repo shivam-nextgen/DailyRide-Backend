@@ -6,7 +6,7 @@ import {
   attachRedisAdapter,
   DEFAULT_REALTIME_ADAPTER_KEY,
   type RedisAdapterClientLike,
-} from '../../../src/realtime/redis-adapter.js';
+} from '@/realtime/index.js';
 
 function makeFakeRedis() {
   const errorHandlers: ((err: unknown) => void)[] = [];

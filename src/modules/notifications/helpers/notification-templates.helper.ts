@@ -1,20 +1,10 @@
-import type { Language } from '../../types/enums.js';
-import type { NotificationChannel } from '../../services/notifications/notification-provider.js';
+import type { Language } from '@/types/enums.js';
+import type {
+  NotificationTemplate,
+  RenderedNotification,
+} from '../interfaces/notifications.interface.js';
 
-export type NotificationCategory = 'critical' | 'transactional' | 'promotional';
-
-export interface LocalizedText {
-  title: string;
-  body: string;
-}
-
-export interface NotificationTemplate {
-  readonly id: string;
-  readonly category: NotificationCategory;
-  readonly defaultChannels: readonly NotificationChannel[];
-  readonly locales: Readonly<Record<Language, LocalizedText>>;
-}
-
+/** Multi-locale (`en` / `hi` / `gu`) catalog of notification templates keyed by event id. */
 export const NOTIFICATION_TEMPLATES = {
   'booking.confirmed': {
     id: 'booking.confirmed',
@@ -265,6 +255,7 @@ export const NOTIFICATION_TEMPLATES = {
   },
 } as const satisfies Record<string, NotificationTemplate>;
 
+/** Union of all registered notification template identifiers. */
 export type NotificationTemplateId = keyof typeof NOTIFICATION_TEMPLATES;
 
 const PLACEHOLDER_REGEX = /\{\{([a-zA-Z0-9_]+)\}\}/g;
@@ -276,7 +267,6 @@ function sanitizeVarValue(value: unknown): string {
       : typeof value === 'number' || typeof value === 'boolean'
         ? String(value)
         : '';
-  // Strip ASCII control characters so rendered push/SMS/email text cannot inject headers/newlines.
   let out = '';
   for (let i = 0; i < str.length; i += 1) {
     const code = str.charCodeAt(i);
@@ -285,23 +275,14 @@ function sanitizeVarValue(value: unknown): string {
   return out.trim();
 }
 
+/** Looks up a notification template definition by string identifier. */
 export function getNotificationTemplate(templateId: string): NotificationTemplate | undefined {
   return (NOTIFICATION_TEMPLATES as Readonly<Record<string, NotificationTemplate>>)[templateId];
 }
 
-export interface RenderedNotification {
-  templateId: string;
-  category: NotificationCategory;
-  locale: Language;
-  title: string;
-  body: string;
-  defaultChannels: readonly NotificationChannel[];
-}
-
 /**
- * Renders a localized notification template safely using exact placeholder substitution.
- * Falls back to `'en'` when an unknown locale is provided.
- * Throws if any required placeholder variable is missing so malformed notifications never ship.
+ * Renders a localized notification template safely using strict placeholder substitution
+ * and ASCII control-character stripping. Falls back to `'en'` for unsupported locales.
  */
 export function renderNotificationTemplate(
   templateId: NotificationTemplateId,

@@ -9,12 +9,14 @@ import {
   createTrackingAuthService,
   createTrackingPersistenceService,
 } from '@/modules/tracking/index.js';
-import { registerDriverLocationHandler } from '@/realtime/location-handler.js';
-import { createRealtimeServer, type RealtimeServer } from '@/realtime/socket-server.js';
-import { registerTrackingRoomHandlers } from '@/realtime/tracking-room-handler.js';
+import {
+  createRealtimeServer,
+  createTrackingFeature,
+  type RealtimeServer,
+} from '@/realtime/index.js';
 import { durationToSeconds } from '@/utils/duration.js';
 
-/** Wires Socket.IO realtime tracking, auth, and Redis location ingestion onto the HTTP server. */
+/** Wires the Socket.IO realtime server, auth, Redis adapter, and registered domain features. */
 export function startRealtimeTracking(input: {
   httpServer: Server;
   env: Env;
@@ -33,7 +35,7 @@ export function startRealtimeTracking(input: {
     },
   });
 
-  const realtime = createRealtimeServer({
+  return createRealtimeServer({
     httpServer,
     accessTokens: createAccessTokenService({
       secret: env.JWT_ACCESS_SECRET,
@@ -43,10 +45,6 @@ export function startRealtimeTracking(input: {
     allowedOrigins: env.CORS_ALLOWED_ORIGINS,
     redisAdapter: { redis: getRedis() },
     logger,
-    onConnection: (socket) => {
-      registerTrackingRoomHandlers(socket, trackingAuth);
-      registerDriverLocationHandler(socket, realtime.ridesNamespace, locationIngestion);
-    },
+    features: [createTrackingFeature({ trackingAuth, locationIngestion })],
   });
-  return realtime;
 }

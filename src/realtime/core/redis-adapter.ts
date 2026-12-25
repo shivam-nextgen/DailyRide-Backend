@@ -1,20 +1,16 @@
 import { createAdapter } from '@socket.io/redis-adapter';
-import type { Redis } from 'ioredis';
-import type { Logger } from 'pino';
-import type { Server as SocketIOServer } from 'socket.io';
+import type {
+  AttachRedisAdapterOptions,
+  RedisAdapterHandle,
+} from '../interfaces/realtime.interface.js';
 
+/** Default Redis key prefix scoping Socket.IO pub/sub channels. */
 export const DEFAULT_REALTIME_ADAPTER_KEY = 'dailyride:socket.io';
 
-export interface RedisAdapterClientLike {
-  duplicate(overrides?: Record<string, unknown>): RedisAdapterClientLike;
-  on(event: 'error', listener: (err: unknown) => void): unknown;
-  quit(): Promise<unknown>;
-}
-
 /**
- * Overrides inherited from the fail-fast API Redis client (`src/config/redis.ts`).
- * Socket.IO's pub/sub clients call `psubscribe()` immediately during adapter init and must
- * connect eagerly with offline queueing enabled so startup and brief reconnects never throw.
+ * Overrides inherited from the fail-fast API Redis client (`@/config/redis.js`).
+ * Socket.IO pub/sub connections call `psubscribe()` immediately at boot and must connect eagerly
+ * with offline queueing enabled so transient reconnects never crash startup.
  */
 export const ADAPTER_CLIENT_OVERRIDES = Object.freeze({
   lazyConnect: false,
@@ -22,22 +18,9 @@ export const ADAPTER_CLIENT_OVERRIDES = Object.freeze({
   maxRetriesPerRequest: null,
 });
 
-export interface AttachRedisAdapterOptions {
-  io: SocketIOServer;
-  redis: Redis | RedisAdapterClientLike;
-  logger: Logger;
-  keyPrefix?: string;
-}
-
-export interface RedisAdapterHandle {
-  readonly keyPrefix: string;
-  close(): Promise<void>;
-}
-
 /**
- * Attaches the official Socket.IO Redis adapter using two dedicated duplicated connections
- * (`pub` and `sub`) because a subscribed Redis client cannot execute regular commands.
- * Attaches error listeners on both clients so transient Redis disconnects never crash the process.
+ * Attaches the official Socket.IO Redis adapter using dedicated `pub` and `sub` client
+ * duplicates and installs non-fatal warning listeners for Redis reconnect events.
  */
 export function attachRedisAdapter(options: AttachRedisAdapterOptions): RedisAdapterHandle {
   const keyPrefix = options.keyPrefix?.trim() || DEFAULT_REALTIME_ADAPTER_KEY;

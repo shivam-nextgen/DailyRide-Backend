@@ -1,5 +1,5 @@
 import type { ObjectStorage } from '../../../src/services/storage/object-storage.js';
-import type { Permission } from '../../../src/modules/admin/permissions.js';
+import type { Permission } from '@/types/permissions.js';
 import {
   createExportService,
   escapeCsvCell,

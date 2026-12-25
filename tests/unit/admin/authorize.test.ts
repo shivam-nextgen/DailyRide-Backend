@@ -11,8 +11,8 @@ import {
   isPermission,
   PERMISSIONS,
   SUPER_ADMIN_ROLE,
-} from '../../../src/modules/admin/permissions.js';
-import type { Permission } from '../../../src/modules/admin/permissions.js';
+  type Permission,
+} from '@/modules/admin/index.js';
 import type { Principal } from '../../../src/types/auth.js';
 import { asId } from '../../../src/types/ids.js';
 

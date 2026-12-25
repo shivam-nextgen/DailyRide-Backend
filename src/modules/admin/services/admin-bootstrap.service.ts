@@ -3,7 +3,7 @@ import { AppError } from '@/errors/app-error.js';
 import { recordAudit, runWithActor, systemActor } from '@/modules/audit/index.js';
 import { hashPassword, validatePasswordStrength } from '../helpers/password.helper.js';
 import type { BootstrapInput, BootstrapResult } from '../interfaces/admin-auth.interface.js';
-import { AdminModel } from '../models/admin.model.js';
+import { createBootstrapAdmin, findActiveAdminIdByRole } from '../repositories/admin.repository.js';
 import { bootstrapInputSchema } from '../validations/admin-auth.validation.js';
 import { syncSuperAdminRole } from './rbac.service.js';
 
@@ -35,30 +35,15 @@ export async function bootstrapFirstAdmin(input: BootstrapInput): Promise<Bootst
 
   const roleId = await syncSuperAdminRole();
 
-  const existing = await AdminModel.findOne({ roleId, isActive: true }).select('_id').lean();
-  if (existing) return { created: false, adminId: String(existing._id) };
+  const existingId = await findActiveAdminIdByRole(roleId);
+  if (existingId) return { created: false, adminId: existingId };
 
   const passwordHash = await hashPassword(password);
   try {
     let adminId = '';
     await runWithActor(systemActor('bootstrap'), () =>
       runInTransaction(async (session) => {
-        const [admin] = await AdminModel.create(
-          [
-            {
-              name,
-              email,
-              passwordHash,
-              roleId,
-              isActive: true,
-              mustChangePassword: true,
-              bootstrap: true,
-            },
-          ],
-          { session },
-        );
-        if (!admin) throw new Error('Admin was not created');
-        adminId = String(admin._id);
+        adminId = await createBootstrapAdmin({ name, email, passwordHash, roleId }, session);
         await recordAudit(
           {
             action: 'admin.bootstrap',
@@ -73,8 +58,8 @@ export async function bootstrapFirstAdmin(input: BootstrapInput): Promise<Bootst
     return { created: true, adminId };
   } catch (error) {
     if (isDuplicateKeyError(error)) {
-      const winner = await AdminModel.findOne({ roleId, isActive: true }).select('_id').lean();
-      if (winner) return { created: false, adminId: String(winner._id) };
+      const winnerId = await findActiveAdminIdByRole(roleId);
+      if (winnerId) return { created: false, adminId: winnerId };
       throw new AppError(
         'CONFLICT',
         'The bootstrap admin was already created, or the email is taken. Use admin management to restore access.',

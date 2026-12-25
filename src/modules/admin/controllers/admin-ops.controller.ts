@@ -1,6 +1,5 @@
 import type { RequestHandler } from 'express';
-import { AppError } from '@/errors/app-error.js';
-import { getAuthenticatedAdminId } from '@/middlewares/request-auth.js';
+import { getAuthenticatedAdmin, getAuthenticatedAdminId } from '@/middlewares/request-auth.js';
 import { successBody } from '@/utils/response.js';
 import type { AdminOpsService } from '../interfaces/admin-ops.interface.js';
 import type {
@@ -84,10 +83,8 @@ export function createAdminOpsController(ops: AdminOpsService): AdminOpsControll
     },
 
     async getDashboardSummary(req, res) {
-      if (req.auth?.kind !== 'admin') {
-        throw new AppError('UNAUTHORIZED', 'Admin authentication required');
-      }
-      const data = await ops.getDashboardSummary(req.auth.permissions);
+      const admin = getAuthenticatedAdmin(req);
+      const data = await ops.getDashboardSummary(admin.permissions);
       res.status(200).json(successBody(data, 'OK'));
     },
 

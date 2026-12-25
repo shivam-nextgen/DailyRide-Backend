@@ -172,6 +172,7 @@ export function buildRouteRegistryDependencies(
   const payoutAccountService = createPayoutAccountService({ encryptionKey: infra.encryptionKey });
   const onboardingSummaryService = createOnboardingSummaryService({
     payoutAccounts: payoutAccountService,
+    vehicles: vehicleService,
   });
 
   // --- Wallet, Payments & Payouts ---

@@ -1,29 +1,13 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { z } from 'zod';
 import { AppError } from '@/errors/app-error.js';
 import { runWithActor, systemActor } from '@/modules/audit/index.js';
 import { getCityByCode } from '@/modules/catalog/index.js';
 import { normalizeBoundary } from '../helpers/boundary.helper.js';
 import type { SeedAreaResult } from '../interfaces/service-area.interface.js';
 import { createServiceAreaRepository } from '../repositories/service-area.repository.js';
-import { zoneCodeSchema } from '../validations/service-area.validation.js';
+import { boundaryFileSchema } from '../validations/service-area.validation.js';
 import { activateServiceArea, createServiceAreaDraft } from './service-area.service.js';
-
-/** Schema validating GeoJSON boundary seed files stored under `data/service-areas/`. */
-export const boundaryFileSchema = z.object({
-  type: z.literal('Feature'),
-  properties: z.object({
-    countryCode: z.string(),
-    stateCode: z.string(),
-    cityCode: z.string(),
-    zoneCode: zoneCodeSchema,
-    name: z.string().min(1),
-    source: z.string().optional(),
-    notes: z.string().optional(),
-  }),
-  geometry: z.unknown(),
-});
 
 /**
  * Loads every `*.geojson` boundary file in `directory` and promotes changed boundaries

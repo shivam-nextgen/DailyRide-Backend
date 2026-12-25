@@ -5,8 +5,12 @@ import { io as createClient, type Socket as ClientSocket } from 'socket.io-clien
 import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
 import { createLogger } from '../../src/config/logger.js';
 import { createAccessTokenService } from '@/modules/auth/index.js';
-import { RIDES_NAMESPACE, userRoom } from '../../src/realtime/rooms.js';
-import { createRealtimeServer, type RealtimeServer } from '../../src/realtime/socket-server.js';
+import {
+  createRealtimeServer,
+  RIDES_NAMESPACE,
+  userRoom,
+  type RealtimeServer,
+} from '@/realtime/index.js';
 import { buildTestEnv } from '../support/database.js';
 
 const SECRET = 'cross-instance-socket-secret-32-chars-min';

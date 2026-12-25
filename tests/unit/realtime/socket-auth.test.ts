@@ -2,16 +2,14 @@ import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import { createAccessTokenService } from '@/modules/auth/index.js';
 import {
+  createSocketAuthMiddleware,
   extractHandshakeToken,
   isSocketOriginAllowed,
   rideRoom,
   SocketConnectionTracker,
   userRoom,
-} from '../../../src/realtime/rooms.js';
-import {
-  createSocketAuthMiddleware,
   type AuthenticatedSocketData,
-} from '../../../src/realtime/socket-server.js';
+} from '@/realtime/index.js';
 
 const SECRET = 'test-socket-jwt-secret-value-at-least-32-chars';
 

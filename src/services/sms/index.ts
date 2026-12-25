@@ -1,4 +1,4 @@
-import type { Env } from '../../config/env.js';
+import type { Env } from '@/config/env.js';
 import { EvolutionSmsProvider } from './evolution-sms-provider.js';
 import { FakeSmsProvider } from './fake-sms-provider.js';
 import {

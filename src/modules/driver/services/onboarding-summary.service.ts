@@ -1,19 +1,17 @@
 import { Types } from 'mongoose';
 import { getUserProfileSummary } from '@/modules/users/index.js';
-import { VehicleModel, type VehicleDocument } from '@/modules/vehicles/index.js';
+import { createVehicleService } from '@/modules/vehicles/index.js';
 import type { DocumentStatus } from '@/types/enums.js';
 import type {
   OnboardingDocumentItem,
   OnboardingSummaryDependencies,
   OnboardingSummaryService,
 } from '../interfaces/driver.interface.js';
-import {
-  DocumentTypeModel,
-  DriverDocumentModel,
-  type DocumentTypeDocument,
-  type DriverDocumentRecord,
-} from '../models/document.model.js';
-import { DriverProfileModel, type DriverProfileDocument } from '../models/driver.model.js';
+import { createDocumentRepository } from '../repositories/document.repository.js';
+import { createDriverRepository } from '../repositories/driver.repository.js';
+import { createDriverService } from './driver.service.js';
+
+const SUMMARY_DOC_LIMIT = 100;
 
 /**
  * Computes a single dynamic onboarding summary for Driver KYC screens so clients know
@@ -22,24 +20,21 @@ import { DriverProfileModel, type DriverProfileDocument } from '../models/driver
 export function createOnboardingSummaryService(
   deps: OnboardingSummaryDependencies,
 ): OnboardingSummaryService {
+  const drivers = deps.drivers ?? createDriverRepository();
+  const documents = deps.documents ?? createDocumentRepository();
+  const vehicles =
+    deps.vehicles ?? createVehicleService({ driver: createDriverService({ repository: drivers }) });
+
   return {
     async getSummary(userId) {
       const ownerId = new Types.ObjectId(userId);
-      const [user, driverProfile, docTypes, uploadedDocs, vehicles, payoutAccount] =
+      const [user, driverProfile, docTypes, uploadedDocs, activeVehicles, payoutAccount] =
         await Promise.all([
           getUserProfileSummary(userId),
-          DriverProfileModel.findOne({
-            userId: ownerId,
-          }).lean() as unknown as Promise<DriverProfileDocument | null>,
-          DocumentTypeModel.find({ isActive: true })
-            .sort({ appliesTo: 1, sortOrder: 1, code: 1 })
-            .lean() as unknown as Promise<DocumentTypeDocument[]>,
-          DriverDocumentModel.find({ driverId: ownerId })
-            .sort({ createdAt: -1 })
-            .lean() as unknown as Promise<DriverDocumentRecord[]>,
-          VehicleModel.find({ driverId: ownerId, isActive: true })
-            .sort({ createdAt: 1 })
-            .lean() as unknown as Promise<VehicleDocument[]>,
+          drivers.findByUserId(userId),
+          documents.listAllActiveTypes(),
+          documents.listByDriver(ownerId, SUMMARY_DOC_LIMIT),
+          vehicles.list(userId),
           deps.payoutAccounts.get(userId),
         ]);
 
@@ -81,22 +76,25 @@ export function createOnboardingSummaryService(
         .filter((d) => d.isRequired)
         .every((d) => d.status === 'pending' || d.status === 'approved');
 
-      const vehicleSummaries = vehicles.map((v) => ({
-        id: v._id.toHexString(),
-        vehicleTypeCode: v.vehicleTypeCode,
-        plateNumber: v.plateNumber,
-        status: v.status,
-        documents: vehicleDocTypes.map((t) => ({
-          id: t._id.toHexString(),
-          code: t.code,
-          name: t.name,
-          appliesTo: 'vehicle' as const,
-          isRequired: t.isRequired,
-          hasExpiry: t.hasExpiry,
-          hasNumber: t.hasNumber,
-          status: latestVehicleDocStatus(v._id, t._id),
-        })),
-      }));
+      const vehicleSummaries = activeVehicles.map((vehicle) => {
+        const vehicleObjectId = new Types.ObjectId(vehicle.id);
+        return {
+          id: vehicle.id,
+          vehicleTypeCode: vehicle.vehicleTypeCode,
+          plateNumber: vehicle.plateNumber,
+          status: vehicle.status,
+          documents: vehicleDocTypes.map((t) => ({
+            id: t._id.toHexString(),
+            code: t.code,
+            name: t.name,
+            appliesTo: 'vehicle' as const,
+            isRequired: t.isRequired,
+            hasExpiry: t.hasExpiry,
+            hasNumber: t.hasNumber,
+            status: latestVehicleDocStatus(vehicleObjectId, t._id),
+          })),
+        };
+      });
 
       const vehicleDocsDone = vehicleSummaries.some((v) =>
         v.documents
@@ -112,7 +110,7 @@ export function createOnboardingSummaryService(
         personalInfo: personalInfoDone,
         selfie: selfieDone,
         driverDocuments: requiredDriverDone,
-        vehicleRegistered: vehicles.length > 0,
+        vehicleRegistered: activeVehicles.length > 0,
         vehicleDocuments: vehicleDocsDone,
         payoutAccount: payoutDone,
       };

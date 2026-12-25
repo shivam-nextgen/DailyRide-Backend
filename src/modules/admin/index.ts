@@ -1,4 +1,11 @@
 export {
+  isPermission,
+  PERMISSIONS,
+  permissionSchema,
+  SUPER_ADMIN_ROLE,
+  type Permission,
+} from '@/types/permissions.js';
+export {
   sanitizeAdminAuditLog,
   sanitizeAdminBooking,
   sanitizeAdminRide,
@@ -65,13 +72,6 @@ export {
   BOOKING_SETTINGS_KEY,
   type AppSetting,
 } from './models/app-setting.model.js';
-export {
-  PERMISSIONS,
-  SUPER_ADMIN_ROLE,
-  isPermission,
-  permissionSchema,
-  type Permission,
-} from './permissions.js';
 export {
   createAdminAuthRouter,
   inertAdminAuthDependencies,

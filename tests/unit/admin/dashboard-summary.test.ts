@@ -192,11 +192,13 @@ describe('Admin dashboard summary & parallel RBAC access loading', () => {
     } as never);
     const permsSpy = jest.spyOn(RolePermissionModel, 'find').mockReturnValue({
       select: jest.fn().mockReturnValue({
-        lean: jest.fn<() => Promise<unknown>>().mockImplementation(async () => {
-          permsStarted = true;
-          await Promise.resolve();
-          expect(roleStarted).toBe(true);
-          return [{ permissionKey: 'dashboard.view' }, { permissionKey: 'sos.read' }];
+        limit: jest.fn().mockReturnValue({
+          lean: jest.fn<() => Promise<unknown>>().mockImplementation(async () => {
+            permsStarted = true;
+            await Promise.resolve();
+            expect(roleStarted).toBe(true);
+            return [{ permissionKey: 'dashboard.view' }, { permissionKey: 'sos.read' }];
+          }),
         }),
       }),
     } as never);
@@ -213,7 +215,9 @@ describe('Admin dashboard summary & parallel RBAC access loading', () => {
     } as never);
     jest.spyOn(RolePermissionModel, 'find').mockReturnValue({
       select: jest.fn().mockReturnValue({
-        lean: jest.fn<() => Promise<unknown>>().mockResolvedValue([]),
+        limit: jest.fn().mockReturnValue({
+          lean: jest.fn<() => Promise<unknown>>().mockResolvedValue([]),
+        }),
       }),
     } as never);
     expect(await loadAdminAccess(adminId.toHexString())).toBeNull();

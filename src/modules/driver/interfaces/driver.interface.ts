@@ -185,6 +185,7 @@ export interface DocumentServiceDependencies {
 /** Persistence contract for uploaded KYC documents and active document type lookups. */
 export interface DocumentRepository {
   runInTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T>;
+  listAllActiveTypes(): Promise<DocumentTypeDocument[]>;
   listActiveTypesByScope(appliesTo: 'driver' | 'vehicle'): Promise<DocumentTypeDocument[]>;
   findActiveTypeForUpload(
     typeId: string,
@@ -300,6 +301,9 @@ export interface OnboardingSummaryService {
 /** Dependencies accepted by `createOnboardingSummaryService`. */
 export interface OnboardingSummaryDependencies {
   payoutAccounts: PayoutAccountService;
+  vehicles?: Pick<VehicleService, 'list'>;
+  drivers?: DriverRepository;
+  documents?: DocumentRepository;
 }
 
 /** Driver row shown in the admin KYC review queue. */

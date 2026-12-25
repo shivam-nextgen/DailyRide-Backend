@@ -268,7 +268,7 @@ Write `normalizePaginatedResponse<T>(data)` returning one unified shape: `{ item
 - `search` matches driver name or mobile fragment safely (ReDoS-escaped on backend).
 - Default driver KYC document types: `DRIVING_LICENCE`, **`AADHAAR_CARD`** (`hasNumber: false`, masked last-4 only), **`PAN_CARD`** (`hasNumber: true`, encrypted at rest).
 - Uploaded files support **JPEG, PNG, WebP, and PDF (`%PDF-`)** (max 5 MB, private Cloudflare R2 signed URLs).
-- Each document in `GET /admin/drivers/:userId` returns: `ocrStatus` (`not_started|queued|processing|completed|failed|mismatch`), `ocrProvider`, `ocrConfidence` (`0..1`), `ocrExtracted`, `ocrMismatchFlags` (`LOW_CONFIDENCE`, `PLATE_MISMATCH`, `PLATE_UNREADABLE`, `DOCUMENT_EXPIRED`, `INVALID_PAN_FORMAT`), and `driverCorrections`. *(Live OCR uses `MockOcrProvider` until a vendor is configured — OCR never auto-approves.)*
+- Each document in `GET /admin/drivers/:userId` returns: `ocrStatus` (`not_started|queued|processing|completed|failed|mismatch`), `ocrProvider`, `ocrConfidence` (`0..1`), `ocrExtracted`, `ocrMismatchFlags` (`LOW_CONFIDENCE`, `PLATE_MISMATCH`, `PLATE_UNREADABLE`, `DOCUMENT_EXPIRED`, `INVALID_PAN_FORMAT`), and `driverCorrections`. _(Live OCR uses `MockOcrProvider` until a vendor is configured — OCR never auto-approves.)_
 - `reason_code`: `DOCUMENT_UNREADABLE | DOCUMENT_EXPIRED | DOCUMENT_MISMATCH | DOCUMENT_INVALID | DOCUMENT_MISSING | OTHER` (`OTHER` requires `note`).
 - Viewing `GET /admin/drivers/:userId` automatically records an immutable `driver.kyc_viewed` audit entry.
 - **Unified Dual-Role Single Account:** One mobile number maps to one `userId` (`mobile_unique`). `user.roles` lists all enabled roles (e.g. `['passenger', 'driver']`); users enable the second role post-profile via `POST /users/me/roles/enable` (requires `18+` for `'driver'`) and rotate tokens via `POST /users/me/switch-role`. Wallets remain cleanly separated per `{ userId, ownerRole }` (index migration `v20`). Role upgrades emit audit action `user.role_enabled`.
@@ -380,29 +380,29 @@ Fields: `approvalTimeoutMinutes` (1–120), `instantBookingAllowed`, `freeCancel
 
 > Note: Request bodies & query params use `snake_case`; response objects use `camelCase`. Not paginated (`data: AdminDocumentType[]`).
 
-| Method | Backend Path                             | Query / Body                                                                                              |
-| ------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/admin/document-types`                  | `?applies_to=driver\|vehicle&is_active=true\|false`                                                       |
-| `POST` | `/admin/document-types`                  | `{ code, name, applies_to, is_required, has_expiry, has_number, is_active, sort_order }`                  |
-| `PUT`  | `/admin/document-types/:documentTypeId`  | Partial `{ name?, is_required?, has_expiry?, has_number?, is_active?, sort_order? }` (**code/applies_to locked!**) |
+| Method | Backend Path                            | Query / Body                                                                                                       |
+| ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/admin/document-types`                 | `?applies_to=driver\|vehicle&is_active=true\|false`                                                                |
+| `POST` | `/admin/document-types`                 | `{ code, name, applies_to, is_required, has_expiry, has_number, is_active, sort_order }`                           |
+| `PUT`  | `/admin/document-types/:documentTypeId` | Partial `{ name?, is_required?, has_expiry?, has_number?, is_active?, sort_order? }` (**code/applies_to locked!**) |
 
 - Duplicate `code` returns `409 CONFLICT`. Deactivate with `{ is_active: false }` (never hard-delete).
 - Changes reflect immediately in driver app (`GET /driver/document-types`).
 
 ### N. Vehicle Types Management (`masterdata.manage`) — Plain Array Response
 
-| Method | Backend Path                  | Body                                                                                                                          |
-| ------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/admin/vehicle-types`        | — (`data: AdminVehicleType[]`)                                                                                                |
-| `PUT`  | `/admin/vehicle-types/:code`  | `{ name?, default_passenger_seats?, max_passenger_seats?, required_doc_codes?, optional_doc_codes?, is_active?, legal_approval_reference?, sort_order?, reason }` |
+| Method | Backend Path                 | Body                                                                                                                                                              |
+| ------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/admin/vehicle-types`       | — (`data: AdminVehicleType[]`)                                                                                                                                    |
+| `PUT`  | `/admin/vehicle-types/:code` | `{ name?, default_passenger_seats?, max_passenger_seats?, required_doc_codes?, optional_doc_codes?, is_active?, legal_approval_reference?, sort_order?, reason }` |
 
 - `:code` is `BIKE` or `CAR` (case-insensitive). Mandatory `reason` (1–300 chars) + at least 1 changed field.
 - Platform safety guards: `BIKE` stays locked to **`default = 1, max = 1`**, `default <= max`, no overlap between `required_doc_codes` and `optional_doc_codes`, and enabling `BIKE` requires `legal_approval_reference`.
 
 ### O. Audit Logs Viewer (`audit.read`) — Shape B Pagination
 
-| Method | Backend Path        | Query                                                                       |
-| ------ | ------------------- | --------------------------------------------------------------------------- |
+| Method | Backend Path        | Query                                                                                  |
+| ------ | ------------------- | -------------------------------------------------------------------------------------- |
 | `GET`  | `/admin/audit-logs` | `?entity=&entity_id=&action=&actor_id=&actor_type=admin\|user\|system&page=1&limit=20` |
 
 - Ordered newest first (`createdAt desc`), max `limit = 100`.
