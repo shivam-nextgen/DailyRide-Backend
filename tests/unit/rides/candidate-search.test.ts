@@ -9,7 +9,7 @@ import {
   type RideDocument,
 } from '@/modules/rides/index.js';
 import type { ServiceAreaEligibilityService } from '@/modules/service-areas/index.js';
-import { fixedClock } from '../../../src/utils/date.js';
+import { fixedClock } from '@/utils/date.js';
 
 const CITY_ID = '507f1f77bcf86cd799439033';
 const ZONE_ID = '507f1f77bcf86cd799439044';

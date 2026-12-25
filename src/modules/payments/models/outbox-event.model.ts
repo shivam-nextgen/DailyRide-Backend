@@ -1,5 +1,4 @@
 import type { Types } from 'mongoose';
-import { z } from 'zod';
 import {
   countField,
   createSchema,
@@ -7,12 +6,9 @@ import {
   enumField,
   lockFields,
 } from '@/database/schema-conventions.js';
+import { OutboxEventStatus } from '@/types/enums.js';
 
-export const OutboxEventStatus = {
-  values: ['pending', 'published', 'failed'] as const,
-  schema: z.enum(['pending', 'published', 'failed']),
-};
-export type OutboxEventStatus = (typeof OutboxEventStatus.values)[number];
+export { OutboxEventStatus };
 
 /**
  * Transactional outbox record written atomically alongside payment/wallet/booking mutations so

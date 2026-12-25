@@ -13,8 +13,8 @@ import {
   updateVehicleBodySchema,
   vehiclePredecessors,
 } from '@/modules/vehicles/index.js';
-import { VehicleStatus } from '../../src/types/enums.js';
-import { fixedClock } from '../../src/utils/date.js';
+import { VehicleStatus } from '@/types/enums.js';
+import { fixedClock } from '@/utils/date.js';
 
 describe('the one-passenger rule of bikes', () => {
   it('is one seat', () => {

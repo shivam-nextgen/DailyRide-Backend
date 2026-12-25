@@ -2,17 +2,17 @@ import { once } from 'node:events';
 import { createServer, connect, type Server, type Socket } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { parseEnv } from '../../src/config/env.js';
-import { createLogger } from '../../src/config/logger.js';
-import { loadDotEnv } from '../../src/config/load-env.js';
+import { createApp } from '@/app.js';
+import { parseEnv } from '@/config/env.js';
+import { createLogger } from '@/config/logger.js';
+import { loadDotEnv } from '@/config/load-env.js';
 import {
   checkRedisReadiness,
   connectRedis,
   createRedisClient,
   disconnectRedis,
   getRedis,
-} from '../../src/config/redis.js';
+} from '@/config/redis.js';
 
 // Uses REDIS_URL from .env or the environment (default: the Docker Redis from `npm run redis:setup`).
 loadDotEnv();

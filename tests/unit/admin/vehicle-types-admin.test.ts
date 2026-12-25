@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import type { NextFunction, Request, Response } from 'express';
 import mongoose, { Types } from 'mongoose';
-import { requirePermission } from '../../../src/middlewares/authorize.js';
+import { requirePermission } from '@/middlewares/authorize.js';
 import { AuditLogModel, runWithActor } from '@/modules/audit/index.js';
 import {
   applyPatch,
@@ -19,7 +19,7 @@ import {
   vehicleTypeCodeParamsSchema,
   type VehicleTypeDocument,
 } from '@/modules/vehicles/index.js';
-import { asId } from '../../../src/types/ids.js';
+import { asId } from '@/types/ids.js';
 
 const ADMIN_ACTOR = { type: 'admin' as const, id: new Types.ObjectId().toHexString() };
 

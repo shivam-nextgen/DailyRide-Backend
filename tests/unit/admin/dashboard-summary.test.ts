@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import type { NextFunction, Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { requirePermission } from '../../../src/middlewares/authorize.js';
+import { requirePermission } from '@/middlewares/authorize.js';
 import {
   AdminModel,
   createDefaultAdminOpsService,
@@ -18,7 +18,7 @@ import { RideModel } from '@/modules/rides/index.js';
 import { SosAlertModel } from '@/modules/sos/index.js';
 import { SupportTicketModel, type SupportTicketService } from '@/modules/support/index.js';
 import { VehicleModel, VehicleTypeModel } from '@/modules/vehicles/index.js';
-import { asId } from '../../../src/types/ids.js';
+import { asId } from '@/types/ids.js';
 
 function mockCount(value: number) {
   return { exec: jest.fn<() => Promise<number>>().mockResolvedValue(value) };

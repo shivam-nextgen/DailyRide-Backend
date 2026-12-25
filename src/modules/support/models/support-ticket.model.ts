@@ -1,7 +1,8 @@
 import { Schema, type Types } from 'mongoose';
-import { z } from 'zod';
 import { createSchema, defineModel, enumField, lockFields, refField } from '@/database/index.js';
-import { UserRole } from '@/types/enums.js';
+import { SupportCategory, SupportPriority, SupportStatus, UserRole } from '@/types/enums.js';
+
+export { SupportCategory, SupportPriority, SupportStatus };
 
 /** Maximum attachments allowed per support message. */
 export const MAX_ATTACHMENTS_PER_MESSAGE = 5;
@@ -15,27 +16,6 @@ export const ALLOWED_ATTACHMENT_MIME_TYPES = [
   'application/pdf',
 ] as const;
 export type AllowedAttachmentMime = (typeof ALLOWED_ATTACHMENT_MIME_TYPES)[number];
-
-/** Support ticket category enum. */
-export const SupportCategory = {
-  values: ['booking', 'payment', 'wallet', 'safety', 'driver_conduct', 'app_bug', 'other'] as const,
-  schema: z.enum(['booking', 'payment', 'wallet', 'safety', 'driver_conduct', 'app_bug', 'other']),
-};
-export type SupportCategory = (typeof SupportCategory.values)[number];
-
-/** Support ticket urgency priority levels. */
-export const SupportPriority = {
-  values: ['low', 'medium', 'high', 'urgent'] as const,
-  schema: z.enum(['low', 'medium', 'high', 'urgent']),
-};
-export type SupportPriority = (typeof SupportPriority.values)[number];
-
-/** Support ticket workflow statuses. */
-export const SupportStatus = {
-  values: ['open', 'assigned', 'in_progress', 'waiting_user', 'resolved', 'closed'] as const,
-  schema: z.enum(['open', 'assigned', 'in_progress', 'waiting_user', 'resolved', 'closed']),
-};
-export type SupportStatus = (typeof SupportStatus.values)[number];
 
 /** Allowed workflow transitions between support ticket statuses. */
 export const ALLOWED_TICKET_TRANSITIONS: Readonly<Record<SupportStatus, readonly SupportStatus[]>> =

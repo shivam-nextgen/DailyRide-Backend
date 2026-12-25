@@ -10,9 +10,9 @@ import {
   lockFields,
   paiseField,
   refField,
-} from '../../../src/database/schema-conventions.js';
-import { NOT_DELETED, softDeletePlugin } from '../../../src/database/plugins/soft-delete.js';
-import { UserRole } from '../../../src/types/enums.js';
+} from '@/database/schema-conventions.js';
+import { NOT_DELETED, softDeletePlugin } from '@/database/plugins/soft-delete.js';
+import { UserRole } from '@/types/enums.js';
 
 interface Thing {
   name: string;

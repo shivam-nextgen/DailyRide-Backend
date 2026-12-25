@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import express from 'express';
 import { SignJWT } from 'jose';
 import request from 'supertest';
-import { AppError } from '../../src/errors/app-error.js';
-import { createAuthenticate } from '../../src/middlewares/authenticate.js';
-import { errorHandler } from '../../src/middlewares/error-handler.js';
+import { AppError } from '@/errors/app-error.js';
+import { createAuthenticate } from '@/middlewares/authenticate.js';
+import { errorHandler } from '@/middlewares/error-handler.js';
 import {
   ACCESS_TOKEN_AUDIENCE,
   ACCESS_TOKEN_ISSUER,
@@ -16,8 +16,8 @@ import {
   hashRefreshToken,
   type SessionRevocations,
 } from '@/modules/auth/index.js';
-import { fixedClock } from '../../src/utils/date.js';
-import { durationToSeconds } from '../../src/utils/duration.js';
+import { fixedClock } from '@/utils/date.js';
+import { durationToSeconds } from '@/utils/duration.js';
 import { fakeObjectId } from '../support/fixtures.js';
 
 const SECRET = 'unit-test-access-secret-0123456789abcdef';

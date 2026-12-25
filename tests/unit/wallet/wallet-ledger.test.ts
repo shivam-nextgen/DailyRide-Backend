@@ -11,7 +11,7 @@ import {
   type WalletLedgerStore,
   type WalletTransactionDocument,
 } from '@/modules/wallet/index.js';
-import { paise } from '../../../src/utils/money.js';
+import { paise } from '@/utils/money.js';
 
 interface MemoryState {
   wallets: WalletDocument[];

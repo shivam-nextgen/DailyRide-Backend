@@ -1,6 +1,6 @@
 import mongoose, { Types } from 'mongoose';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { AppError } from '../../src/errors/app-error.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
+import { AppError } from '@/errors/app-error.js';
 import {
   createWalletHoldService,
   createWalletService,

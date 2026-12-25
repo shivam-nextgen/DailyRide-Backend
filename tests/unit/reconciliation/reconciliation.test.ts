@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import pino from 'pino';
-import { paise } from '../../../src/utils/money.js';
+import { paise } from '@/utils/money.js';
 import {
   createReconciliationRunner,
   DEFAULT_STUCK_PAYOUT_THRESHOLD_MS,

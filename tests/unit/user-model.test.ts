@@ -36,8 +36,8 @@ describe('User model rules', () => {
     expect(UserModel.schema.path('mobile').options['immutable']).toBe(true);
   });
 
-  it('has no other role-related field that could hold a second role', () => {
+  it('defines only the dual-role schema paths (role and roles)', () => {
     const paths = Object.keys(UserModel.schema.paths).filter((p) => /role/i.test(p));
-    expect(paths).toEqual(['role']);
+    expect(paths.sort()).toEqual(['role', 'roles']);
   });
 });

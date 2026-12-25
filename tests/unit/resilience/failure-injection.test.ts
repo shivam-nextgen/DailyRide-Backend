@@ -2,19 +2,19 @@ import { EventEmitter } from 'node:events';
 import { jest } from '@jest/globals';
 import type { Request, Response } from 'express';
 import pino from 'pino';
-import { createRouteLimit } from '../../../src/middlewares/rate-limit.js';
+import { createRouteLimit } from '@/middlewares/rate-limit.js';
 import {
   createQueueRegistry,
   createWorkerManager,
   QUEUE_NAMES,
   type QueueLike,
   type WorkerLike,
-} from '../../../src/jobs/index.js';
+} from '@/jobs/index.js';
 import {
   createFakePushProvider,
   NotificationProviderError,
   withNotificationResilience,
-} from '../../../src/modules/notifications/index.js';
+} from '@/modules/notifications/index.js';
 
 describe('Failure-injection & resilience (I06)', () => {
   it('fails closed with 503 + Retry-After when Redis rate-limit store is unavailable', async () => {

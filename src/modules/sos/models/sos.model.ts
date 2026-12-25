@@ -1,5 +1,4 @@
 import { Schema, type Types } from 'mongoose';
-import { z } from 'zod';
 import {
   countField,
   createSchema,
@@ -8,21 +7,9 @@ import {
   lockFields,
   refField,
 } from '@/database/index.js';
-import { UserRole } from '@/types/enums.js';
+import { SosSeverity, SosStatus, UserRole } from '@/types/enums.js';
 
-/** SOS lifecycle states. */
-export const SosStatus = {
-  values: ['triggered', 'acknowledged', 'escalated', 'resolved', 'false_alarm'] as const,
-  schema: z.enum(['triggered', 'acknowledged', 'escalated', 'resolved', 'false_alarm']),
-};
-export type SosStatus = (typeof SosStatus.values)[number];
-
-/** SOS alert urgency tiers. */
-export const SosSeverity = {
-  values: ['high', 'critical'] as const,
-  schema: z.enum(['high', 'critical']),
-};
-export type SosSeverity = (typeof SosSeverity.values)[number];
+export { SosSeverity, SosStatus };
 
 /** State-machine transition map governing SOS escalation and closure. */
 export const ALLOWED_SOS_TRANSITIONS: Readonly<Record<SosStatus, readonly SosStatus[]>> = {

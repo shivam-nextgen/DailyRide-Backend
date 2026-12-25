@@ -2,7 +2,7 @@
 import express from 'express';
 import { Types } from 'mongoose';
 import request from 'supertest';
-import { errorHandler } from '../../src/middlewares/error-handler.js';
+import { errorHandler } from '@/middlewares/error-handler.js';
 import {
   DriverProfileModel,
   KYC_TRANSITIONS,
@@ -12,9 +12,9 @@ import {
   createDriverRouter,
   type DriverService,
 } from '@/modules/driver/index.js';
-import type { Principal } from '../../src/types/auth.js';
-import { KycStatus } from '../../src/types/enums.js';
-import { fullYearsBetween } from '../../src/utils/date.js';
+import type { Principal } from '@/types/auth.js';
+import { KycStatus } from '@/types/enums.js';
+import { fullYearsBetween } from '@/utils/date.js';
 
 const ALL = [...KycStatus.values];
 

@@ -18,8 +18,8 @@ import {
   FakeRazorpayProvider,
   HttpRazorpayProvider,
   verifyHmacSha256Hex,
-} from '../../../src/services/payments/razorpay-provider.js';
-import { paise } from '../../../src/utils/money.js';
+} from '@/services/payments/razorpay-provider.js';
+import { paise } from '@/utils/money.js';
 
 interface CombinedState {
   payments: PaymentDocument[];

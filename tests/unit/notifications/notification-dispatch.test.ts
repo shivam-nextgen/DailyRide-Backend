@@ -13,7 +13,7 @@ import {
   withNotificationResilience,
   type NotificationPreference,
   type NotificationTemplateId,
-} from '../../../src/modules/notifications/index.js';
+} from '@/modules/notifications/index.js';
 
 function createMemoryLogger() {
   const entries: Record<string, unknown>[] = [];

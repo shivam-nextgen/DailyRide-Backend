@@ -4,7 +4,7 @@ import { runWithActor } from '@/modules/audit/index.js';
 import { createReviewService, type DriverService } from '@/modules/driver/index.js';
 import { escapeSearchRegex } from '@/modules/users/index.js';
 import type { VehicleService } from '@/modules/vehicles/index.js';
-import { FakeObjectStorage } from '../../../src/services/storage/index.js';
+import { FakeObjectStorage } from '@/services/storage/index.js';
 
 const ADMIN_ACTOR = { type: 'admin' as const, id: new Types.ObjectId().toHexString() };
 const DRIVER_ID = new Types.ObjectId().toHexString();

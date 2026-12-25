@@ -1,13 +1,8 @@
-import { z } from 'zod';
 import { AppError } from '@/errors/app-error.js';
-import type { WalletTransactionType } from '@/types/enums.js';
+import { WalletReferenceType, type WalletTransactionType } from '@/types/enums.js';
 import { addPaise, paise, subtractPaise, type Paise } from '@/utils/money.js';
 
-export const WalletReferenceType = {
-  values: ['booking', 'payment', 'refund', 'payout', 'admin_adjustment'] as const,
-  schema: z.enum(['booking', 'payment', 'refund', 'payout', 'admin_adjustment']),
-};
-export type WalletReferenceType = (typeof WalletReferenceType.values)[number];
+export { WalletReferenceType };
 
 /** Snapshot of a wallet's four accounting buckets in integer paise. */
 export interface WalletBalances {

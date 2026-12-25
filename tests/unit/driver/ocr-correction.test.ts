@@ -8,8 +8,8 @@ import {
   type DriverDocumentRecord,
   type DriverService,
 } from '@/modules/driver/index.js';
-import { NoopMalwareScanner } from '../../../src/services/malware-scan.js';
-import { FakeObjectStorage } from '../../../src/services/storage/index.js';
+import { NoopMalwareScanner } from '@/services/malware-scan.js';
+import { FakeObjectStorage } from '@/services/storage/index.js';
 import type { VehicleService } from '@/modules/vehicles/index.js';
 
 const USER_ID = new Types.ObjectId().toHexString();

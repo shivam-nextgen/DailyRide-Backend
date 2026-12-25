@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
 import { AuditLogModel, runWithActor, type Actor } from '@/modules/audit/index.js';
 import * as catalog from '@/modules/catalog/index.js';
 import { seedCatalog } from '@/modules/catalog/index.js';

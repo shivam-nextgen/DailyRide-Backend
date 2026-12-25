@@ -13,9 +13,9 @@ import {
   type WalletLedgerStore,
   type WalletTransactionDocument,
 } from '@/modules/wallet/index.js';
-import type { PayoutGateway } from '../../../src/services/payments/razorpayx-provider.js';
-import type { KycStatus } from '../../../src/types/enums.js';
-import { paise } from '../../../src/utils/money.js';
+import type { PayoutGateway } from '@/services/payments/razorpayx-provider.js';
+import type { KycStatus } from '@/types/enums.js';
+import { paise } from '@/utils/money.js';
 
 interface World {
   payouts: PayoutRequestDocument[];

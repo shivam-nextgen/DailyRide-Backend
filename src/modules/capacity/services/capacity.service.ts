@@ -3,70 +3,28 @@ import { AppError } from '@/errors/app-error.js';
 import type { CapacityReservationStatus } from '@/types/enums.js';
 import { systemClock } from '@/utils/date.js';
 import {
+  assertContiguousBins,
+  assertPositiveSeats,
+  assertValidFractions,
+  matchesReservation,
+  toReservationDto,
+} from '../helpers/capacity-reservation.helper.js';
+import {
   findOverlappingSegmentIndexes,
   generateCapacityBins,
   type CapacityBinSpec,
 } from '../helpers/segment-bins.helper.js';
 import type {
-  CapacityReservationDto,
   CapacityService,
   CapacityServiceDependencies,
-  ReserveSegmentsInput,
 } from '../interfaces/capacity.interface.js';
-import type {
-  CapacityReservationDocument,
-  RideCapacitySegmentDocument,
-} from '../models/capacity.model.js';
+import type { RideCapacitySegmentDocument } from '../models/capacity.model.js';
 import { createCapacityRepository } from '../repositories/capacity.repository.js';
 
 const DEFAULT_EXPIRY_BATCH_SIZE = 100;
 const MAX_EXPIRY_BATCH_SIZE = 500;
 const DEFAULT_RELEASABLE_STATUSES: readonly CapacityReservationStatus[] = ['held', 'confirmed'];
 const HOLD_ONLY_STATUSES: readonly CapacityReservationStatus[] = ['held'];
-
-function assertPositiveSeats(seats: number): void {
-  if (!Number.isSafeInteger(seats) || seats < 1 || seats > 20) {
-    throw new AppError('VALIDATION_ERROR', 'seats must be an integer between 1 and 20');
-  }
-}
-
-function assertValidFractions(pickupFraction: number, dropFraction: number): void {
-  if (
-    !Number.isFinite(pickupFraction) ||
-    !Number.isFinite(dropFraction) ||
-    pickupFraction < 0 ||
-    dropFraction > 1 ||
-    pickupFraction >= dropFraction
-  ) {
-    throw new AppError(
-      'VALIDATION_ERROR',
-      'pickupFraction and dropFraction must satisfy 0 <= pickup < drop <= 1',
-    );
-  }
-}
-
-function sameIndexes(a: readonly number[], b: readonly number[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
-}
-
-function toDto(doc: CapacityReservationDocument): CapacityReservationDto {
-  return {
-    id: doc._id.toHexString(),
-    rideId: doc.rideId.toHexString(),
-    bookingId: doc.bookingId.toHexString(),
-    passengerId: doc.passengerId.toHexString(),
-    seats: doc.seats,
-    segmentIndexes: [...doc.segmentIndexes],
-    status: doc.status,
-    releasedAt: doc.releasedAt ? doc.releasedAt.toISOString() : null,
-    createdAt: doc.createdAt.toISOString(),
-    updatedAt: doc.updatedAt.toISOString(),
-  };
-}
 
 /**
  * Creates the segment-level ride capacity service governing bin initialization, transactional
@@ -75,30 +33,6 @@ function toDto(doc: CapacityReservationDocument): CapacityReservationDto {
 export function createCapacityService(deps: CapacityServiceDependencies = {}): CapacityService {
   const repository = deps.repository ?? deps.store ?? createCapacityRepository();
   const clock = deps.clock ?? systemClock;
-
-  function matchesReservation(
-    existing: CapacityReservationDocument,
-    input: ReserveSegmentsInput,
-    segmentIndexes: readonly number[],
-  ): boolean {
-    return (
-      existing.rideId.toHexString() === input.rideId &&
-      existing.passengerId.toHexString() === input.passengerId &&
-      existing.seats === input.seats &&
-      sameIndexes(existing.segmentIndexes, segmentIndexes)
-    );
-  }
-
-  function assertContiguousBins(segments: readonly RideCapacitySegmentDocument[]): void {
-    if (segments.length === 0) {
-      throw new AppError('CONFLICT', 'Ride capacity segments have not been initialized');
-    }
-    for (let i = 0; i < segments.length; i += 1) {
-      if (segments[i]?.segmentIndex !== i) {
-        throw new AppError('CONFLICT', 'Ride capacity segments are incomplete or corrupted');
-      }
-    }
-  }
 
   const service: CapacityService = {
     async initializeRideSegments(input) {
@@ -207,7 +141,7 @@ export function createCapacityService(deps: CapacityServiceDependencies = {}): C
               );
             }
             return {
-              reservation: toDto(existing),
+              reservation: toReservationDto(existing),
               segmentIndexes: [...existing.segmentIndexes],
               replayed: true,
             };
@@ -242,7 +176,7 @@ export function createCapacityService(deps: CapacityServiceDependencies = {}): C
           );
 
           return {
-            reservation: toDto(created),
+            reservation: toReservationDto(created),
             segmentIndexes,
             replayed: false,
           };
@@ -266,7 +200,7 @@ export function createCapacityService(deps: CapacityServiceDependencies = {}): C
               );
             }
             return {
-              reservation: toDto(existing),
+              reservation: toReservationDto(existing),
               segmentIndexes: [...existing.segmentIndexes],
               replayed: true,
             };
@@ -291,7 +225,7 @@ export function createCapacityService(deps: CapacityServiceDependencies = {}): C
         });
         if (confirmed) {
           return {
-            reservation: toDto(confirmed),
+            reservation: toReservationDto(confirmed),
             confirmed: true,
             alreadyConfirmed: false,
           };
@@ -303,7 +237,7 @@ export function createCapacityService(deps: CapacityServiceDependencies = {}): C
         }
         if (existing.status === 'confirmed') {
           return {
-            reservation: toDto(existing),
+            reservation: toReservationDto(existing),
             confirmed: false,
             alreadyConfirmed: true,
           };
@@ -341,14 +275,14 @@ export function createCapacityService(deps: CapacityServiceDependencies = {}): C
               outcome: 'already_released',
               released: false,
               alreadyReleased: true,
-              reservation: toDto(existing),
+              reservation: toReservationDto(existing),
             };
           }
           return {
             outcome: 'status_mismatch',
             released: false,
             alreadyReleased: false,
-            reservation: toDto(existing),
+            reservation: toReservationDto(existing),
           };
         }
 
@@ -372,7 +306,7 @@ export function createCapacityService(deps: CapacityServiceDependencies = {}): C
           outcome: 'released',
           released: true,
           alreadyReleased: false,
-          reservation: toDto(released),
+          reservation: toReservationDto(released),
         };
       }, input.session);
     },

@@ -1,5 +1,5 @@
 import { Types, type ClientSession } from 'mongoose';
-import { AppError } from '../../../src/errors/app-error.js';
+import { AppError } from '@/errors/app-error.js';
 import {
   createCapacityService,
   type CapacityReservationDocument,

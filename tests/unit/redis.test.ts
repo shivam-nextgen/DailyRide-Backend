@@ -1,9 +1,4 @@
-import {
-  checkRedisReadiness,
-  disconnectRedis,
-  getRedis,
-  redisRetryDelay,
-} from '../../src/config/redis.js';
+import { checkRedisReadiness, disconnectRedis, getRedis, redisRetryDelay } from '@/config/redis.js';
 
 describe('redisRetryDelay', () => {
   const noJitter = () => 0;

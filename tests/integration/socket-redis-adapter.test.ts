@@ -2,8 +2,8 @@ import { createServer, type Server } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { Types } from 'mongoose';
 import { io as createClient, type Socket as ClientSocket } from 'socket.io-client';
-import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
-import { createLogger } from '../../src/config/logger.js';
+import { connectRedis, disconnectRedis, getRedis } from '@/config/redis.js';
+import { createLogger } from '@/config/logger.js';
 import { createAccessTokenService } from '@/modules/auth/index.js';
 import {
   createRealtimeServer,

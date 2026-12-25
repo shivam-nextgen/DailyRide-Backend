@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
-import { GoogleMapsProvider } from '../../../src/services/maps/google-maps-provider.js';
-import { MapsProviderError } from '../../../src/services/maps/maps-provider.js';
+import { GoogleMapsProvider } from '@/services/maps/google-maps-provider.js';
+import { MapsProviderError } from '@/services/maps/maps-provider.js';
 
 const API_KEY = 'secret-google-maps-key-12345';
 

@@ -1,5 +1,4 @@
 import type { Types } from 'mongoose';
-import { z } from 'zod';
 import {
   createSchema,
   defineModel,
@@ -7,23 +6,14 @@ import {
   lockFields,
   refField,
 } from '@/database/schema-conventions.js';
+import { ReviewDirection, ReviewModerationStatus } from '@/types/enums.js';
+
+export { ReviewDirection, ReviewModerationStatus };
 
 export const REVIEW_WINDOW_DAYS = 7;
 export const REVIEW_WINDOW_MS = REVIEW_WINDOW_DAYS * 24 * 3600 * 1_000;
 export const MAX_REVIEW_COMMENT_LENGTH = 500;
 export const MAX_REVIEW_TAGS = 5;
-
-export const ReviewDirection = {
-  values: ['passenger_to_driver', 'driver_to_passenger'] as const,
-  schema: z.enum(['passenger_to_driver', 'driver_to_passenger']),
-};
-export type ReviewDirection = (typeof ReviewDirection.values)[number];
-
-export const ReviewModerationStatus = {
-  values: ['visible', 'flagged', 'hidden'] as const,
-  schema: z.enum(['visible', 'flagged', 'hidden']),
-};
-export type ReviewModerationStatus = (typeof ReviewModerationStatus.values)[number];
 
 export const REVIEW_TAGS = [
   'polite',

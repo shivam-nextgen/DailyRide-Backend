@@ -6,7 +6,7 @@ import {
   RedisMapsCache,
   type MapsCache,
 } from '@/modules/maps/index.js';
-import type { MapsProvider } from '../../../src/services/maps/maps-provider.js';
+import type { MapsProvider } from '@/services/maps/maps-provider.js';
 
 function stubProvider(overrides: Partial<MapsProvider> = {}): MapsProvider {
   const unused = () => Promise.reject(new Error('not stubbed'));

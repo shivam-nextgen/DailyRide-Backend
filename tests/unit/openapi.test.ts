@@ -2,7 +2,7 @@
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import request from 'supertest';
 import { lintOpenApi, loadOpenApiFile } from '../../tools/openapi-lint.js';
-import { ERROR_STATUS } from '../../src/errors/app-error.js';
+import { ERROR_STATUS } from '@/errors/app-error.js';
 import { createTestApp } from '../support/fixtures.js';
 
 // The tests below edit an arbitrary OpenAPI document, so property access is deliberately dynamic.

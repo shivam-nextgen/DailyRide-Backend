@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import type { Server as SocketIOServer } from 'socket.io';
-import { createLogger } from '../../../src/config/logger.js';
+import { createLogger } from '@/config/logger.js';
 import {
   ADAPTER_CLIENT_OVERRIDES,
   attachRedisAdapter,

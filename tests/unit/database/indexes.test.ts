@@ -1,8 +1,5 @@
-import {
-  INDEX_MIGRATIONS,
-  type IndexMigration,
-} from '../../../src/database/indexes/definitions.js';
-import { expectedIndexes, validateMigrations } from '../../../src/database/indexes/manager.js';
+import { INDEX_MIGRATIONS, type IndexMigration } from '@/database/indexes/definitions.js';
+import { expectedIndexes, validateMigrations } from '@/database/indexes/manager.js';
 
 const v1 = INDEX_MIGRATIONS[0];
 if (!v1) throw new Error('missing migration v1');
@@ -34,7 +31,12 @@ describe('index definitions', () => {
       // Business rules that depend on a unique index
       ['users', 'mobile_unique', { mobile: 1 }, 'one account per mobile (single-role rule)'],
       ['vehicles', 'plateNumber_unique', { plateNumber: 1 }, 'one vehicle per plate'],
-      ['wallets', 'userId_unique', { userId: 1 }, 'one wallet per user'],
+      [
+        'wallets',
+        'userId_ownerRole_unique',
+        { userId: 1, ownerRole: 1 },
+        'one wallet per user per role (passenger and driver)',
+      ],
       [
         'walletTransactions',
         'idempotencyKey_unique',

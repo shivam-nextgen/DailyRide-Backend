@@ -1,41 +1,41 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-explicit-any */
 import express, { Router, type RequestHandler } from 'express';
 import request from 'supertest';
-import { loadOpenApiFile } from '../../tools/openapi-lint.js';
-import { checkRouteCoverage, documentedOperations } from '../../tools/openapi-coverage.js';
-import {
-  createRouteRegistry,
-  mountRoutes,
-  normalizePrefix,
-  type RegisteredRouter,
-} from '../../src/modules/index.js';
-import { inertAuthDependencies } from '@/modules/auth/index.js';
 import {
   inertAdminAuthDependencies,
   inertAdminConfigDependencies,
   inertAdminOpsDependencies,
 } from '@/modules/admin/index.js';
+import { inertAuthDependencies } from '@/modules/auth/index.js';
+import { inertBookingsDependencies } from '@/modules/bookings/index.js';
 import {
   inertDriverDependencies,
   inertDriverDocumentsDependencies,
   inertDriverReviewDependencies,
 } from '@/modules/driver/index.js';
-import { inertBookingsDependencies } from '@/modules/bookings/index.js';
+import {
+  createRouteRegistry,
+  mountRoutes,
+  normalizePrefix,
+  type RegisteredRouter,
+} from '@/modules/index.js';
 import { inertMapsDependencies } from '@/modules/maps/index.js';
 import { inertPaymentsDependencies } from '@/modules/payments/index.js';
 import { inertPayoutsDependencies } from '@/modules/payouts/index.js';
 import { inertReviewsDependencies } from '@/modules/reviews/index.js';
-import { inertSupportDependencies } from '@/modules/support/index.js';
-import { inertSosDependencies } from '@/modules/sos/index.js';
 import { inertRideDependencies } from '@/modules/rides/index.js';
+import { listRoutes, toOpenApiPath } from '@/modules/route-inventory.js';
+import { inertSosDependencies } from '@/modules/sos/index.js';
+import { inertSupportDependencies } from '@/modules/support/index.js';
 import { inertUsersDependencies } from '@/modules/users/index.js';
 import { inertVehicleDependencies } from '@/modules/vehicles/index.js';
-import { listRoutes, toOpenApiPath } from '../../src/modules/route-inventory.js';
+import { checkRouteCoverage, documentedOperations } from '../../tools/openapi-coverage.js';
+import { loadOpenApiFile } from '../../tools/openapi-lint.js';
 import { createTestApp } from '../support/fixtures.js';
 
 const ok: RequestHandler = (_req, res) => {
   res.json({ ok: true });
 };
+
 const baseRegistry = () =>
   createRouteRegistry({
     readinessChecks: [],
@@ -57,7 +57,8 @@ const baseRegistry = () =>
     support: inertSupportDependencies(),
     sos: inertSosDependencies(),
   });
-const doc = () => structuredClone(loadOpenApiFile()) as Record<string, any>;
+
+const doc = () => structuredClone(loadOpenApiFile()) as { paths: Record<string, unknown> };
 
 function extra(scope: 'api' | 'root', setup: (router: Router) => void): RegisteredRouter {
   const router = Router();
@@ -66,109 +67,18 @@ function extra(scope: 'api' | 'root', setup: (router: Router) => void): Register
 }
 
 describe('route inventory', () => {
-  it('lists the registered routes with their scope', () => {
-    expect(listRoutes(baseRegistry())).toEqual([
-      { method: 'POST', path: '/admin/auth/change-password', scope: 'api' },
-      { method: 'POST', path: '/admin/auth/login', scope: 'api' },
-      { method: 'GET', path: '/admin/bookings', scope: 'api' },
-      { method: 'GET', path: '/admin/bookings/:bookingId', scope: 'api' },
-      { method: 'GET', path: '/admin/cities', scope: 'api' },
-      { method: 'POST', path: '/admin/cities', scope: 'api' },
-      { method: 'PUT', path: '/admin/cities/:cityId', scope: 'api' },
-      { method: 'GET', path: '/admin/cities/:cityId/config', scope: 'api' },
-      { method: 'POST', path: '/admin/cities/:cityId/config', scope: 'api' },
-      { method: 'PUT', path: '/admin/cities/:cityId/config', scope: 'api' },
-      { method: 'PUT', path: '/admin/cities/:cityId/status', scope: 'api' },
-      { method: 'POST', path: '/admin/driver-documents/:documentId/approve', scope: 'api' },
-      { method: 'POST', path: '/admin/driver-documents/:documentId/reject', scope: 'api' },
-      { method: 'GET', path: '/admin/drivers', scope: 'api' },
-      { method: 'GET', path: '/admin/drivers/:userId', scope: 'api' },
-      { method: 'POST', path: '/admin/drivers/:userId/approve', scope: 'api' },
-      { method: 'POST', path: '/admin/drivers/:userId/reject', scope: 'api' },
-      { method: 'PUT', path: '/admin/reviews/:reviewId/moderate', scope: 'api' },
-      { method: 'GET', path: '/admin/rides', scope: 'api' },
-      { method: 'GET', path: '/admin/rides/:rideId', scope: 'api' },
-      { method: 'GET', path: '/admin/service-areas', scope: 'api' },
-      { method: 'POST', path: '/admin/service-areas', scope: 'api' },
-      { method: 'POST', path: '/admin/service-areas/:areaId/activate', scope: 'api' },
-      { method: 'POST', path: '/admin/service-areas/:areaId/retire', scope: 'api' },
-      { method: 'GET', path: '/admin/settings/booking', scope: 'api' },
-      { method: 'PUT', path: '/admin/settings/booking', scope: 'api' },
-      { method: 'GET', path: '/admin/sos/alerts', scope: 'api' },
-      { method: 'PUT', path: '/admin/sos/alerts/:alertId/escalate', scope: 'api' },
-      { method: 'PUT', path: '/admin/sos/alerts/:alertId/resolve', scope: 'api' },
-      { method: 'GET', path: '/admin/support/tickets', scope: 'api' },
-      { method: 'GET', path: '/admin/support/tickets/:ticketId', scope: 'api' },
-      { method: 'PUT', path: '/admin/support/tickets/:ticketId/assign', scope: 'api' },
-      { method: 'POST', path: '/admin/support/tickets/:ticketId/messages', scope: 'api' },
-      { method: 'PUT', path: '/admin/support/tickets/:ticketId/status', scope: 'api' },
-      { method: 'POST', path: '/admin/vehicle-documents/:documentId/approve', scope: 'api' },
-      { method: 'POST', path: '/admin/vehicle-documents/:documentId/reject', scope: 'api' },
-      { method: 'GET', path: '/admin/vehicles', scope: 'api' },
-      { method: 'GET', path: '/admin/vehicles/:vehicleId', scope: 'api' },
-      { method: 'POST', path: '/admin/vehicles/:vehicleId/approve', scope: 'api' },
-      { method: 'POST', path: '/admin/vehicles/:vehicleId/reject', scope: 'api' },
-      { method: 'POST', path: '/auth/logout', scope: 'api' },
-      { method: 'POST', path: '/auth/refresh-token', scope: 'api' },
-      { method: 'POST', path: '/auth/send-otp', scope: 'api' },
-      { method: 'POST', path: '/auth/verify-otp', scope: 'api' },
-      { method: 'GET', path: '/bookings', scope: 'api' },
-      { method: 'POST', path: '/bookings', scope: 'api' },
-      { method: 'GET', path: '/bookings/:id', scope: 'api' },
-      { method: 'PUT', path: '/bookings/:id/cancel', scope: 'api' },
-      { method: 'POST', path: '/bookings/:id/pickup-otp', scope: 'api' },
-      { method: 'GET', path: '/bookings/:id/tracking', scope: 'api' },
-      { method: 'POST', path: '/bookings/quote', scope: 'api' },
-      { method: 'PUT', path: '/driver/bookings/:id/accept', scope: 'api' },
-      { method: 'PUT', path: '/driver/bookings/:id/cancel', scope: 'api' },
-      { method: 'PUT', path: '/driver/bookings/:id/drop', scope: 'api' },
-      { method: 'PUT', path: '/driver/bookings/:id/reject', scope: 'api' },
-      { method: 'POST', path: '/driver/bookings/:id/verify-otp', scope: 'api' },
-      { method: 'GET', path: '/driver/bookings/requests', scope: 'api' },
-      { method: 'GET', path: '/driver/document-types', scope: 'api' },
-      { method: 'GET', path: '/driver/documents', scope: 'api' },
-      { method: 'POST', path: '/driver/documents', scope: 'api' },
-      { method: 'POST', path: '/driver/payouts', scope: 'api' },
-      { method: 'POST', path: '/driver/register', scope: 'api' },
-      { method: 'GET', path: '/driver/rides', scope: 'api' },
-      { method: 'POST', path: '/driver/rides', scope: 'api' },
-      { method: 'DELETE', path: '/driver/rides/:rideId', scope: 'api' },
-      { method: 'GET', path: '/driver/rides/:rideId', scope: 'api' },
-      { method: 'PUT', path: '/driver/rides/:rideId', scope: 'api' },
-      { method: 'POST', path: '/driver/rides/:rideId/end', scope: 'api' },
-      { method: 'POST', path: '/driver/rides/:rideId/pause', scope: 'api' },
-      { method: 'POST', path: '/driver/rides/:rideId/resume', scope: 'api' },
-      { method: 'POST', path: '/driver/rides/:rideId/start', scope: 'api' },
-      { method: 'POST', path: '/driver/rides/recurring', scope: 'api' },
-      { method: 'GET', path: '/driver/vehicle-types', scope: 'api' },
-      { method: 'GET', path: '/driver/vehicles', scope: 'api' },
-      { method: 'POST', path: '/driver/vehicles', scope: 'api' },
-      { method: 'GET', path: '/driver/vehicles/:vehicleId', scope: 'api' },
-      { method: 'PUT', path: '/driver/vehicles/:vehicleId', scope: 'api' },
-      { method: 'POST', path: '/driver/vehicles/:vehicleId/documents', scope: 'api' },
-      { method: 'GET', path: '/driver/verification-status', scope: 'api' },
-      { method: 'GET', path: '/driver/wallet', scope: 'api' },
-      { method: 'GET', path: '/maps/autocomplete', scope: 'api' },
-      { method: 'GET', path: '/maps/place/:placeId', scope: 'api' },
-      { method: 'GET', path: '/maps/reverse-geocode', scope: 'api' },
-      { method: 'POST', path: '/payments/webhook', scope: 'api' },
-      { method: 'POST', path: '/reviews', scope: 'api' },
-      { method: 'POST', path: '/rides/search', scope: 'api' },
-      { method: 'GET', path: '/sos/alerts', scope: 'api' },
-      { method: 'POST', path: '/sos/alerts', scope: 'api' },
-      { method: 'GET', path: '/support/tickets', scope: 'api' },
-      { method: 'POST', path: '/support/tickets', scope: 'api' },
-      { method: 'GET', path: '/support/tickets/:ticketId', scope: 'api' },
-      { method: 'POST', path: '/support/tickets/:ticketId/messages', scope: 'api' },
-      { method: 'GET', path: '/users/:userId/reviews', scope: 'api' },
-      { method: 'GET', path: '/users/me', scope: 'api' },
-      { method: 'PUT', path: '/users/me', scope: 'api' },
-      { method: 'PUT', path: '/users/me/language', scope: 'api' },
-      { method: 'POST', path: '/wallet/topup/create-order', scope: 'api' },
-      { method: 'POST', path: '/wallet/topup/verify', scope: 'api' },
+  it('lists all registered routes uniquely with valid scope and normalized parity', () => {
+    const routes = listRoutes(baseRegistry());
+    const documented = documentedOperations(loadOpenApiFile());
+
+    expect(routes.length).toBe(documented.length);
+    expect(routes.filter((r) => r.scope === 'root')).toEqual([
       { method: 'GET', path: '/health', scope: 'root' },
       { method: 'GET', path: '/health/ready', scope: 'root' },
     ]);
+
+    const keys = routes.map((r) => `${r.scope} ${r.method} ${toOpenApiPath(r.path)}`);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('lists every method of a route and every route of a router', () => {
@@ -221,107 +131,24 @@ describe('contract coverage', () => {
   });
 
   it('reads documented operations with their scope', () => {
-    expect(documentedOperations(loadOpenApiFile())).toEqual([
+    const sampleDoc = {
+      paths: {
+        '/health': {
+          servers: [{ url: 'http://localhost:3000/' }],
+          get: { responses: { 200: {} } },
+        },
+        '/auth/send-otp': {
+          post: { responses: { 200: {} } },
+        },
+        '/bookings/{id}': {
+          get: { responses: { 200: {} } },
+        },
+      },
+    };
+    expect(documentedOperations(sampleDoc)).toEqual([
       { method: 'GET', path: '/health', scope: 'root' },
-      { method: 'GET', path: '/health/ready', scope: 'root' },
       { method: 'POST', path: '/auth/send-otp', scope: 'api' },
-      { method: 'POST', path: '/auth/verify-otp', scope: 'api' },
-      { method: 'POST', path: '/auth/refresh-token', scope: 'api' },
-      { method: 'POST', path: '/auth/logout', scope: 'api' },
-      { method: 'GET', path: '/users/me', scope: 'api' },
-      { method: 'PUT', path: '/users/me', scope: 'api' },
-      { method: 'PUT', path: '/users/me/language', scope: 'api' },
-      { method: 'POST', path: '/driver/register', scope: 'api' },
-      { method: 'GET', path: '/driver/verification-status', scope: 'api' },
-      { method: 'GET', path: '/driver/document-types', scope: 'api' },
-      { method: 'GET', path: '/driver/documents', scope: 'api' },
-      { method: 'POST', path: '/driver/documents', scope: 'api' },
-      { method: 'POST', path: '/admin/auth/login', scope: 'api' },
-      { method: 'POST', path: '/admin/auth/change-password', scope: 'api' },
-      { method: 'GET', path: '/admin/drivers', scope: 'api' },
-      { method: 'GET', path: '/admin/drivers/{userId}', scope: 'api' },
-      { method: 'POST', path: '/admin/drivers/{userId}/approve', scope: 'api' },
-      { method: 'POST', path: '/admin/drivers/{userId}/reject', scope: 'api' },
-      { method: 'POST', path: '/admin/driver-documents/{documentId}/approve', scope: 'api' },
-      { method: 'POST', path: '/admin/driver-documents/{documentId}/reject', scope: 'api' },
-      { method: 'GET', path: '/driver/vehicle-types', scope: 'api' },
-      { method: 'GET', path: '/driver/vehicles', scope: 'api' },
-      { method: 'POST', path: '/driver/vehicles', scope: 'api' },
-      { method: 'GET', path: '/driver/vehicles/{vehicleId}', scope: 'api' },
-      { method: 'PUT', path: '/driver/vehicles/{vehicleId}', scope: 'api' },
-      { method: 'POST', path: '/driver/vehicles/{vehicleId}/documents', scope: 'api' },
-      { method: 'GET', path: '/admin/vehicles', scope: 'api' },
-      { method: 'GET', path: '/admin/vehicles/{vehicleId}', scope: 'api' },
-      { method: 'POST', path: '/admin/vehicles/{vehicleId}/approve', scope: 'api' },
-      { method: 'POST', path: '/admin/vehicles/{vehicleId}/reject', scope: 'api' },
-      { method: 'POST', path: '/admin/vehicle-documents/{documentId}/approve', scope: 'api' },
-      { method: 'POST', path: '/admin/vehicle-documents/{documentId}/reject', scope: 'api' },
-      { method: 'GET', path: '/maps/autocomplete', scope: 'api' },
-      { method: 'GET', path: '/maps/place/{placeId}', scope: 'api' },
-      { method: 'GET', path: '/maps/reverse-geocode', scope: 'api' },
-      { method: 'GET', path: '/driver/rides', scope: 'api' },
-      { method: 'POST', path: '/driver/rides', scope: 'api' },
-      { method: 'GET', path: '/driver/rides/{rideId}', scope: 'api' },
-      { method: 'PUT', path: '/driver/rides/{rideId}', scope: 'api' },
-      { method: 'DELETE', path: '/driver/rides/{rideId}', scope: 'api' },
-      { method: 'POST', path: '/driver/rides/{rideId}/pause', scope: 'api' },
-      { method: 'POST', path: '/driver/rides/{rideId}/resume', scope: 'api' },
-      { method: 'POST', path: '/driver/rides/{rideId}/start', scope: 'api' },
-      { method: 'POST', path: '/driver/rides/{rideId}/end', scope: 'api' },
-      { method: 'POST', path: '/driver/rides/recurring', scope: 'api' },
-      { method: 'POST', path: '/rides/search', scope: 'api' },
-      { method: 'POST', path: '/wallet/topup/create-order', scope: 'api' },
-      { method: 'POST', path: '/wallet/topup/verify', scope: 'api' },
-      { method: 'POST', path: '/payments/webhook', scope: 'api' },
-      { method: 'POST', path: '/bookings/quote', scope: 'api' },
-      { method: 'GET', path: '/bookings', scope: 'api' },
-      { method: 'POST', path: '/bookings', scope: 'api' },
       { method: 'GET', path: '/bookings/{id}', scope: 'api' },
-      { method: 'GET', path: '/driver/bookings/requests', scope: 'api' },
-      { method: 'PUT', path: '/driver/bookings/{id}/accept', scope: 'api' },
-      { method: 'PUT', path: '/driver/bookings/{id}/reject', scope: 'api' },
-      { method: 'PUT', path: '/bookings/{id}/cancel', scope: 'api' },
-      { method: 'PUT', path: '/driver/bookings/{id}/cancel', scope: 'api' },
-      { method: 'POST', path: '/bookings/{id}/pickup-otp', scope: 'api' },
-      { method: 'POST', path: '/driver/bookings/{id}/verify-otp', scope: 'api' },
-      { method: 'PUT', path: '/driver/bookings/{id}/drop', scope: 'api' },
-      { method: 'GET', path: '/driver/wallet', scope: 'api' },
-      { method: 'POST', path: '/driver/payouts', scope: 'api' },
-      { method: 'GET', path: '/bookings/{id}/tracking', scope: 'api' },
-      { method: 'POST', path: '/reviews', scope: 'api' },
-      { method: 'GET', path: '/users/{userId}/reviews', scope: 'api' },
-      { method: 'GET', path: '/support/tickets', scope: 'api' },
-      { method: 'POST', path: '/support/tickets', scope: 'api' },
-      { method: 'GET', path: '/support/tickets/{ticketId}', scope: 'api' },
-      { method: 'POST', path: '/support/tickets/{ticketId}/messages', scope: 'api' },
-      { method: 'GET', path: '/admin/support/tickets', scope: 'api' },
-      { method: 'PUT', path: '/admin/support/tickets/{ticketId}/assign', scope: 'api' },
-      { method: 'PUT', path: '/admin/support/tickets/{ticketId}/status', scope: 'api' },
-      { method: 'POST', path: '/admin/support/tickets/{ticketId}/messages', scope: 'api' },
-      { method: 'GET', path: '/sos/alerts', scope: 'api' },
-      { method: 'POST', path: '/sos/alerts', scope: 'api' },
-      { method: 'GET', path: '/admin/sos/alerts', scope: 'api' },
-      { method: 'PUT', path: '/admin/sos/alerts/{alertId}/escalate', scope: 'api' },
-      { method: 'PUT', path: '/admin/sos/alerts/{alertId}/resolve', scope: 'api' },
-      { method: 'GET', path: '/admin/cities', scope: 'api' },
-      { method: 'POST', path: '/admin/cities', scope: 'api' },
-      { method: 'PUT', path: '/admin/cities/{cityId}', scope: 'api' },
-      { method: 'PUT', path: '/admin/cities/{cityId}/status', scope: 'api' },
-      { method: 'GET', path: '/admin/service-areas', scope: 'api' },
-      { method: 'POST', path: '/admin/service-areas', scope: 'api' },
-      { method: 'POST', path: '/admin/service-areas/{areaId}/activate', scope: 'api' },
-      { method: 'POST', path: '/admin/service-areas/{areaId}/retire', scope: 'api' },
-      { method: 'GET', path: '/admin/cities/{cityId}/config', scope: 'api' },
-      { method: 'PUT', path: '/admin/cities/{cityId}/config', scope: 'api' },
-      { method: 'POST', path: '/admin/cities/{cityId}/config', scope: 'api' },
-      { method: 'GET', path: '/admin/settings/booking', scope: 'api' },
-      { method: 'PUT', path: '/admin/settings/booking', scope: 'api' },
-      { method: 'GET', path: '/admin/rides', scope: 'api' },
-      { method: 'GET', path: '/admin/rides/{rideId}', scope: 'api' },
-      { method: 'GET', path: '/admin/bookings', scope: 'api' },
-      { method: 'GET', path: '/admin/bookings/{bookingId}', scope: 'api' },
-      { method: 'PUT', path: '/admin/reviews/{reviewId}/moderate', scope: 'api' },
-      { method: 'GET', path: '/admin/support/tickets/{ticketId}', scope: 'api' },
     ]);
   });
 
@@ -343,118 +170,25 @@ describe('contract coverage', () => {
   });
 
   it('matches parameterised routes against {param} paths', () => {
-    const document = doc();
-    document['paths']['/bookings/{id}'] = {
-      get: { operationId: 'getBooking', summary: 'x', tags: ['Bookings'], responses: { 200: {} } },
+    const sampleDoc = {
+      paths: {
+        '/bookings/{id}': {
+          get: {
+            operationId: 'getBooking',
+            summary: 'x',
+            tags: ['Bookings'],
+            responses: { 200: {} },
+          },
+        },
+      },
     };
     const routes = listRoutes([extra('api', (r) => r.get('/bookings/:id', ok))]);
-    const problems = checkRouteCoverage(routes, document);
-    expect(problems).toEqual([
-      'Stale documentation: DELETE /api/v1/driver/rides/{rideId} is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/bookings is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/bookings/{bookingId} is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/cities is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/cities/{cityId}/config is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/drivers is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/drivers/{userId} is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/rides is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/rides/{rideId} is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/service-areas is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/settings/booking is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/sos/alerts is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/support/tickets is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/support/tickets/{ticketId} is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/vehicles is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/admin/vehicles/{vehicleId} is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/bookings is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/bookings/{id}/tracking is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/driver/bookings/requests is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/driver/document-types is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/driver/documents is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/driver/rides is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/driver/rides/{rideId} is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/driver/vehicle-types is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/driver/vehicles is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/driver/vehicles/{vehicleId} is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/driver/verification-status is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/driver/wallet is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/maps/autocomplete is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/maps/place/{placeId} is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/maps/reverse-geocode is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/sos/alerts is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/support/tickets is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/support/tickets/{ticketId} is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/users/me is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /api/v1/users/{userId}/reviews is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /health is in openapi.yaml but no route implements it',
-      'Stale documentation: GET /health/ready is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/auth/change-password is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/auth/login is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/cities is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/cities/{cityId}/config is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/driver-documents/{documentId}/approve is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/driver-documents/{documentId}/reject is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/drivers/{userId}/approve is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/drivers/{userId}/reject is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/service-areas is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/service-areas/{areaId}/activate is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/service-areas/{areaId}/retire is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/support/tickets/{ticketId}/messages is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/vehicle-documents/{documentId}/approve is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/vehicle-documents/{documentId}/reject is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/vehicles/{vehicleId}/approve is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/admin/vehicles/{vehicleId}/reject is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/auth/logout is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/auth/refresh-token is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/auth/send-otp is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/auth/verify-otp is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/bookings is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/bookings/quote is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/bookings/{id}/pickup-otp is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/bookings/{id}/verify-otp is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/documents is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/payouts is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/register is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/rides is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/rides/recurring is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/rides/{rideId}/end is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/rides/{rideId}/pause is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/rides/{rideId}/resume is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/rides/{rideId}/start is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/vehicles is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/driver/vehicles/{vehicleId}/documents is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/payments/webhook is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/reviews is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/rides/search is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/sos/alerts is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/support/tickets is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/support/tickets/{ticketId}/messages is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/wallet/topup/create-order is in openapi.yaml but no route implements it',
-      'Stale documentation: POST /api/v1/wallet/topup/verify is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/admin/cities/{cityId} is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/admin/cities/{cityId}/config is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/admin/cities/{cityId}/status is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/admin/reviews/{reviewId}/moderate is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/admin/settings/booking is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/admin/sos/alerts/{alertId}/escalate is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/admin/sos/alerts/{alertId}/resolve is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/admin/support/tickets/{ticketId}/assign is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/admin/support/tickets/{ticketId}/status is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/bookings/{id}/cancel is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/driver/bookings/{id}/accept is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/driver/bookings/{id}/cancel is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/driver/bookings/{id}/drop is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/driver/bookings/{id}/reject is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/driver/rides/{rideId} is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/driver/vehicles/{vehicleId} is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/users/me is in openapi.yaml but no route implements it',
-      'Stale documentation: PUT /api/v1/users/me/language is in openapi.yaml but no route implements it',
-    ]);
+    expect(checkRouteCoverage(routes, sampleDoc)).toEqual([]);
   });
 
   it('FAILS for documentation that no route implements', () => {
     const document = doc();
-    document['paths']['/wallet'] = {
+    document.paths['/wallet'] = {
       get: { operationId: 'getWallet', summary: 'x', tags: ['Wallet'], responses: { 200: {} } },
     };
     expect(checkRouteCoverage(listRoutes(baseRegistry()), document)).toEqual([

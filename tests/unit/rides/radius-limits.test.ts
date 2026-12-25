@@ -4,7 +4,7 @@ import {
   updateRideBodySchema,
 } from '@/modules/rides/index.js';
 import { cityConfigPatchSchema } from '@/modules/city-config/index.js';
-import { fixedClock } from '../../../src/utils/date.js';
+import { fixedClock } from '@/utils/date.js';
 
 const clock = fixedClock('2030-06-01T10:00:00Z');
 const ROUTE: [number, number][] = [

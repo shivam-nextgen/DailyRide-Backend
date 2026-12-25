@@ -1,6 +1,6 @@
 import express from 'express';
 import request from 'supertest';
-import { actorContext } from '../../../src/middlewares/actor-context.js';
+import { actorContext } from '@/middlewares/actor-context.js';
 import {
   actorFromPrincipal,
   getActor,
@@ -10,8 +10,8 @@ import {
   runWithActor,
   systemActor,
 } from '@/modules/audit/index.js';
-import type { Principal } from '../../../src/types/auth.js';
-import { asId } from '../../../src/types/ids.js';
+import type { Principal } from '@/types/auth.js';
+import { asId } from '@/types/ids.js';
 
 const ID = '507f1f77bcf86cd799439011';
 const adminPrincipal: Principal = {

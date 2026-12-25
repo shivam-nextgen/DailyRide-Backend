@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import type { Redis } from 'ioredis';
-import { parseEnv } from '../../../src/config/env.js';
-import { InMemoryRateLimiter, RedisRateLimiter } from '../../../src/services/rate-limiter.js';
+import { parseEnv } from '@/config/env.js';
+import { InMemoryRateLimiter, RedisRateLimiter } from '@/services/rate-limiter.js';
 
 describe('OTP hourly rate limit default & failed-send refund', () => {
   it('defaults OTP_SEND_LIMIT_PER_HOUR to 15', () => {

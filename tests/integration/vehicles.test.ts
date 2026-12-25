@@ -5,8 +5,8 @@ import { jest } from '@jest/globals';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
+import { connectRedis, disconnectRedis, getRedis } from '@/config/redis.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
 import { AuditLogModel, runWithActor, systemActor } from '@/modules/audit/index.js';
 import { DocumentTypeModel, REASON_TEXT, seedDocumentTypes } from '@/modules/driver/index.js';
 import {
@@ -16,9 +16,9 @@ import {
   setVehicleTypeActive,
   setVehicleTypeMaxSeats,
 } from '@/modules/vehicles/index.js';
-import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
-import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
-import { FakeObjectStorage } from '../../src/services/storage/fake-storage.js';
+import { RedisRateLimiter } from '@/services/rate-limiter.js';
+import { FakeSmsProvider } from '@/services/sms/fake-sms-provider.js';
+import { FakeObjectStorage } from '@/services/storage/fake-storage.js';
 import { loadOpenApiFile } from '../../tools/openapi-lint.js';
 import { createTestAdmin } from '../support/admin.js';
 import { assertSafeTestDatabase, buildTestEnv, useTestDatabase } from '../support/database.js';

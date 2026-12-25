@@ -21,8 +21,8 @@ import {
   FAKE_RAZORPAY_KEY_SECRET,
   FAKE_RAZORPAY_WEBHOOK_SECRET,
   FakeRazorpayProvider,
-} from '../../../src/services/payments/razorpay-provider.js';
-import { paise } from '../../../src/utils/money.js';
+} from '@/services/payments/razorpay-provider.js';
+import { paise } from '@/utils/money.js';
 
 interface State {
   payments: PaymentDocument[];

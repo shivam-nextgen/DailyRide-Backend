@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any */
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { loadOpenApiFile } from '../../tools/openapi-lint.js';
-import { ERROR_STATUS } from '../../src/errors/app-error.js';
+import { ERROR_STATUS } from '@/errors/app-error.js';
 import {
   BookingMode,
   BookingPaymentStatus,
@@ -18,13 +18,13 @@ import {
   UserRole,
   VehicleStatus,
   WalletStatus,
-} from '../../src/types/enums.js';
+} from '@/types/enums.js';
 import { inertReviewsDependencies, submitReviewBodySchema } from '@/modules/reviews/index.js';
 import { createTicketBodySchema, inertSupportDependencies } from '@/modules/support/index.js';
 import { inertSosDependencies, triggerSosBodySchema } from '@/modules/sos/index.js';
 import { requestPayoutBodySchema, inertPayoutsDependencies } from '@/modules/payouts/index.js';
-import { listRoutes } from '../../src/modules/route-inventory.js';
-import { createRouteRegistry } from '../../src/modules/index.js';
+import { listRoutes } from '@/modules/route-inventory.js';
+import { createRouteRegistry } from '@/modules/index.js';
 import { inertAuthDependencies } from '@/modules/auth/index.js';
 import {
   inertAdminAuthDependencies,

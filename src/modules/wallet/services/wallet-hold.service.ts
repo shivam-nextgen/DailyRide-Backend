@@ -1,50 +1,22 @@
 import { assertObjectId, isDuplicateKeyError } from '@/database/index.js';
 import { AppError } from '@/errors/app-error.js';
 import { systemClock } from '@/utils/date.js';
+import {
+  assertPositiveAmount,
+  matchesExistingHold,
+  remainingHeldPaise,
+  toWalletHoldDto,
+} from '../helpers/wallet-hold.helper.js';
 import type {
-  PlaceWalletHoldInput,
-  WalletHoldDto,
   WalletHoldService,
   WalletHoldServiceDependencies,
 } from '../interfaces/wallet-hold.interface.js';
-import type { WalletHoldDocument } from '../models/wallet-hold.model.js';
 import { defaultWalletHoldRepository } from '../repositories/wallet-hold.repository.js';
+
+export { remainingHeldPaise };
 
 export const DEFAULT_HOLD_EXPIRY_BATCH_SIZE = 100;
 export const MAX_HOLD_EXPIRY_BATCH_SIZE = 500;
-
-function assertPositiveAmount(amount: number, fieldName: string): void {
-  if (!Number.isSafeInteger(amount) || amount <= 0) {
-    throw new AppError('VALIDATION_ERROR', `${fieldName} must be a positive integer`);
-  }
-}
-
-/** Exact remaining held amount on a hold document (never negative). */
-export function remainingHeldPaise(
-  hold: Pick<WalletHoldDocument, 'estimatedFarePaise' | 'releasedPaise' | 'settledFarePaise'>,
-): number {
-  const remaining = hold.estimatedFarePaise - hold.releasedPaise - (hold.settledFarePaise ?? 0);
-  return Math.max(0, remaining);
-}
-
-function toDto(doc: WalletHoldDocument): WalletHoldDto {
-  return {
-    id: doc._id.toHexString(),
-    walletId: doc.walletId.toHexString(),
-    passengerId: doc.passengerId.toHexString(),
-    bookingId: doc.bookingId.toHexString(),
-    estimatedFarePaise: doc.estimatedFarePaise,
-    releasedPaise: doc.releasedPaise,
-    settledFarePaise: doc.settledFarePaise ?? null,
-    remainingHeldPaise: remainingHeldPaise(doc),
-    status: doc.status,
-    expiresAt: doc.expiresAt ? doc.expiresAt.toISOString() : null,
-    settledAt: doc.settledAt ? doc.settledAt.toISOString() : null,
-    releasedAt: doc.releasedAt ? doc.releasedAt.toISOString() : null,
-    createdAt: doc.createdAt.toISOString(),
-    updatedAt: doc.updatedAt.toISOString(),
-  };
-}
 
 /**
  * Manages per-booking wallet holds (`walletHolds`) tightly coupled with the append-only ledger
@@ -56,18 +28,11 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
   const store = deps.store ?? defaultWalletHoldRepository;
   const clock = deps.clock ?? systemClock;
 
-  function matchesExistingHold(existing: WalletHoldDocument, input: PlaceWalletHoldInput): boolean {
-    return (
-      existing.passengerId.toHexString() === input.passengerId &&
-      existing.estimatedFarePaise === input.estimatedFarePaise
-    );
-  }
-
   const service: WalletHoldService = {
     async getHoldByBookingId(bookingId, session) {
       assertObjectId(bookingId, 'bookingId');
       const doc = await store.findByBookingId(bookingId, session);
-      return doc ? toDto(doc) : null;
+      return doc ? toWalletHoldDto(doc) : null;
     },
 
     async placeHold(input) {
@@ -95,7 +60,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
             if (!currentWallet) {
               throw new AppError('CONFLICT', 'Wallet missing for existing hold');
             }
-            return { hold: toDto(existing), wallet: currentWallet, replayed: true };
+            return { hold: toWalletHoldDto(existing), wallet: currentWallet, replayed: true };
           }
 
           const ledgerResult = await wallet.recordLedgerEntry({
@@ -123,7 +88,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
           );
 
           return {
-            hold: toDto(hold),
+            hold: toWalletHoldDto(hold),
             wallet: ledgerResult.wallet,
             replayed: ledgerResult.replayed,
           };
@@ -134,7 +99,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
           if (existing && existing.status === 'active' && matchesExistingHold(existing, input)) {
             const currentWallet = await wallet.getWallet(input.passengerId, undefined, 'passenger');
             if (currentWallet) {
-              return { hold: toDto(existing), wallet: currentWallet, replayed: true };
+              return { hold: toWalletHoldDto(existing), wallet: currentWallet, replayed: true };
             }
           }
           throw new AppError('CONFLICT', 'Wallet hold conflict for this booking', { cause: error });
@@ -173,7 +138,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
             outcome: 'already_released',
             releasedAmountPaise: 0,
             remainingHeldPaise: 0,
-            hold: toDto(existing),
+            hold: toWalletHoldDto(existing),
             wallet: currentWallet,
             replayed: true,
           };
@@ -189,7 +154,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
             outcome: 'status_mismatch',
             releasedAmountPaise: 0,
             remainingHeldPaise: remainingHeldPaise(existing),
-            hold: toDto(existing),
+            hold: toWalletHoldDto(existing),
             wallet: currentWallet,
             replayed: false,
           };
@@ -208,7 +173,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
             outcome: 'not_expired',
             releasedAmountPaise: 0,
             remainingHeldPaise: remainingHeldPaise(existing),
-            hold: toDto(existing),
+            hold: toWalletHoldDto(existing),
             wallet: currentWallet,
             replayed: false,
           };
@@ -250,7 +215,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
             outcome: 'replayed',
             releasedAmountPaise: 0,
             remainingHeldPaise: remaining,
-            hold: toDto(existing),
+            hold: toWalletHoldDto(existing),
             wallet: ledgerResult.wallet,
             replayed: true,
           };
@@ -277,7 +242,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
           outcome: markReleased ? 'released' : 'partially_released',
           releasedAmountPaise: releaseAmount,
           remainingHeldPaise: remainingHeldPaise(updated),
-          hold: toDto(updated),
+          hold: toWalletHoldDto(updated),
           wallet: ledgerResult.wallet,
           replayed: false,
         };
@@ -307,7 +272,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
           return {
             settledAmountPaise: existing.settledFarePaise ?? 0,
             releasedRemainderPaise: 0,
-            hold: toDto(existing),
+            hold: toWalletHoldDto(existing),
             wallet: currentWallet,
             replayed: true,
           };
@@ -372,7 +337,7 @@ export function createWalletHoldService(deps: WalletHoldServiceDependencies): Wa
         return {
           settledAmountPaise: input.settleAmountPaise,
           releasedRemainderPaise: remainder,
-          hold: toDto(updated),
+          hold: toWalletHoldDto(updated),
           wallet: latestWallet,
           replayed: false,
         };

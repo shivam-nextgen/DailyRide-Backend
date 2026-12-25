@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { Types } from 'mongoose';
 import { io as createClient, type Socket as ClientSocket } from 'socket.io-client';
-import { createLogger } from '../../src/config/logger.js';
+import { createLogger } from '@/config/logger.js';
 import { createAccessTokenService } from '@/modules/auth/index.js';
 import {
   createRealtimeServer,

@@ -5,8 +5,8 @@ import {
   evaluateStraightLineDetour,
   validateDriverDetourLimit,
 } from '@/modules/rides/index.js';
-import type { MapsProvider } from '../../../src/services/maps/maps-provider.js';
-import { buildRouteIndex, type LngLat } from '../../../src/utils/route-geometry.js';
+import type { MapsProvider } from '@/services/maps/maps-provider.js';
+import { buildRouteIndex, type LngLat } from '@/utils/route-geometry.js';
 
 const route: LngLat[] = [
   [72.84, 21.2],

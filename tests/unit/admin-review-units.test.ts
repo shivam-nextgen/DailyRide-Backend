@@ -1,5 +1,5 @@
 import { SignJWT } from 'jose';
-import { AppError } from '../../src/errors/app-error.js';
+import { AppError } from '@/errors/app-error.js';
 import {
   ADMIN_TOKEN_AUDIENCE,
   ADMIN_TOKEN_ISSUER,
@@ -13,8 +13,8 @@ import {
   reasonText,
   rejectBodySchema,
 } from '@/modules/driver/index.js';
-import { ReviewReasonCode } from '../../src/types/enums.js';
-import { fixedClock } from '../../src/utils/date.js';
+import { ReviewReasonCode } from '@/types/enums.js';
+import { fixedClock } from '@/utils/date.js';
 import { fakeObjectId } from '../support/fixtures.js';
 
 const SECRET = 'unit-test-admin-secret-0123456789abcdefgh';

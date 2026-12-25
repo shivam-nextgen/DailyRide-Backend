@@ -2,13 +2,13 @@
 import { randomBytes } from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
+import { connectRedis, disconnectRedis, getRedis } from '@/config/redis.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
 import { createAccessTokenService } from '@/modules/auth/index.js';
 import { UserModel, findOrCreateUserForLogin } from '@/modules/users/index.js';
-import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
-import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
-import type { UserRole } from '../../src/types/enums.js';
+import { RedisRateLimiter } from '@/services/rate-limiter.js';
+import { FakeSmsProvider } from '@/services/sms/fake-sms-provider.js';
+import type { UserRole } from '@/types/enums.js';
 import { buildTestEnv, useTestDatabase } from '../support/database.js';
 import { createTestApp, uniqueMobile } from '../support/fixtures.js';
 

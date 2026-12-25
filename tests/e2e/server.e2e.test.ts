@@ -1,9 +1,9 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { connectDatabase, disconnectDatabase } from '../../src/config/database.js';
-import { getEnv } from '../../src/config/env.js';
-import { connectRedis, disconnectRedis } from '../../src/config/redis.js';
-import { startServer, stopServer } from '../../src/server.js';
+import { connectDatabase, disconnectDatabase } from '@/config/database.js';
+import { getEnv } from '@/config/env.js';
+import { connectRedis, disconnectRedis } from '@/config/redis.js';
+import { startServer, stopServer } from '@/server.js';
 import { assertSafeTestDatabase } from '../support/database.js';
 import mongoose from 'mongoose';
 

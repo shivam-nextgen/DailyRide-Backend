@@ -11,10 +11,10 @@ import {
 } from '@/modules/rides/index.js';
 import type { ServiceAreaEligibilityService } from '@/modules/service-areas/index.js';
 import type { VehicleService } from '@/modules/vehicles/index.js';
-import type { MapsProvider } from '../../../src/services/maps/maps-provider.js';
-import { asId } from '../../../src/types/ids.js';
-import { fixedClock } from '../../../src/utils/date.js';
-import { encodePolyline } from '../../../src/utils/route-geometry.js';
+import type { MapsProvider } from '@/services/maps/maps-provider.js';
+import { asId } from '@/types/ids.js';
+import { fixedClock } from '@/utils/date.js';
+import { encodePolyline } from '@/utils/route-geometry.js';
 
 const DRIVER_ID = '507f1f77bcf86cd799439011';
 const VEHICLE_ID = '507f1f77bcf86cd799439022';

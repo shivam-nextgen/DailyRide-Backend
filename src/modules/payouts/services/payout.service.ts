@@ -4,35 +4,19 @@ import { AppError } from '@/errors/app-error.js';
 import { systemClock } from '@/utils/date.js';
 import { assertIdempotencyKey } from '@/utils/validation.js';
 import {
+  compensateFailedPayout,
+  recordPayoutSettled,
+  toPayoutDto,
+} from '../helpers/payout.helper.js';
+import {
   MAX_PAYOUT_PAISE,
   MIN_PAYOUT_PAISE,
-  type PayoutActionResult,
-  type PayoutDto,
   type PayoutService,
   type PayoutServiceDependencies,
 } from '../interfaces/payouts.interface.js';
-import type { PayoutRequestDocument } from '../models/payout.model.js';
 import { defaultPayoutRepository } from '../repositories/payout.repository.js';
 
 export { MAX_PAYOUT_PAISE, MIN_PAYOUT_PAISE };
-
-function toDto(doc: PayoutRequestDocument): PayoutDto {
-  return {
-    id: doc._id.toHexString(),
-    driverId: doc.driverId.toHexString(),
-    walletId: doc.walletId.toHexString(),
-    amountPaise: doc.amountPaise,
-    status: doc.status,
-    method: doc.method,
-    gatewayPayoutId: doc.gatewayPayoutId ?? null,
-    utr: doc.utr ?? null,
-    processedBy: doc.processedBy ? doc.processedBy.toHexString() : null,
-    processedAt: doc.processedAt ? doc.processedAt.toISOString() : null,
-    remarks: doc.remarks ?? null,
-    createdAt: doc.createdAt.toISOString(),
-    updatedAt: doc.updatedAt.toISOString(),
-  };
-}
 
 /**
  * Manages driver payout lifecycle with hold-on-request, KYC eligibility gate, manual Admin
@@ -43,56 +27,6 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
   const { wallet, gateway } = deps;
   const store = deps.store ?? defaultPayoutRepository;
   const clock = deps.clock ?? systemClock;
-
-  async function compensateFailedPayout(
-    payoutId: string,
-    remarks: string,
-    now: Date,
-  ): Promise<PayoutActionResult> {
-    return store.runInTransaction(async (session) => {
-      const updated = await store.transitionIfStatus({
-        payoutId,
-        fromStatuses: ['requested', 'approved', 'processing'],
-        toStatus: 'failed',
-        set: { processedAt: now, remarks: remarks.slice(0, 500) },
-        session,
-      });
-      if (!updated) {
-        const existing = await store.findById(payoutId, session);
-        if (!existing) throw new AppError('NOT_FOUND', 'Payout request not found');
-        return { payout: toDto(existing), replayed: true };
-      }
-
-      await wallet.recordLedgerEntry({
-        userId: updated.driverId.toHexString(),
-        ownerRole: 'driver',
-        type: 'release',
-        source: 'payout',
-        amountPaise: updated.amountPaise,
-        referenceType: 'payout',
-        referenceId: payoutId,
-        idempotencyKey: `payout_release:${payoutId}`,
-        description: 'Payout failed — held funds restored',
-        session,
-      });
-      await store.insertOutboxEventIdempotent(
-        {
-          eventType: 'payout.failed',
-          aggregateType: 'payout',
-          aggregateId: payoutId,
-          dedupeKey: `payout.failed:${payoutId}`,
-          payload: {
-            payoutId,
-            driverId: updated.driverId.toHexString(),
-            amountPaise: updated.amountPaise,
-            remarks,
-          },
-        },
-        session,
-      );
-      return { payout: toDto(updated), replayed: false };
-    });
-  }
 
   return {
     async getDriverWallet(driverId) {
@@ -135,7 +69,7 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
               ownerRole: 'driver',
               session,
             });
-            return { payout: toDto(existing), wallet: currentWallet, replayed: true };
+            return { payout: toPayoutDto(existing), wallet: currentWallet, replayed: true };
           }
 
           const kycStatus = await store.getDriverKycStatus(input.driverId, session);
@@ -187,7 +121,7 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
             session,
           );
 
-          return { payout: toDto(created), wallet: held.wallet, replayed: false };
+          return { payout: toPayoutDto(created), wallet: held.wallet, replayed: false };
         });
       } catch (error) {
         if (isDuplicateKeyError(error)) {
@@ -202,7 +136,7 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
               userId: input.driverId,
               ownerRole: 'driver',
             });
-            return { payout: toDto(raced), wallet: currentWallet, replayed: true };
+            return { payout: toPayoutDto(raced), wallet: currentWallet, replayed: true };
           }
           throw new AppError('CONFLICT', 'Payout request conflict for this idempotency key', {
             cause: error,
@@ -244,7 +178,7 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
       });
 
       if (locked.replayed) {
-        return { payout: toDto(locked.doc), replayed: true };
+        return { payout: toPayoutDto(locked.doc), replayed: true };
       }
 
       let gatewayResult;
@@ -259,11 +193,23 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
         });
       } catch (error) {
         const reason = error instanceof Error ? error.message : 'RazorpayX initiation failed';
-        return compensateFailedPayout(input.payoutId, reason, clock.now());
+        return compensateFailedPayout({
+          payoutId: input.payoutId,
+          remarks: reason,
+          now: clock.now(),
+          wallet,
+          store,
+        });
       }
 
       if (gatewayResult.status === 'failed') {
-        return compensateFailedPayout(input.payoutId, 'Gateway rejected payout', clock.now());
+        return compensateFailedPayout({
+          payoutId: input.payoutId,
+          remarks: 'Gateway rejected payout',
+          now: clock.now(),
+          wallet,
+          store,
+        });
       }
 
       const finalized = await store.runInTransaction(async (session) => {
@@ -283,39 +229,21 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
           return latest;
         }
         if (gatewayResult.status === 'processed') {
-          await wallet.recordLedgerEntry({
-            userId: saved.driverId.toHexString(),
-            ownerRole: 'driver',
-            type: 'settlement',
-            source: 'payout',
-            amountPaise: saved.amountPaise,
-            referenceType: 'payout',
-            referenceId: input.payoutId,
-            idempotencyKey: `payout_settle:${input.payoutId}`,
+          await recordPayoutSettled({
+            payout: saved,
+            payoutId: input.payoutId,
+            gatewayPayoutId: gatewayResult.gatewayPayoutId,
+            utr: gatewayResult.utr,
             description: 'Driver payout settled',
+            wallet,
+            store,
             session,
           });
-          await store.insertOutboxEventIdempotent(
-            {
-              eventType: 'payout.paid',
-              aggregateType: 'payout',
-              aggregateId: input.payoutId,
-              dedupeKey: `payout.paid:${input.payoutId}`,
-              payload: {
-                payoutId: input.payoutId,
-                driverId: saved.driverId.toHexString(),
-                amountPaise: saved.amountPaise,
-                gatewayPayoutId: gatewayResult.gatewayPayoutId,
-                ...(gatewayResult.utr ? { utr: gatewayResult.utr } : {}),
-              },
-            },
-            session,
-          );
         }
         return saved;
       });
 
-      return { payout: toDto(finalized), replayed: false };
+      return { payout: toPayoutDto(finalized), replayed: false };
     },
 
     async rejectPayout(input) {
@@ -343,7 +271,7 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
           const existing = await store.findById(input.payoutId, session);
           if (!existing) throw new AppError('NOT_FOUND', 'Payout request not found');
           if (existing.status === 'rejected') {
-            return { payout: toDto(existing), replayed: true };
+            return { payout: toPayoutDto(existing), replayed: true };
           }
           throw new AppError(
             'CONFLICT',
@@ -378,7 +306,7 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
           },
           session,
         );
-        return { payout: toDto(updated), replayed: false };
+        return { payout: toPayoutDto(updated), replayed: false };
       });
     },
 
@@ -397,13 +325,15 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
 
       if (input.status === 'failed') {
         if (found.status === 'paid') {
-          return { payout: toDto(found), replayed: true };
+          return { payout: toPayoutDto(found), replayed: true };
         }
-        return compensateFailedPayout(
+        return compensateFailedPayout({
           payoutId,
-          input.remarks ?? 'Payout failed via gateway webhook',
+          remarks: input.remarks ?? 'Payout failed via gateway webhook',
           now,
-        );
+          wallet,
+          store,
+        });
       }
 
       return store.runInTransaction(async (session) => {
@@ -420,38 +350,20 @@ export function createPayoutService(deps: PayoutServiceDependencies): PayoutServ
         if (!updated) {
           const latest = await store.findById(payoutId, session);
           if (!latest) throw new AppError('NOT_FOUND', 'Payout request not found');
-          return { payout: toDto(latest), replayed: true };
+          return { payout: toPayoutDto(latest), replayed: true };
         }
 
-        await wallet.recordLedgerEntry({
-          userId: updated.driverId.toHexString(),
-          ownerRole: 'driver',
-          type: 'settlement',
-          source: 'payout',
-          amountPaise: updated.amountPaise,
-          referenceType: 'payout',
-          referenceId: payoutId,
-          idempotencyKey: `payout_settle:${payoutId}`,
+        await recordPayoutSettled({
+          payout: updated,
+          payoutId,
+          gatewayPayoutId,
+          utr: input.utr,
           description: 'Driver payout settled via gateway webhook',
+          wallet,
+          store,
           session,
         });
-        await store.insertOutboxEventIdempotent(
-          {
-            eventType: 'payout.paid',
-            aggregateType: 'payout',
-            aggregateId: payoutId,
-            dedupeKey: `payout.paid:${payoutId}`,
-            payload: {
-              payoutId,
-              driverId: updated.driverId.toHexString(),
-              amountPaise: updated.amountPaise,
-              gatewayPayoutId,
-              ...(input.utr ? { utr: input.utr } : {}),
-            },
-          },
-          session,
-        );
-        return { payout: toDto(updated), replayed: false };
+        return { payout: toPayoutDto(updated), replayed: false };
       });
     },
   };

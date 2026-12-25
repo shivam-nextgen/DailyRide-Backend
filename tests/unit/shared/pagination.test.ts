@@ -9,7 +9,7 @@ import {
   paginated,
   takePage,
   toSkipLimit,
-} from '../../../src/utils/pagination.js';
+} from '@/utils/pagination.js';
 
 const ID = '507f1f77bcf86cd799439011';
 

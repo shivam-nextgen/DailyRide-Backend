@@ -1,12 +1,8 @@
 import { jest } from '@jest/globals';
-import { ocrJobId, QUEUE_NAMES } from '../../../src/jobs/queues.js';
-import type { WorkerManager } from '../../../src/jobs/worker-runtime.js';
-import {
-  evaluateOcrResult,
-  MockOcrProvider,
-  sanitizeAadhaarFields,
-} from '../../../src/services/ocr/index.js';
-import { registerCoreWorkers, type CoreWorkerHandlers } from '../../../src/worker.js';
+import { ocrJobId, QUEUE_NAMES } from '@/jobs/queues.js';
+import type { WorkerManager } from '@/jobs/worker-runtime.js';
+import { evaluateOcrResult, MockOcrProvider, sanitizeAadhaarFields } from '@/services/ocr/index.js';
+import { registerCoreWorkers, type CoreWorkerHandlers } from '@/worker.js';
 
 describe('OCR provider adapter and evaluation', () => {
   it('routes MockOcrProvider output to manual review without pretending live OCR works', async () => {

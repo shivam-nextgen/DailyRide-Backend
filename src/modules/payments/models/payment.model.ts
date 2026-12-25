@@ -1,5 +1,4 @@
 import type { Types } from 'mongoose';
-import { z } from 'zod';
 import {
   createSchema,
   defineModel,
@@ -8,19 +7,14 @@ import {
   paiseField,
   refField,
 } from '@/database/schema-conventions.js';
-import { Currency, GatewayPaymentStatus } from '@/types/enums.js';
+import {
+  Currency,
+  GatewayPaymentStatus,
+  PaymentGatewayName,
+  PaymentPurpose,
+} from '@/types/enums.js';
 
-export const PaymentPurpose = {
-  values: ['wallet_topup', 'other'] as const,
-  schema: z.enum(['wallet_topup', 'other']),
-};
-export type PaymentPurpose = (typeof PaymentPurpose.values)[number];
-
-export const PaymentGatewayName = {
-  values: ['razorpay'] as const,
-  schema: z.enum(['razorpay']),
-};
-export type PaymentGatewayName = (typeof PaymentGatewayName.values)[number];
+export { PaymentGatewayName, PaymentPurpose };
 
 /**
  * Payment gateway order and capture record (wallet top-ups, etc.).

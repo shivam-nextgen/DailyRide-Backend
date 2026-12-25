@@ -1,5 +1,5 @@
 import { Types, type ClientSession } from 'mongoose';
-import { AppError } from '../../../src/errors/app-error.js';
+import { AppError } from '@/errors/app-error.js';
 import {
   computeLedgerDelta,
   createWalletHoldService,
@@ -11,7 +11,7 @@ import {
   type WalletLedgerStore,
   type WalletTransactionDocument,
 } from '@/modules/wallet/index.js';
-import { paise } from '../../../src/utils/money.js';
+import { paise } from '@/utils/money.js';
 
 interface CombinedState {
   wallets: WalletDocument[];

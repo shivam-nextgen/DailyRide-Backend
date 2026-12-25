@@ -3,7 +3,7 @@ import {
   listDriverRidesQuerySchema,
   rideParamsSchema,
 } from '@/modules/rides/index.js';
-import { fixedClock } from '../../../src/utils/date.js';
+import { fixedClock } from '@/utils/date.js';
 
 describe('createRideBodySchema', () => {
   const clock = fixedClock('2030-06-01T10:00:00Z');

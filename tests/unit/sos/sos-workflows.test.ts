@@ -1,8 +1,8 @@
 import { jest } from '@jest/globals';
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { requirePermission } from '../../../src/middlewares/authorize.js';
-import { asId } from '../../../src/types/ids.js';
+import { requirePermission } from '@/middlewares/authorize.js';
+import { asId } from '@/types/ids.js';
 import {
   createSosService,
   type SosAlert,

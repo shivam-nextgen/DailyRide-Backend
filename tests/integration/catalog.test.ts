@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
 import { AuditLogModel, runWithActor, type Actor } from '@/modules/audit/index.js';
 import * as catalog from '@/modules/catalog/index.js';
 import { CityModel, CountryModel, seedCatalog, StateModel } from '@/modules/catalog/index.js';

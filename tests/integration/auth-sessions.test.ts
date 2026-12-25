@@ -3,8 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
+import { connectRedis, disconnectRedis, getRedis } from '@/config/redis.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
 import {
   InMemorySessionRevocations,
   RedisSessionRevocations,
@@ -14,8 +14,8 @@ import {
   type SessionRevocations,
 } from '@/modules/auth/index.js';
 import { findOrCreateUserForLogin } from '@/modules/users/index.js';
-import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
-import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
+import { RedisRateLimiter } from '@/services/rate-limiter.js';
+import { FakeSmsProvider } from '@/services/sms/fake-sms-provider.js';
 import { loadOpenApiFile } from '../../tools/openapi-lint.js';
 import { buildTestEnv, useTestDatabase } from '../support/database.js';
 import { createTestApp, uniqueMobile } from '../support/fixtures.js';

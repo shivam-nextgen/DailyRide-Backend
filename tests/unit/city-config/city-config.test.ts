@@ -4,7 +4,7 @@ import {
   DEFAULT_COMMISSION_PERCENT,
   DEFAULT_MIN_FARE_PAISE,
   defaultCityConfigValues,
-} from '../../../src/modules/city-config/helpers/city-config-defaults.helper.js';
+} from '@/modules/city-config/helpers/city-config-defaults.helper.js';
 import {
   applyPatch,
   cityConfigPatchSchema,

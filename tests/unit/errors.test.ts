@@ -2,12 +2,12 @@ import { jest } from '@jest/globals';
 import express, { type Express } from 'express';
 import request from 'supertest';
 import { z } from 'zod';
-import { createApp } from '../../src/app.js';
-import { AppError, ERROR_STATUS, type ErrorCode } from '../../src/errors/app-error.js';
-import { getLogger } from '../../src/config/logger.js';
-import { errorHandler } from '../../src/middlewares/error-handler.js';
-import { notFound } from '../../src/middlewares/not-found.js';
-import { errorBody, successBody, type ErrorBody } from '../../src/utils/response.js';
+import { createApp } from '@/app.js';
+import { AppError, ERROR_STATUS, type ErrorCode } from '@/errors/app-error.js';
+import { getLogger } from '@/config/logger.js';
+import { errorHandler } from '@/middlewares/error-handler.js';
+import { notFound } from '@/middlewares/not-found.js';
+import { errorBody, successBody, type ErrorBody } from '@/utils/response.js';
 
 function buildApp(): Express {
   const app = express();

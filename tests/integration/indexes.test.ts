@@ -1,13 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
-import { INDEX_MIGRATIONS, type IndexMigration } from '../../src/database/indexes/definitions.js';
+import { INDEX_MIGRATIONS, type IndexMigration } from '@/database/indexes/definitions.js';
 import {
   applyIndexMigrations,
   expectedIndexes,
   INDEX_LEDGER_COLLECTION,
   verifyIndexes,
-} from '../../src/database/indexes/manager.js';
+} from '@/database/indexes/manager.js';
 import { assertSafeTestDatabase, useTestDatabase } from '../support/database.js';
 
 // Building about 55 indexes on a remote cluster takes a while.

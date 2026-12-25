@@ -4,7 +4,7 @@ import {
   matchPickupDropToRoute,
   type RideDocument,
 } from '@/modules/rides/index.js';
-import { buildRouteIndex, type LngLat } from '../../../src/utils/route-geometry.js';
+import { buildRouteIndex, type LngLat } from '@/utils/route-geometry.js';
 
 const route: LngLat[] = [
   [72.84, 21.2],

@@ -14,7 +14,7 @@ import {
 } from '@/modules/payouts/index.js';
 import { updateProfileFieldsSchema } from '@/modules/users/index.js';
 import { createVehicleBodySchema } from '@/modules/vehicles/index.js';
-import { fixedClock } from '../../../src/utils/date.js';
+import { fixedClock } from '@/utils/date.js';
 
 describe('KYC onboarding enhancements (DRIVER_SELFIE, B1-B5)', () => {
   const clock = fixedClock('2030-06-15T10:00:00Z');

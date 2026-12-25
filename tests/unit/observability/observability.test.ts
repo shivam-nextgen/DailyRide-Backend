@@ -5,7 +5,7 @@ import {
   createMetricsRegistry,
   createNoopErrorReporter,
   evaluateAlertRules,
-} from '../../../src/observability/index.js';
+} from '@/observability/index.js';
 
 describe('Observability: metrics, Sentry seam & alerts (H05)', () => {
   it('emits business metrics in Prometheus format and forbids high-cardinality/PII labels', () => {

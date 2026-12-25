@@ -1,27 +1,27 @@
 import { fileURLToPath } from 'node:url';
-import { inertAuthDependencies } from '../src/modules/auth/index.js';
+import { inertAuthDependencies } from '@/modules/auth/index.js';
 import {
   inertAdminAuthDependencies,
   inertAdminConfigDependencies,
   inertAdminOpsDependencies,
-} from '../src/modules/admin/index.js';
+} from '@/modules/admin/index.js';
 import {
   inertDriverDependencies,
   inertDriverDocumentsDependencies,
   inertDriverReviewDependencies,
-} from '../src/modules/driver/index.js';
-import { inertBookingsDependencies } from '../src/modules/bookings/index.js';
+} from '@/modules/driver/index.js';
+import { inertBookingsDependencies } from '@/modules/bookings/index.js';
 import { inertMapsDependencies } from '@/modules/maps/index.js';
-import { inertPaymentsDependencies } from '../src/modules/payments/index.js';
-import { inertPayoutsDependencies } from '../src/modules/payouts/index.js';
-import { inertReviewsDependencies } from '../src/modules/reviews/index.js';
+import { inertPaymentsDependencies } from '@/modules/payments/index.js';
+import { inertPayoutsDependencies } from '@/modules/payouts/index.js';
+import { inertReviewsDependencies } from '@/modules/reviews/index.js';
 import { inertSupportDependencies } from '@/modules/support/index.js';
 import { inertSosDependencies } from '@/modules/sos/index.js';
-import { inertRideDependencies } from '../src/modules/rides/index.js';
-import { inertUsersDependencies } from '../src/modules/users/index.js';
-import { inertVehicleDependencies } from '../src/modules/vehicles/index.js';
-import { createRouteRegistry } from '../src/modules/index.js';
-import { listRoutes, toOpenApiPath, type RouteEntry } from '../src/modules/route-inventory.js';
+import { inertRideDependencies } from '@/modules/rides/index.js';
+import { inertUsersDependencies } from '@/modules/users/index.js';
+import { inertVehicleDependencies } from '@/modules/vehicles/index.js';
+import { createRouteRegistry } from '@/modules/index.js';
+import { listRoutes, toOpenApiPath, type RouteEntry } from '@/modules/route-inventory.js';
 import { loadOpenApiFile } from './openapi-lint.js';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'] as const;

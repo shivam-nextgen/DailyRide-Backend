@@ -5,7 +5,7 @@ import {
   type WalletBalances,
   type WalletLedgerEntryLike,
 } from '@/modules/wallet/index.js';
-import { paise } from '../../../src/utils/money.js';
+import { paise } from '@/utils/money.js';
 
 /**
  * Deterministic concurrency invariant suite (I04).

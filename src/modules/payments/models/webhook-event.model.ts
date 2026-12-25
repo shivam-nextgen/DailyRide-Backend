@@ -1,5 +1,4 @@
 import type { Types } from 'mongoose';
-import { z } from 'zod';
 import {
   countField,
   createSchema,
@@ -7,12 +6,9 @@ import {
   enumField,
   lockFields,
 } from '@/database/schema-conventions.js';
+import { WebhookProcessingStatus } from '@/types/enums.js';
 
-export const WebhookProcessingStatus = {
-  values: ['received', 'processed', 'ignored', 'failed'] as const,
-  schema: z.enum(['received', 'processed', 'ignored', 'failed']),
-};
-export type WebhookProcessingStatus = (typeof WebhookProcessingStatus.values)[number];
+export { WebhookProcessingStatus };
 
 /**
  * Inbound payment gateway webhook log.

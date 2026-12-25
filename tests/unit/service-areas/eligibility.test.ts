@@ -4,7 +4,7 @@ import {
   sampleInteriorFractions,
   type ServiceAreaSummary,
 } from '@/modules/service-areas/index.js';
-import type { LngLat } from '../../../src/utils/route-geometry.js';
+import type { LngLat } from '@/utils/route-geometry.js';
 
 const SURAT_CITY_ID = '507f1f77bcf86cd799439011';
 const AHMEDABAD_CITY_ID = '507f1f77bcf86cd799439012';

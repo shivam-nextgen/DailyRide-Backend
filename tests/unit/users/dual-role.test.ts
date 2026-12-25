@@ -2,7 +2,7 @@ import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import { AuditLogModel } from '@/modules/audit/index.js';
 import { UserModel, createProfileService, type UserDocument } from '@/modules/users/index.js';
-import { fixedClock } from '../../../src/utils/date.js';
+import { fixedClock } from '@/utils/date.js';
 
 function makeUser(overrides: Partial<UserDocument> = {}): UserDocument {
   return {

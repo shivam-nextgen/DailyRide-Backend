@@ -1,4 +1,4 @@
-import type { ObjectStorage } from '../../../src/services/storage/object-storage.js';
+import type { ObjectStorage } from '@/services/storage/object-storage.js';
 import type { Permission } from '@/types/permissions.js';
 import {
   createExportService,

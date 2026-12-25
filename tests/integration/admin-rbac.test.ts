@@ -3,11 +3,11 @@ import { jest } from '@jest/globals';
 import express from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { actorContext } from '../../src/middlewares/actor-context.js';
-import { requirePermission } from '../../src/middlewares/authorize.js';
-import { errorHandler } from '../../src/middlewares/error-handler.js';
-import { requestContext } from '../../src/middlewares/request-context.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
+import { actorContext } from '@/middlewares/actor-context.js';
+import { requirePermission } from '@/middlewares/authorize.js';
+import { errorHandler } from '@/middlewares/error-handler.js';
+import { requestContext } from '@/middlewares/request-context.js';
 import {
   AdminModel,
   bootstrapFirstAdmin,

@@ -1,20 +1,20 @@
 import express, { type RequestHandler } from 'express';
 import request from 'supertest';
-import { errorHandler } from '../../../src/middlewares/error-handler.js';
+import { errorHandler } from '@/middlewares/error-handler.js';
 import {
   requireAnyPermission,
   requireAuthenticated,
   requirePermission,
   requireUserRole,
-} from '../../../src/middlewares/authorize.js';
+} from '@/middlewares/authorize.js';
 import {
   isPermission,
   PERMISSIONS,
   SUPER_ADMIN_ROLE,
   type Permission,
 } from '@/modules/admin/index.js';
-import type { Principal } from '../../../src/types/auth.js';
-import { asId } from '../../../src/types/ids.js';
+import type { Principal } from '@/types/auth.js';
+import { asId } from '@/types/ids.js';
 
 const ID = '507f1f77bcf86cd799439011';
 

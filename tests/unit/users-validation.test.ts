@@ -10,7 +10,7 @@ import {
   updateProfileBodySchema,
   type UserDocument,
 } from '@/modules/users/index.js';
-import { fixedClock } from '../../src/utils/date.js';
+import { fixedClock } from '@/utils/date.js';
 import { Types } from 'mongoose';
 
 const clock = fixedClock('2030-06-15T10:00:00Z');

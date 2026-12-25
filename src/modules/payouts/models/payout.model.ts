@@ -1,5 +1,4 @@
 import type { Types } from 'mongoose';
-import { z } from 'zod';
 import {
   createSchema,
   defineModel,
@@ -8,13 +7,9 @@ import {
   paiseField,
   refField,
 } from '@/database/schema-conventions.js';
-import { PayoutStatus } from '@/types/enums.js';
+import { PayoutMethod, PayoutStatus } from '@/types/enums.js';
 
-export const PayoutMethod = {
-  values: ['bank_transfer', 'upi'] as const,
-  schema: z.enum(['bank_transfer', 'upi']),
-};
-export type PayoutMethod = (typeof PayoutMethod.values)[number];
+export { PayoutMethod };
 
 /**
  * Driver withdrawal / payout request record.

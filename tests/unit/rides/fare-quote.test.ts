@@ -1,5 +1,5 @@
 import { calculateSegmentFareQuote, SEGMENT_PRICING_VERSION } from '@/modules/rides/index.js';
-import { fixedClock } from '../../../src/utils/date.js';
+import { fixedClock } from '@/utils/date.js';
 
 describe('calculateSegmentFareQuote (table-driven)', () => {
   const clock = fixedClock('2030-06-01T10:00:00Z');

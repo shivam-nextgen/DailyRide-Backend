@@ -2,7 +2,7 @@ import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import { DriverProfileModel, createDriverService } from '@/modules/driver/index.js';
 import { UserModel, type UserDocument } from '@/modules/users/index.js';
-import { fixedClock } from '../../../src/utils/date.js';
+import { fixedClock } from '@/utils/date.js';
 
 function makeUser(overrides: Partial<UserDocument> = {}): UserDocument {
   return {

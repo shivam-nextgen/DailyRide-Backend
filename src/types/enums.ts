@@ -183,3 +183,74 @@ export const PayoutStatus = defineEnum([
   'failed',
 ] as const);
 export type PayoutStatus = (typeof PayoutStatus.values)[number];
+
+export const PayoutMethod = defineEnum(['bank_transfer', 'upi'] as const);
+export type PayoutMethod = (typeof PayoutMethod.values)[number];
+
+export const PaymentPurpose = defineEnum(['wallet_topup', 'other'] as const);
+export type PaymentPurpose = (typeof PaymentPurpose.values)[number];
+
+export const PaymentGatewayName = defineEnum(['razorpay'] as const);
+export type PaymentGatewayName = (typeof PaymentGatewayName.values)[number];
+
+export const OutboxEventStatus = defineEnum(['pending', 'published', 'failed'] as const);
+export type OutboxEventStatus = (typeof OutboxEventStatus.values)[number];
+
+export const WebhookProcessingStatus = defineEnum([
+  'received',
+  'processed',
+  'ignored',
+  'failed',
+] as const);
+export type WebhookProcessingStatus = (typeof WebhookProcessingStatus.values)[number];
+
+export const ReviewDirection = defineEnum(['passenger_to_driver', 'driver_to_passenger'] as const);
+export type ReviewDirection = (typeof ReviewDirection.values)[number];
+
+export const ReviewModerationStatus = defineEnum(['visible', 'flagged', 'hidden'] as const);
+export type ReviewModerationStatus = (typeof ReviewModerationStatus.values)[number];
+
+export const SosStatus = defineEnum([
+  'triggered',
+  'acknowledged',
+  'escalated',
+  'resolved',
+  'false_alarm',
+] as const);
+export type SosStatus = (typeof SosStatus.values)[number];
+
+export const SosSeverity = defineEnum(['high', 'critical'] as const);
+export type SosSeverity = (typeof SosSeverity.values)[number];
+
+export const SupportCategory = defineEnum([
+  'booking',
+  'payment',
+  'wallet',
+  'safety',
+  'driver_conduct',
+  'app_bug',
+  'other',
+] as const);
+export type SupportCategory = (typeof SupportCategory.values)[number];
+
+export const SupportPriority = defineEnum(['low', 'medium', 'high', 'urgent'] as const);
+export type SupportPriority = (typeof SupportPriority.values)[number];
+
+export const SupportStatus = defineEnum([
+  'open',
+  'assigned',
+  'in_progress',
+  'waiting_user',
+  'resolved',
+  'closed',
+] as const);
+export type SupportStatus = (typeof SupportStatus.values)[number];
+
+export const WalletReferenceType = defineEnum([
+  'booking',
+  'payment',
+  'refund',
+  'payout',
+  'admin_adjustment',
+] as const);
+export type WalletReferenceType = (typeof WalletReferenceType.values)[number];

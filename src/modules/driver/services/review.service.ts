@@ -1,7 +1,6 @@
 import { Types, type ClientSession } from 'mongoose';
-import { getLogger } from '@/config/logger.js';
 import { AppError } from '@/errors/app-error.js';
-import { recordAudit, requireActor } from '@/modules/audit/index.js';
+import { recordAudit } from '@/modules/audit/index.js';
 import {
   getUserForAdmin,
   getUsersForAdmin,
@@ -9,22 +8,23 @@ import {
 } from '@/modules/users/index.js';
 import type { DocumentStatus, KycStatus, VehicleStatus } from '@/types/enums.js';
 import { startOfUtcDay, systemClock } from '@/utils/date.js';
-import { decryptField } from '@/utils/field-encryption.js';
 import { buildPageMeta, toSkipLimit } from '@/utils/pagination.js';
+import {
+  buildReviewDocuments,
+  collectApprovalProblems,
+  requireAdminActor,
+  REVIEW_DOCUMENT_LIMIT,
+} from '../helpers/review-documents.helper.js';
 import { reasonText } from '../helpers/review-reasons.helper.js';
 import type {
   DocumentDecisionView,
   DocumentScope,
   RejectInput,
-  ReviewDocumentView,
   ReviewService,
   ReviewServiceDependencies,
 } from '../interfaces/driver.interface.js';
-import type { DriverDocumentRecord } from '../models/document.model.js';
 import { createDriverRepository } from '../repositories/driver.repository.js';
 import { createReviewRepository } from '../repositories/review.repository.js';
-
-const DOCUMENT_LIMIT = 100;
 
 const noDriver = (): AppError => new AppError('NOT_FOUND', 'Driver not found.');
 const noDocument = (): AppError => new AppError('NOT_FOUND', 'Document not found.');
@@ -41,54 +41,6 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
   const driverRepository = deps.driverRepository ?? createDriverRepository();
   const clock = deps.clock ?? systemClock;
 
-  function admin(): string {
-    const actor = requireActor();
-    if (actor.type !== 'admin') throw new Error('Only an admin can review drivers');
-    return actor.id;
-  }
-
-  async function documentLinks(doc: DriverDocumentRecord): Promise<{
-    front: string;
-    back: string | null;
-    side: string | null;
-    interior: string | null;
-  }> {
-    const ttl = deps.signedUrlTtlSeconds;
-    const [front, back, side, interior] = await Promise.all([
-      storage.getSignedUrl(doc.fileFront.key, { ttlSeconds: ttl }),
-      doc.fileBack
-        ? storage.getSignedUrl(doc.fileBack.key, { ttlSeconds: ttl })
-        : Promise.resolve(null),
-      doc.fileSide
-        ? storage.getSignedUrl(doc.fileSide.key, { ttlSeconds: ttl })
-        : Promise.resolve(null),
-      doc.fileInterior
-        ? storage.getSignedUrl(doc.fileInterior.key, { ttlSeconds: ttl })
-        : Promise.resolve(null),
-    ]);
-    return { front, back, side, interior };
-  }
-
-  function readNumber(
-    doc: DriverDocumentRecord & { documentNumberEncrypted?: string },
-    userId: string,
-  ): string | null {
-    if (!doc.documentNumberEncrypted) return null;
-    try {
-      return decryptField(
-        encryptionKey,
-        doc.documentNumberEncrypted,
-        `driverDocuments.documentNumber:${userId}`,
-      );
-    } catch (error) {
-      getLogger().error(
-        { err: error, documentId: String(doc._id) },
-        'Could not decrypt a document number',
-      );
-      return null;
-    }
-  }
-
   async function currentStatus(
     userId: Types.ObjectId,
     session: ClientSession,
@@ -102,7 +54,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     decision: { to: 'approved' } | { to: 'rejected'; input: RejectInput },
     scope: DocumentScope,
   ): Promise<DocumentDecisionView> {
-    const adminId = admin();
+    const adminId = requireAdminActor();
     const now = clock.now();
     const id = new Types.ObjectId(documentId);
 
@@ -199,78 +151,6 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     });
   }
 
-  async function approvalProblems(
-    userId: Types.ObjectId,
-    session: ClientSession,
-    vehicleId?: Types.ObjectId,
-  ): Promise<string[]> {
-    const required = await repository.listRequiredActiveTypes(
-      vehicleId ? 'vehicle' : 'driver',
-      DOCUMENT_LIMIT,
-      session,
-    );
-    const approved = await repository.listApprovedDocumentsForTypes({
-      driverId: userId,
-      vehicleId: vehicleId ?? null,
-      typeIds: required.map((type) => type._id),
-      limit: DOCUMENT_LIMIT,
-      session,
-    });
-    const today = startOfUtcDay(clock.now()).getTime();
-    const problems: string[] = [];
-    for (const type of required) {
-      const doc = approved.find((candidate) => candidate.documentTypeId.equals(type._id));
-      if (!doc) problems.push(`${type.name} is not approved`);
-      else if (doc.expiryDate && doc.expiryDate.getTime() < today) {
-        problems.push(`${type.name} has expired`);
-      }
-    }
-    return problems;
-  }
-
-  async function reviewDocuments(
-    docs: (DriverDocumentRecord & { documentNumberEncrypted?: string })[],
-    userId: string,
-  ): Promise<ReviewDocumentView[]> {
-    const types = await repository.findTypesByIds([
-      ...new Set(docs.map((doc) => doc.documentTypeId.toHexString())),
-    ]);
-    const byId = new Map(types.map((type) => [type._id.toHexString(), type]));
-    return Promise.all(
-      docs.map(async (doc): Promise<ReviewDocumentView> => {
-        const type = byId.get(doc.documentTypeId.toHexString());
-        const links = await documentLinks(doc);
-        return {
-          id: doc._id.toHexString(),
-          documentTypeId: doc.documentTypeId.toHexString(),
-          documentTypeCode: type?.code ?? 'UNKNOWN',
-          documentTypeName: type?.name ?? 'Unknown document',
-          status: doc.status,
-          rejectionReason: doc.rejectionReason ?? null,
-          rejectionReasonCode: doc.rejectionReasonCode ?? null,
-          expiryDate: doc.expiryDate ? doc.expiryDate.toISOString().slice(0, 10) : null,
-          documentNumber: readNumber(doc, userId),
-          vehicleClass: doc.vehicleClass ?? null,
-          frontUrl: links.front,
-          backUrl: links.back,
-          sideUrl: links.side,
-          interiorUrl: links.interior,
-          urlExpiresInSeconds: deps.signedUrlTtlSeconds,
-          scan: { status: doc.scan.status, scanner: doc.scan.scanner },
-          ocrStatus: doc.ocrStatus ?? 'not_started',
-          ocrProvider: doc.ocrProvider ?? null,
-          ocrConfidence: doc.ocrConfidence ?? null,
-          ocrExtracted: doc.ocrExtracted ?? null,
-          ocrMismatchFlags: doc.ocrMismatchFlags ?? [],
-          driverCorrections: doc.driverCorrections ?? null,
-          uploadedAt: doc.createdAt.toISOString(),
-          reviewedAt: doc.reviewedAt ? doc.reviewedAt.toISOString() : null,
-          reviewedBy: doc.reviewedBy ? doc.reviewedBy.toHexString() : null,
-        };
-      }),
-    );
-  }
-
   return {
     async listDrivers({ status, page, search }) {
       const { skip, limit } = toSkipLimit(page);
@@ -307,7 +187,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     },
 
     async getDriver(userId) {
-      const adminId = admin();
+      const adminId = requireAdminActor();
       const driverId = new Types.ObjectId(userId);
       const [profile, user] = await Promise.all([
         repository.findDriverProfile(driverId),
@@ -318,7 +198,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
       const docs = await repository.listReviewDocumentsWithNumber({
         driverId,
         vehicleId: null,
-        limit: DOCUMENT_LIMIT,
+        limit: REVIEW_DOCUMENT_LIMIT,
       });
       await recordAudit({
         action: 'driver.kyc_viewed',
@@ -331,7 +211,14 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
         },
       });
 
-      const documents = await reviewDocuments(docs, userId);
+      const documents = await buildReviewDocuments({
+        repository,
+        storage,
+        encryptionKey,
+        signedUrlTtlSeconds: deps.signedUrlTtlSeconds,
+        docs,
+        userId,
+      });
 
       return {
         profile: {
@@ -361,7 +248,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
       decide(documentId, { to: 'rejected', input }, 'vehicle'),
 
     async approveDriver(userId) {
-      admin();
+      requireAdminActor();
       const driverId = new Types.ObjectId(userId);
       return repository.runInTransaction(async (session) => {
         const view = await driver.transitionKycStatus({
@@ -370,7 +257,12 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
           session,
           onlyFrom: ['pending'],
         });
-        const problems = await approvalProblems(driverId, session);
+        const problems = await collectApprovalProblems({
+          repository,
+          userId: driverId,
+          now: clock.now(),
+          session,
+        });
         if (problems.length > 0) {
           throw new AppError('CONFLICT', 'The driver cannot be approved yet.', {
             errors: problems.map((message) => ({ path: 'documents', message })),
@@ -381,7 +273,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     },
 
     rejectDriver(userId, { code, note }) {
-      admin();
+      requireAdminActor();
       return driver.transitionKycStatus({
         userId,
         to: 'rejected',
@@ -391,7 +283,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     },
 
     suspendDriver(userId, reason) {
-      admin();
+      requireAdminActor();
       return driver.transitionKycStatus({
         userId,
         to: 'suspended',
@@ -401,7 +293,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     },
 
     reactivateDriver(userId) {
-      admin();
+      requireAdminActor();
       return driver.transitionKycStatus({
         userId,
         to: 'approved',
@@ -410,7 +302,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     },
 
     async listVehicles({ status, page, search }) {
-      admin();
+      requireAdminActor();
       const result = await vehicles.listForReview({ status, page, search });
       const owners = await getUsersForAdmin([
         ...new Set(result.items.map((item) => item.driverId)),
@@ -426,7 +318,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     },
 
     async getVehicle(vehicleId) {
-      const adminId = admin();
+      const adminId = requireAdminActor();
       const vehicle = await vehicles.getForReview(vehicleId);
       if (!vehicle) throw noVehicle();
       const owner = await getUserForAdmin(vehicle.driverId);
@@ -434,7 +326,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
       const docs = await repository.listReviewDocumentsWithNumber({
         driverId: new Types.ObjectId(vehicle.driverId),
         vehicleId: new Types.ObjectId(vehicleId),
-        limit: DOCUMENT_LIMIT,
+        limit: REVIEW_DOCUMENT_LIMIT,
       });
       await recordAudit({
         action: 'vehicle.documents_viewed',
@@ -446,11 +338,19 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
           viewedBy: adminId,
         },
       });
-      return { vehicle, driver: owner, documents: await reviewDocuments(docs, vehicle.driverId) };
+      const documents = await buildReviewDocuments({
+        repository,
+        storage,
+        encryptionKey,
+        signedUrlTtlSeconds: deps.signedUrlTtlSeconds,
+        docs,
+        userId: vehicle.driverId,
+      });
+      return { vehicle, driver: owner, documents };
     },
 
     async approveVehicle(vehicleId, passengerSeats) {
-      admin();
+      requireAdminActor();
       return repository.runInTransaction(async (session) => {
         const vehicle = await vehicles.getForReview(vehicleId, session);
         if (!vehicle) throw noVehicle();
@@ -476,11 +376,13 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
           session,
           onlyFrom: ['pending'],
         });
-        const problems = await approvalProblems(
-          new Types.ObjectId(vehicle.driverId),
+        const problems = await collectApprovalProblems({
+          repository,
+          userId: new Types.ObjectId(vehicle.driverId),
+          now: clock.now(),
           session,
-          new Types.ObjectId(vehicleId),
-        );
+          vehicleId: new Types.ObjectId(vehicleId),
+        });
         if (problems.length > 0) {
           throw new AppError('CONFLICT', 'The vehicle cannot be approved yet.', {
             errors: problems.map((message) => ({ path: 'documents', message })),
@@ -491,7 +393,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     },
 
     async rejectVehicle(vehicleId, { code, note }) {
-      admin();
+      requireAdminActor();
       return vehicles.transitionStatus({
         vehicleId,
         to: 'rejected',
@@ -502,7 +404,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     },
 
     suspendVehicle(vehicleId, reason) {
-      admin();
+      requireAdminActor();
       return vehicles.transitionStatus({
         vehicleId,
         to: 'suspended',
@@ -512,7 +414,7 @@ export function createReviewService(deps: ReviewServiceDependencies): ReviewServ
     },
 
     async reactivateVehicle(vehicleId) {
-      admin();
+      requireAdminActor();
       const vehicle = await vehicles.getForReview(vehicleId);
       if (!vehicle) throw noVehicle();
       if (!vehicle.typeIsActive) {

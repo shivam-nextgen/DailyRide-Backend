@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { requirePermission } from '../../../src/middlewares/authorize.js';
-import { asId } from '../../../src/types/ids.js';
+import { requirePermission } from '@/middlewares/authorize.js';
+import { asId } from '@/types/ids.js';
 import { sanitizeAdminBooking } from '@/modules/admin/index.js';
 import type { BookingDocument } from '@/modules/bookings/index.js';
 import {

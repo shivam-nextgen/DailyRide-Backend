@@ -5,7 +5,7 @@ import {
   isTerminalRideStatus,
   RIDE_TRANSITIONS,
 } from '@/modules/rides/index.js';
-import { RideStatus } from '../../../src/types/enums.js';
+import { RideStatus } from '@/types/enums.js';
 
 describe('ride lifecycle state machine', () => {
   const states = [...RideStatus.values];

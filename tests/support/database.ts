@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import mongoose from 'mongoose';
-import { connectDatabase, disconnectDatabase } from '../../src/config/database.js';
-import { parseEnv, type Env } from '../../src/config/env.js';
+import { connectDatabase, disconnectDatabase } from '@/config/database.js';
+import { parseEnv, type Env } from '@/config/env.js';
 
 export const TEST_DB_PREFIX = 'dailyride_test_';
 

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadDotEnv } from '../../src/config/load-env.js';
+import { loadDotEnv } from '@/config/load-env.js';
 
 describe('loadDotEnv', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dailyride-env-'));
