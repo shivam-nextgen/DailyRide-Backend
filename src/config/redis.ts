@@ -1,5 +1,7 @@
 import { Redis } from 'ioredis';
-import type { ReadinessResult } from '../modules/health/health.routes.js';
+import type { Logger } from 'pino';
+import type { ReadinessResult } from '@/types/health.js';
+import { computeBackoffDelay, withTimeout } from '@/utils/resilience.js';
 import type { Env } from './env.js';
 import { getLogger } from './logger.js';
 
@@ -15,47 +17,64 @@ const RETRY_MAX_MS = 5000;
  * whenever Redis comes back.
  */
 export function redisRetryDelay(attempt: number, random: () => number = Math.random): number {
-  const exponential = Math.min(RETRY_BASE_MS * 2 ** Math.max(attempt - 1, 0), RETRY_MAX_MS);
-  return Math.round(exponential + exponential * 0.2 * random());
+  return computeBackoffDelay(
+    attempt,
+    { baseDelayMs: RETRY_BASE_MS, maxDelayMs: RETRY_MAX_MS },
+    random,
+  );
+}
+
+/**
+ * Attaches mandatory lifecycle listeners (`error`, `ready`, `reconnecting`, `end`) to an ioredis
+ * instance so transient Redis outages never raise unhandled `'error'` events.
+ */
+export function attachRedisEventListeners(
+  redis: Redis,
+  options: { connectionName: string; logger?: Logger | undefined },
+): void {
+  const log = options.logger ?? getLogger();
+  const { connectionName } = options;
+  redis.on('error', (err: Error) => log.warn({ err, connectionName }, 'Redis error'));
+  redis.on('ready', () => log.info({ connectionName }, 'Redis ready'));
+  redis.on('reconnecting', (delayMs: number) =>
+    log.warn({ delayMs, connectionName }, 'Redis reconnecting'),
+  );
+  redis.on('end', () => log.info({ connectionName }, 'Redis connection closed'));
+}
+
+/** Gracefully closes an ioredis connection (`QUIT` with `disconnect()` fallback). */
+export async function closeRedisConnection(
+  redis: Pick<Redis, 'quit' | 'disconnect'>,
+): Promise<void> {
+  try {
+    await redis.quit();
+  } catch {
+    redis.disconnect();
+  }
 }
 
 let client: Redis | undefined;
 
 /**
- * Creates a client that does not connect until connect() is called.
+ * Creates a client that does not connect until `connect()` is called.
  *
  * With the offline queue disabled, commands issued while Redis is down fail immediately
  * instead of piling up in memory and stalling requests. Callers treat Redis as a cache or
- * rate-limit store and must tolerate failures. BullMQ workers (G06) use their own
- * connections with different settings.
+ * rate-limit store and must tolerate failures. BullMQ workers use their own connections.
  */
 export function createRedisClient(url: string): Redis {
+  const connectionName = 'dailyride-api';
   const redis = new Redis(url, {
     lazyConnect: true,
-    connectionName: 'dailyride-api',
+    connectionName,
     connectTimeout: STARTUP_TIMEOUT_MS,
     commandTimeout: COMMAND_TIMEOUT_MS,
     maxRetriesPerRequest: 1,
     enableOfflineQueue: false,
     retryStrategy: (attempt) => redisRetryDelay(attempt),
   });
-
-  // An 'error' listener is required, otherwise Node treats the event as an uncaught exception.
-  redis.on('error', (err: Error) => getLogger().warn({ err }, 'Redis error'));
-  redis.on('ready', () => getLogger().info('Redis ready'));
-  redis.on('reconnecting', (delayMs: number) =>
-    getLogger().warn({ delayMs }, 'Redis reconnecting'),
-  );
-  redis.on('end', () => getLogger().info('Redis connection closed'));
+  attachRedisEventListeners(redis, { connectionName });
   return redis;
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`Timed out after ${String(ms)} ms`)), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -76,7 +95,7 @@ export async function connectRedis(env: Pick<Env, 'REDIS_URL'>): Promise<Redis> 
   return redis;
 }
 
-/** Returns the shared client. Throws if connectRedis() has not completed. */
+/** Returns the shared client. Throws if `connectRedis()` has not completed. */
 export function getRedis(): Redis {
   if (!client) throw new Error('Redis is not connected');
   return client;
@@ -87,11 +106,7 @@ export async function disconnectRedis(): Promise<void> {
   const redis = client;
   client = undefined;
   if (!redis) return;
-  try {
-    await redis.quit();
-  } catch {
-    redis.disconnect();
-  }
+  await closeRedisConnection(redis);
 }
 
 /** Checks that Redis is connected and answers PING. Uses the shared client by default. */

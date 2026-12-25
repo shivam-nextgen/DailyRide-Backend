@@ -1,11 +1,11 @@
 import { jest } from '@jest/globals';
 import { Types, type ClientSession } from 'mongoose';
-import type { BookingDocument } from '../../../src/modules/bookings/booking.model.js';
 import {
   createDriverCancellationService,
+  type BookingDocument,
   type DriverCancellationStore,
-} from '../../../src/modules/bookings/driver-cancellation.service.js';
-import type { OutboxEventDocument } from '../../../src/modules/payments/outbox-event.model.js';
+} from '@/modules/bookings/index.js';
+import type { OutboxEventDocument } from '@/modules/payments/index.js';
 
 function makeBooking(overrides: Partial<BookingDocument> = {}): BookingDocument {
   const now = new Date('2026-06-01T08:00:00.000Z');

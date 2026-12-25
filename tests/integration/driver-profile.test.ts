@@ -4,16 +4,18 @@ import { jest } from '@jest/globals';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { runWithActor, systemActor, type Actor } from '../../src/modules/audit/actor.js';
-import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import { DriverProfileModel } from '../../src/modules/driver/driver.model.js';
-import { createDriverService } from '../../src/modules/driver/driver.service.js';
-import { canTransition, KYC_TRANSITIONS } from '../../src/modules/driver/kyc-status.js';
-import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
-import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
-import { KycStatus, type UserRole } from '../../src/types/enums.js';
+import { connectRedis, disconnectRedis, getRedis } from '@/config/redis.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
+import { AuditLogModel, runWithActor, systemActor, type Actor } from '@/modules/audit/index.js';
+import {
+  DriverProfileModel,
+  KYC_TRANSITIONS,
+  canTransition,
+  createDriverService,
+} from '@/modules/driver/index.js';
+import { RedisRateLimiter } from '@/services/rate-limiter.js';
+import { FakeSmsProvider } from '@/services/sms/fake-sms-provider.js';
+import { KycStatus, type UserRole } from '@/types/enums.js';
 import { loadOpenApiFile } from '../../tools/openapi-lint.js';
 import { buildTestEnv, useTestDatabase } from '../support/database.js';
 import { createTestApp, uniqueMobile } from '../support/fixtures.js';

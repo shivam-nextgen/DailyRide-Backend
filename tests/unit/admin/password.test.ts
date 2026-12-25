@@ -4,7 +4,7 @@ import {
   PASSWORD_MAX_LENGTH,
   validatePasswordStrength,
   verifyPassword,
-} from '../../../src/modules/admin/password.js';
+} from '@/modules/admin/index.js';
 
 describe('password hashing', () => {
   const password = 'correct horse battery staple';

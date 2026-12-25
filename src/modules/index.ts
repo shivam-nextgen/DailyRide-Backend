@@ -1,40 +1,32 @@
 import type { Express, Router } from 'express';
-import { createAuthRouter, type AuthRouterDependencies } from './auth/auth.routes.js';
+import { createAuthRouter, type AuthRouterDependencies } from '@/modules/auth/index.js';
 import {
   createAdminAuthRouter,
-  type AdminAuthRouterDependencies,
-} from './admin/admin-auth.routes.js';
-import {
   createAdminConfigRouter,
+  createAdminOpsRouter,
+  type AdminAuthRouterDependencies,
   type AdminConfigRouterDependencies,
-} from './admin/admin-config.routes.js';
-import { createAdminOpsRouter, type AdminOpsRouterDependencies } from './admin/admin-ops.routes.js';
-import {
-  createDriverReviewRouter,
-  type DriverReviewRouterDependencies,
-} from './driver/review.routes.js';
+  type AdminOpsRouterDependencies,
+} from '@/modules/admin/index.js';
 import {
   createDriverDocumentsRouter,
+  createDriverReviewRouter,
+  createDriverRouter,
   type DriverDocumentsRouterDependencies,
-} from './driver/document.routes.js';
-import { createDriverRouter, type DriverRouterDependencies } from './driver/driver.routes.js';
-import { createHealthRouter, type ReadinessCheck } from './health/health.routes.js';
-import {
-  createBookingsRouter,
-  type BookingsRouterDependencies,
-} from './bookings/bookings.routes.js';
-import { createMapsRouter, type MapsRouterDependencies } from './maps/maps.routes.js';
-import {
-  createPaymentsRouter,
-  type PaymentsRouterDependencies,
-} from './payments/payments.routes.js';
-import { createPayoutsRouter, type PayoutsRouterDependencies } from './payouts/payouts.routes.js';
-import { createReviewsRouter, type ReviewsRouterDependencies } from './reviews/review.routes.js';
-import { createSupportRouter, type SupportRouterDependencies } from './support/support.routes.js';
-import { createSosRouter, type SosRouterDependencies } from './sos/sos.routes.js';
-import { createRideRouter, type RideRouterDependencies } from './rides/ride.routes.js';
-import { createUsersRouter, type UsersRouterDependencies } from './users/users.routes.js';
-import { createVehicleRouter, type VehicleRouterDependencies } from './vehicles/vehicle.routes.js';
+  type DriverReviewRouterDependencies,
+  type DriverRouterDependencies,
+} from '@/modules/driver/index.js';
+import { createHealthRouter, type ReadinessCheck } from '@/modules/health/index.js';
+import { createBookingsRouter, type BookingsRouterDependencies } from '@/modules/bookings/index.js';
+import { createMapsRouter, type MapsRouterDependencies } from '@/modules/maps/index.js';
+import { createPaymentsRouter, type PaymentsRouterDependencies } from '@/modules/payments/index.js';
+import { createPayoutsRouter, type PayoutsRouterDependencies } from '@/modules/payouts/index.js';
+import { createReviewsRouter, type ReviewsRouterDependencies } from '@/modules/reviews/index.js';
+import { createSupportRouter, type SupportRouterDependencies } from '@/modules/support/index.js';
+import { createSosRouter, type SosRouterDependencies } from '@/modules/sos/index.js';
+import { createRideRouter, type RideRouterDependencies } from '@/modules/rides/index.js';
+import { createUsersRouter, type UsersRouterDependencies } from '@/modules/users/index.js';
+import { createVehicleRouter, type VehicleRouterDependencies } from '@/modules/vehicles/index.js';
 
 /**
  * `root` routers are mounted at `/` (infrastructure such as health probes).

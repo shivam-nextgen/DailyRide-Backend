@@ -1,16 +1,14 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import type { DriverService } from '../../../src/modules/driver/driver.service.js';
+import type { DriverService } from '@/modules/driver/index.js';
 import {
   MAX_VEHICLES_PER_DRIVER,
   MAX_VEHICLES_PER_TYPE,
-} from '../../../src/modules/vehicles/vehicle-rules.js';
-import {
   VehicleModel,
   VehicleTypeModel,
+  createVehicleService,
   type VehicleDocument,
-} from '../../../src/modules/vehicles/vehicle.model.js';
-import { createVehicleService } from '../../../src/modules/vehicles/vehicle.service.js';
+} from '@/modules/vehicles/index.js';
 
 const DRIVER_ID = new Types.ObjectId().toHexString();
 const CAR_TYPE_ID = new Types.ObjectId();

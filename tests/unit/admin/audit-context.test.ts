@@ -1,16 +1,17 @@
 import express from 'express';
 import request from 'supertest';
-import { actorContext } from '../../../src/middlewares/actor-context.js';
+import { actorContext } from '@/middlewares/actor-context.js';
 import {
   actorFromPrincipal,
   getActor,
+  recordAudit,
+  redactForAudit,
   requireActor,
   runWithActor,
   systemActor,
-} from '../../../src/modules/audit/actor.js';
-import { recordAudit, redactForAudit } from '../../../src/modules/audit/audit.service.js';
-import type { Principal } from '../../../src/types/auth.js';
-import { asId } from '../../../src/types/ids.js';
+} from '@/modules/audit/index.js';
+import type { Principal } from '@/types/auth.js';
+import { asId } from '@/types/ids.js';
 
 const ID = '507f1f77bcf86cd799439011';
 const adminPrincipal: Principal = {

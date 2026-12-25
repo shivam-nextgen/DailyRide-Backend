@@ -5,8 +5,8 @@ import {
   RedisCircuitBreaker,
   RedisMapsQuotaObserver,
   type MapsRedisClient,
-} from '../../../src/services/maps/index.js';
-import { fixedClock } from '../../../src/utils/date.js';
+} from '@/services/maps/index.js';
+import { fixedClock } from '@/utils/date.js';
 
 function createFakeRedis(now: () => number) {
   const store = new Map<string, { value: string; expiresAtMs?: number }>();

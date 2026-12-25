@@ -13,8 +13,10 @@
  *   deviations noted below.
  */
 
+/** Sort or geo index direction supported by MongoDB index definitions. */
 export type IndexKeyDirection = 1 | -1 | '2dsphere';
 
+/** Single index specification owned by a versioned migration. */
 export interface IndexDefinition {
   collection: string;
   /** Stable explicit name, unique within the collection. */
@@ -27,11 +29,13 @@ export interface IndexDefinition {
   partialFilterExpression?: Readonly<Record<string, unknown>>;
 }
 
+/** Reference to a previously created index removed by a later migration. */
 export interface DroppedIndex {
   collection: string;
   name: string;
 }
 
+/** Versioned index migration unit applied sequentially by `applyIndexMigrations`. */
 export interface IndexMigration {
   /** Positive integer, strictly increasing, no gaps required. */
   version: number;

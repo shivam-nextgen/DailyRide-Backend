@@ -1,21 +1,17 @@
 import { Types, type ClientSession } from 'mongoose';
 import {
   computeLedgerDelta,
+  createWalletService,
   isBalanceIdentityValid,
   reconcileWalletLedger,
-  zeroBalances,
-} from '../../../src/modules/wallet/ledger.js';
-import {
   WalletModel,
   WalletTransactionModel,
+  zeroBalances,
   type WalletDocument,
-  type WalletTransactionDocument,
-} from '../../../src/modules/wallet/wallet.model.js';
-import {
-  createWalletService,
   type WalletLedgerStore,
-} from '../../../src/modules/wallet/wallet.service.js';
-import { paise } from '../../../src/utils/money.js';
+  type WalletTransactionDocument,
+} from '@/modules/wallet/index.js';
+import { paise } from '@/utils/money.js';
 
 interface MemoryState {
   wallets: WalletDocument[];

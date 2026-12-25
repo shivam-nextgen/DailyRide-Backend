@@ -1,7 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { AdminModel, RoleModel, RolePermissionModel } from '../../src/modules/admin/admin.model.js';
-import { hashPassword } from '../../src/modules/admin/password.js';
-import type { Permission } from '../../src/modules/admin/permissions.js';
+import {
+  AdminModel,
+  RoleModel,
+  RolePermissionModel,
+  hashPassword,
+  type Permission,
+} from '@/modules/admin/index.js';
 
 export const TEST_ADMIN_PASSWORD = 'violet-lantern-ocean-42';
 

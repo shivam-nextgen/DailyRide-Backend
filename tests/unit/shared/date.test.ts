@@ -12,7 +12,7 @@ import {
   startOfUtcDay,
   systemClock,
   toIsoUtc,
-} from '../../../src/utils/date.js';
+} from '@/utils/date.js';
 
 describe('parseIsoDateTime', () => {
   it.each([

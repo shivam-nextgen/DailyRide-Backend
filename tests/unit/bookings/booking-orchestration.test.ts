@@ -1,39 +1,31 @@
 import { Types, type ClientSession } from 'mongoose';
-import { AppError } from '../../../src/errors/app-error.js';
-import type { BookingQuoteDocument } from '../../../src/modules/bookings/booking-quote.model.js';
+import { AppError } from '@/errors/app-error.js';
 import {
   createBookingQuoteService,
-  type BookingQuoteStore,
-} from '../../../src/modules/bookings/booking-quote.service.js';
-import type { BookingDocument } from '../../../src/modules/bookings/booking.model.js';
-import {
   createBookingService,
+  type BookingDocument,
+  type BookingQuoteDocument,
+  type BookingQuoteStore,
   type BookingStore,
-} from '../../../src/modules/bookings/booking.service.js';
-import type {
-  CapacityReservationDocument,
-  RideCapacitySegmentDocument,
-} from '../../../src/modules/capacity/capacity.model.js';
+} from '@/modules/bookings/index.js';
 import {
   createCapacityService,
+  type CapacityReservationDocument,
   type CapacityStore,
-} from '../../../src/modules/capacity/capacity.service.js';
-import type { RideDocument } from '../../../src/modules/rides/ride.model.js';
-import { computeLedgerDelta } from '../../../src/modules/wallet/ledger.js';
-import type { WalletHoldDocument } from '../../../src/modules/wallet/wallet-hold.model.js';
+  type RideCapacitySegmentDocument,
+} from '@/modules/capacity/index.js';
+import type { RideDocument } from '@/modules/rides/index.js';
 import {
+  computeLedgerDelta,
   createWalletHoldService,
-  type WalletHoldStore,
-} from '../../../src/modules/wallet/wallet-hold.service.js';
-import type {
-  WalletDocument,
-  WalletTransactionDocument,
-} from '../../../src/modules/wallet/wallet.model.js';
-import {
   createWalletService,
+  type WalletDocument,
+  type WalletHoldDocument,
+  type WalletHoldStore,
   type WalletLedgerStore,
-} from '../../../src/modules/wallet/wallet.service.js';
-import { paise } from '../../../src/utils/money.js';
+  type WalletTransactionDocument,
+} from '@/modules/wallet/index.js';
+import { paise } from '@/utils/money.js';
 
 interface World {
   rides: RideDocument[];

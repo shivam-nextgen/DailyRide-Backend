@@ -1,4 +1,4 @@
-import type { Permission } from '../modules/admin/permissions.js';
+import type { Permission } from './permissions.js';
 import type { AdminId, UserId } from './ids.js';
 import type { UserRole } from './enums.js';
 

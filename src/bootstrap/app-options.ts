@@ -1,0 +1,116 @@
+import type { Logger } from 'pino';
+import type { Env } from '@/config/env.js';
+import type { AdminConfigService, AdminOpsService } from '@/modules/admin/index.js';
+import type { AuthService, LoginService, SessionRevocations } from '@/modules/auth/index.js';
+import type {
+  BookingApprovalService,
+  BookingCompletionService,
+  BookingQuoteService,
+  BookingService,
+  DriverCancellationService,
+  PassengerCancellationService,
+  PickupVerificationService,
+} from '@/modules/bookings/index.js';
+import type { DocumentService, DriverService } from '@/modules/driver/index.js';
+import type { MapsCache, MapsService } from '@/modules/maps/index.js';
+import type { TopupService, WebhookService } from '@/modules/payments/index.js';
+import type { PayoutService } from '@/modules/payouts/index.js';
+import type { ReviewService as RideReviewService } from '@/modules/reviews/index.js';
+import type {
+  RecurringRideService,
+  RideSearchService,
+  RideService,
+} from '@/modules/rides/index.js';
+import type { SosService } from '@/modules/sos/index.js';
+import type { SupportTicketService } from '@/modules/support/index.js';
+import type { TrackingAuthService } from '@/modules/tracking/index.js';
+import type { ProfileService } from '@/modules/users/index.js';
+import type { VehicleService } from '@/modules/vehicles/index.js';
+import type { MalwareScanner } from '@/services/malware-scan.js';
+import type { MapsProvider } from '@/services/maps/index.js';
+import type { PaymentGateway } from '@/services/payments/index.js';
+import type { PayoutGateway } from '@/services/payments/razorpayx-provider.js';
+import type { RateLimiter } from '@/services/rate-limiter.js';
+import type { SmsProvider } from '@/services/sms/sms-provider.js';
+import type { ObjectStorage } from '@/services/storage/object-storage.js';
+import type { ReadinessCheck } from '@/types/health.js';
+
+/** Optional dependency overrides accepted by `createApp` for integration and unit tests. */
+export interface CreateAppOptions {
+  /** Logger used for access logs. Defaults to the process-wide logger. */
+  logger?: Logger;
+  /** Validated configuration. Defaults to the process environment. */
+  env?: Env;
+  /** Dependencies reported by `GET /health/ready`. Defaults to MongoDB and Redis. */
+  readinessChecks?: readonly ReadinessCheck[];
+  /** Counter store for route rate limits. Defaults to Redis. */
+  rateLimiter?: RateLimiter;
+  /** SMS gateway. Defaults to `SMS_PROVIDER`. */
+  smsProvider?: SmsProvider;
+  /** Replaces the OTP auth service. */
+  authService?: AuthService;
+  /** Replaces the sign-in, refresh, and sign-out service. */
+  loginService?: LoginService;
+  /** Store of revoked sessions. Defaults to Redis. */
+  sessionRevocations?: SessionRevocations;
+  /** Replaces the user profile service. */
+  profileService?: ProfileService;
+  /** Replaces the driver profile service. */
+  driverService?: DriverService;
+  /** Private file storage. Defaults to `STORAGE_PROVIDER`. */
+  objectStorage?: ObjectStorage;
+  /** Checks uploads for malware. Defaults to `NoopMalwareScanner`. */
+  malwareScanner?: MalwareScanner;
+  /** Replaces the KYC document service. */
+  documentService?: DocumentService;
+  /** Replaces the vehicle service. */
+  vehicleService?: VehicleService;
+  /** Maps provider. Defaults to `MAPS_PROVIDER` with Redis breaker and quota tracking. */
+  mapsProvider?: MapsProvider;
+  /** Cache for Maps responses. Defaults to Redis cache-aside. */
+  mapsCache?: MapsCache;
+  /** Replaces the maps service. */
+  mapsService?: MapsService;
+  /** Replaces the ride service. */
+  rideService?: RideService;
+  /** Replaces the recurring ride service. */
+  recurringRideService?: RecurringRideService;
+  /** Replaces the ride search service. */
+  rideSearchService?: RideSearchService;
+  /** Payment gateway (Razorpay or fake). Defaults to `PAYMENTS_PROVIDER`. */
+  paymentGateway?: PaymentGateway;
+  /** Replaces the top-up service. */
+  topupService?: TopupService;
+  /** Replaces the Razorpay webhook service. */
+  webhookService?: WebhookService;
+  /** Replaces the booking quote service. */
+  bookingQuoteService?: BookingQuoteService;
+  /** Replaces the booking service. */
+  bookingService?: BookingService;
+  /** Replaces the booking approval service. */
+  bookingApprovalService?: BookingApprovalService;
+  /** Replaces the passenger cancellation service. */
+  passengerCancellationService?: PassengerCancellationService;
+  /** Replaces the driver cancellation service. */
+  driverCancellationService?: DriverCancellationService;
+  /** Replaces the pickup OTP verification service. */
+  pickupVerificationService?: PickupVerificationService;
+  /** Replaces the booking completion service. */
+  bookingCompletionService?: BookingCompletionService;
+  /** RazorpayX payout adapter. */
+  payoutGateway?: PayoutGateway;
+  /** Replaces the payout service. */
+  payoutService?: PayoutService;
+  /** Replaces the tracking authorization service. */
+  trackingAuthService?: TrackingAuthService;
+  /** Replaces the completed-ride reviews service. */
+  rideReviewService?: RideReviewService;
+  /** Replaces the support tickets service. */
+  supportTicketService?: SupportTicketService;
+  /** Replaces the SOS alerts service. */
+  sosService?: SosService;
+  /** Replaces the admin configuration service. */
+  adminConfigService?: AdminConfigService;
+  /** Replaces the admin operational service. */
+  adminOpsService?: AdminOpsService;
+}

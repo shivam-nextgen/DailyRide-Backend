@@ -1,11 +1,11 @@
-import type { ObjectStorage } from '../../../src/services/storage/object-storage.js';
-import type { Permission } from '../../../src/modules/admin/permissions.js';
+import type { ObjectStorage } from '@/services/storage/object-storage.js';
+import type { Permission } from '@/types/permissions.js';
 import {
   createExportService,
   escapeCsvCell,
   MAX_EXPORT_RANGE_DAYS,
   type ExportJobRecord,
-} from '../../../src/modules/reports/export.service.js';
+} from '@/modules/reports/index.js';
 
 function createMemoryStorage() {
   const objects = new Map<string, Buffer>();

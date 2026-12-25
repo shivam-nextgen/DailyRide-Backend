@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any */
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { loadOpenApiFile } from '../../tools/openapi-lint.js';
-import { ERROR_STATUS } from '../../src/errors/app-error.js';
+import { ERROR_STATUS } from '@/errors/app-error.js';
 import {
   BookingMode,
   BookingPaymentStatus,
@@ -18,30 +18,30 @@ import {
   UserRole,
   VehicleStatus,
   WalletStatus,
-} from '../../src/types/enums.js';
-import { submitReviewBodySchema } from '../../src/modules/reviews/review.validation.js';
-import { createTicketBodySchema } from '../../src/modules/support/support.validation.js';
-import { triggerSosBodySchema } from '../../src/modules/sos/sos.validation.js';
-import { requestPayoutBodySchema } from '../../src/modules/payouts/payouts.validation.js';
-import { listRoutes } from '../../src/modules/route-inventory.js';
-import { createRouteRegistry } from '../../src/modules/index.js';
-import { inertAuthDependencies } from '../../src/modules/auth/auth.routes.js';
-import { inertAdminAuthDependencies } from '../../src/modules/admin/admin-auth.routes.js';
-import { inertAdminConfigDependencies } from '../../src/modules/admin/admin-config.routes.js';
-import { inertAdminOpsDependencies } from '../../src/modules/admin/admin-ops.routes.js';
-import { inertDriverReviewDependencies } from '../../src/modules/driver/review.routes.js';
-import { inertDriverDocumentsDependencies } from '../../src/modules/driver/document.routes.js';
-import { inertDriverDependencies } from '../../src/modules/driver/driver.routes.js';
-import { inertBookingsDependencies } from '../../src/modules/bookings/bookings.routes.js';
-import { inertMapsDependencies } from '../../src/modules/maps/maps.routes.js';
-import { inertPaymentsDependencies } from '../../src/modules/payments/payments.routes.js';
-import { inertPayoutsDependencies } from '../../src/modules/payouts/payouts.routes.js';
-import { inertReviewsDependencies } from '../../src/modules/reviews/review.routes.js';
-import { inertRideDependencies } from '../../src/modules/rides/ride.routes.js';
-import { inertSosDependencies } from '../../src/modules/sos/sos.routes.js';
-import { inertSupportDependencies } from '../../src/modules/support/support.routes.js';
-import { inertVehicleDependencies } from '../../src/modules/vehicles/vehicle.routes.js';
-import { inertUsersDependencies } from '../../src/modules/users/users.routes.js';
+} from '@/types/enums.js';
+import { inertReviewsDependencies, submitReviewBodySchema } from '@/modules/reviews/index.js';
+import { createTicketBodySchema, inertSupportDependencies } from '@/modules/support/index.js';
+import { inertSosDependencies, triggerSosBodySchema } from '@/modules/sos/index.js';
+import { requestPayoutBodySchema, inertPayoutsDependencies } from '@/modules/payouts/index.js';
+import { listRoutes } from '@/modules/route-inventory.js';
+import { createRouteRegistry } from '@/modules/index.js';
+import { inertAuthDependencies } from '@/modules/auth/index.js';
+import {
+  inertAdminAuthDependencies,
+  inertAdminConfigDependencies,
+  inertAdminOpsDependencies,
+} from '@/modules/admin/index.js';
+import {
+  inertDriverDependencies,
+  inertDriverDocumentsDependencies,
+  inertDriverReviewDependencies,
+} from '@/modules/driver/index.js';
+import { inertBookingsDependencies } from '@/modules/bookings/index.js';
+import { inertMapsDependencies } from '@/modules/maps/index.js';
+import { inertPaymentsDependencies } from '@/modules/payments/index.js';
+import { inertRideDependencies } from '@/modules/rides/index.js';
+import { inertUsersDependencies } from '@/modules/users/index.js';
+import { inertVehicleDependencies } from '@/modules/vehicles/index.js';
 
 type Doc = Record<string, any>;
 

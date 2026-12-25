@@ -4,20 +4,22 @@ import { jest } from '@jest/globals';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { runWithActor, systemActor, type Actor } from '../../src/modules/audit/actor.js';
-import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import { DocumentTypeModel, DriverDocumentModel } from '../../src/modules/driver/document.model.js';
-import { seedDocumentTypes } from '../../src/modules/driver/document.seed.js';
-import { MAX_DOCUMENT_BYTES } from '../../src/modules/driver/document.service.js';
-import { createDriverService } from '../../src/modules/driver/driver.service.js';
-import type { MalwareScanner, ScanVerdict } from '../../src/services/malware-scan.js';
-import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
-import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
-import { FakeObjectStorage } from '../../src/services/storage/fake-storage.js';
-import { StorageError, type PutObjectInput } from '../../src/services/storage/object-storage.js';
-import { decryptField, parseDataKey } from '../../src/utils/field-encryption.js';
+import { connectRedis, disconnectRedis, getRedis } from '@/config/redis.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
+import { AuditLogModel, runWithActor, systemActor, type Actor } from '@/modules/audit/index.js';
+import {
+  DocumentTypeModel,
+  DriverDocumentModel,
+  MAX_DOCUMENT_BYTES,
+  createDriverService,
+  seedDocumentTypes,
+} from '@/modules/driver/index.js';
+import type { MalwareScanner, ScanVerdict } from '@/services/malware-scan.js';
+import { RedisRateLimiter } from '@/services/rate-limiter.js';
+import { FakeSmsProvider } from '@/services/sms/fake-sms-provider.js';
+import { FakeObjectStorage } from '@/services/storage/fake-storage.js';
+import { StorageError, type PutObjectInput } from '@/services/storage/object-storage.js';
+import { decryptField, parseDataKey } from '@/utils/field-encryption.js';
 import { loadOpenApiFile } from '../../tools/openapi-lint.js';
 import { buildTestEnv, useTestDatabase } from '../support/database.js';
 import { createTestApp, uniqueMobile } from '../support/fixtures.js';

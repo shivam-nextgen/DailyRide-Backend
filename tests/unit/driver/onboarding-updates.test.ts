@@ -1,20 +1,20 @@
 import { randomBytes } from 'node:crypto';
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import { AuditLogModel } from '../../../src/modules/audit/audit.model.js';
-import { DEFAULT_DRIVER_DOCUMENT_TYPES } from '../../../src/modules/driver/document.seed.js';
-import { uploadDocumentFieldsSchema } from '../../../src/modules/driver/document.validation.js';
+import { AuditLogModel } from '@/modules/audit/index.js';
 import {
-  DriverPayoutAccountModel,
-  type DriverPayoutAccountDocument,
-} from '../../../src/modules/payouts/payout-account.model.js';
+  DEFAULT_DRIVER_DOCUMENT_TYPES,
+  uploadDocumentFieldsSchema,
+} from '@/modules/driver/index.js';
 import {
   createPayoutAccountService,
+  DriverPayoutAccountModel,
   upsertPayoutAccountSchema,
-} from '../../../src/modules/payouts/payout-account.service.js';
-import { updateProfileFieldsSchema } from '../../../src/modules/users/users.validation.js';
-import { createVehicleBodySchema } from '../../../src/modules/vehicles/vehicle.validation.js';
-import { fixedClock } from '../../../src/utils/date.js';
+  type DriverPayoutAccountDocument,
+} from '@/modules/payouts/index.js';
+import { updateProfileFieldsSchema } from '@/modules/users/index.js';
+import { createVehicleBodySchema } from '@/modules/vehicles/index.js';
+import { fixedClock } from '@/utils/date.js';
 
 describe('KYC onboarding enhancements (DRIVER_SELFIE, B1-B5)', () => {
   const clock = fixedClock('2030-06-15T10:00:00Z');

@@ -1,6 +1,6 @@
 import type { Logger } from 'pino';
-import { getLogger } from '../../config/logger.js';
-import { systemClock, type Clock } from '../../utils/date.js';
+import { getLogger } from '@/config/logger.js';
+import { systemClock, type Clock } from '@/utils/date.js';
 import { MapsProviderError, type MapsOperation } from './maps-provider.js';
 import {
   DEFAULT_CIRCUIT_BREAKER_CONFIG,

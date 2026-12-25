@@ -13,7 +13,7 @@ import {
   rupeesToPaise,
   subtractPaise,
   sumPaise,
-} from '../../../src/utils/money.js';
+} from '@/utils/money.js';
 
 describe('paise', () => {
   it.each([0, 1, 2000, Number.MAX_SAFE_INTEGER])('accepts %d', (value) => {

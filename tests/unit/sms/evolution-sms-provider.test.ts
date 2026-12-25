@@ -1,8 +1,8 @@
 import { jest } from '@jest/globals';
-import { parseEnv } from '../../../src/config/env.js';
-import { EvolutionSmsProvider } from '../../../src/services/sms/evolution-sms-provider.js';
-import { createSmsProvider } from '../../../src/services/sms/index.js';
-import { SmsProviderError, type OtpMessage } from '../../../src/services/sms/sms-provider.js';
+import { parseEnv } from '@/config/env.js';
+import { EvolutionSmsProvider } from '@/services/sms/evolution-sms-provider.js';
+import { createSmsProvider } from '@/services/sms/index.js';
+import { SmsProviderError, type OtpMessage } from '@/services/sms/sms-provider.js';
 
 const message = (overrides: Partial<OtpMessage> = {}): OtpMessage => ({
   mobile: '+919876543210',

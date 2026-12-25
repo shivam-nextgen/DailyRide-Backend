@@ -7,7 +7,7 @@ import {
   QUEUE_NAMES,
   unrecoverableJobError,
   type DeadLetterPayload,
-} from '../../src/jobs/index.js';
+} from '@/jobs/index.js';
 
 const REDIS_URL = process.env.REDIS_URL ?? 'redis://127.0.0.1:6379';
 const RUN_REDIS_TESTS = process.env.RUN_REDIS_INTEGRATION === 'true';

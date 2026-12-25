@@ -1,13 +1,13 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import type { RideCapacitySegmentDocument } from '../../../src/modules/capacity/capacity.model.js';
-import type { CandidateSearchService } from '../../../src/modules/rides/candidate-search.service.js';
-import type { RideDocument } from '../../../src/modules/rides/ride.model.js';
-import { searchRidesBodySchema } from '../../../src/modules/rides/ride.validation.js';
+import type { RideCapacitySegmentDocument } from '@/modules/capacity/index.js';
 import {
   createRideSearchService,
   projectSegmentAvailability,
-} from '../../../src/modules/rides/search-availability.service.js';
+  searchRidesBodySchema,
+  type CandidateSearchService,
+  type RideDocument,
+} from '@/modules/rides/index.js';
 
 const fixedClock = { now: () => new Date('2026-06-01T08:00:00.000Z') };
 

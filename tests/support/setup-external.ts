@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { loadDotEnv } from '../../src/config/load-env.js';
+import { loadDotEnv } from '@/config/load-env.js';
 
 /**
  * Runs before every integration and e2e test file (Jest `setupFiles`).

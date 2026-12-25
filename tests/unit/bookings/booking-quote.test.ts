@@ -1,18 +1,16 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import {
-  BookingQuoteModel,
-  type BookingQuoteDocument,
-} from '../../../src/modules/bookings/booking-quote.model.js';
-import {
   assertWalletPrecondition,
+  BookingQuoteModel,
   createBookingQuoteService,
   evaluateWalletPrecondition,
+  type BookingQuoteDocument,
   type BookingQuoteStore,
-} from '../../../src/modules/bookings/booking-quote.service.js';
-import type { RideCapacitySegmentDocument } from '../../../src/modules/capacity/capacity.model.js';
-import type { RideDocument } from '../../../src/modules/rides/ride.model.js';
-import type { WalletView } from '../../../src/modules/wallet/wallet.service.js';
+} from '@/modules/bookings/index.js';
+import type { RideCapacitySegmentDocument } from '@/modules/capacity/index.js';
+import type { RideDocument } from '@/modules/rides/index.js';
+import type { WalletView } from '@/modules/wallet/index.js';
 
 const fixedNow = new Date('2026-06-01T08:00:00.000Z');
 const fixedClock = { now: () => fixedNow };

@@ -1,16 +1,16 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import { redactForAudit } from '../../../src/modules/audit/audit.service.js';
+import { redactForAudit } from '@/modules/audit/index.js';
 import {
   DocumentTypeModel,
   DriverDocumentModel,
+  createDocumentService,
   type DriverDocumentRecord,
-} from '../../../src/modules/driver/document.model.js';
-import { createDocumentService } from '../../../src/modules/driver/document.service.js';
-import type { DriverService } from '../../../src/modules/driver/driver.service.js';
-import { NoopMalwareScanner } from '../../../src/services/malware-scan.js';
-import { FakeObjectStorage } from '../../../src/services/storage/index.js';
-import type { VehicleService } from '../../../src/modules/vehicles/vehicle.service.js';
+  type DriverService,
+} from '@/modules/driver/index.js';
+import { NoopMalwareScanner } from '@/services/malware-scan.js';
+import { FakeObjectStorage } from '@/services/storage/index.js';
+import type { VehicleService } from '@/modules/vehicles/index.js';
 
 const USER_ID = new Types.ObjectId().toHexString();
 const DOC_ID = new Types.ObjectId();

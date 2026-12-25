@@ -1,20 +1,20 @@
 import { SignJWT } from 'jose';
-import { AppError } from '../../src/errors/app-error.js';
+import { AppError } from '@/errors/app-error.js';
 import {
   ADMIN_TOKEN_AUDIENCE,
   ADMIN_TOKEN_ISSUER,
   createAdminTokenService,
-} from '../../src/modules/admin/admin-token.js';
-import { createAccessTokenService } from '../../src/modules/auth/access-token.js';
-import { MAX_REASON_LENGTH } from '../../src/modules/driver/kyc-status.js';
+} from '@/modules/admin/index.js';
+import { createAccessTokenService } from '@/modules/auth/index.js';
 import {
   MAX_NOTE_LENGTH,
+  MAX_REASON_LENGTH,
   REASON_TEXT,
   reasonText,
   rejectBodySchema,
-} from '../../src/modules/driver/review-reasons.js';
-import { ReviewReasonCode } from '../../src/types/enums.js';
-import { fixedClock } from '../../src/utils/date.js';
+} from '@/modules/driver/index.js';
+import { ReviewReasonCode } from '@/types/enums.js';
+import { fixedClock } from '@/utils/date.js';
 import { fakeObjectId } from '../support/fixtures.js';
 
 const SECRET = 'unit-test-admin-secret-0123456789abcdefgh';

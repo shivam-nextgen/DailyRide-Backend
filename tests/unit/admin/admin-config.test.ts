@@ -1,13 +1,13 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { requirePermission } from '../../../src/middlewares/authorize.js';
-import { asId } from '../../../src/types/ids.js';
+import { requirePermission } from '@/middlewares/authorize.js';
+import { asId } from '@/types/ids.js';
 import {
   bookingSettingsSchema,
   createBookingSettingsService,
   DEFAULT_BOOKING_SETTINGS,
   type BookingSettings,
-} from '../../../src/modules/admin/app-setting.model.js';
+} from '@/modules/admin/index.js';
 
 describe('Admin booking settings & config RBAC (H01)', () => {
   const adminId = new Types.ObjectId().toHexString();

@@ -3,18 +3,18 @@ import { randomBytes } from 'node:crypto';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { AppError } from '../../src/errors/app-error.js';
-import { OtpVerificationModel } from '../../src/modules/auth/auth.model.js';
+import { connectRedis, disconnectRedis, getRedis } from '@/config/redis.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
+import { AppError } from '@/errors/app-error.js';
 import {
+  OtpVerificationModel,
   createAuthService,
   type AuthConfig,
   type AuthService,
-} from '../../src/modules/auth/auth.service.js';
-import { RedisRateLimiter, type RateLimiter } from '../../src/services/rate-limiter.js';
-import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
-import type { SmsProvider } from '../../src/services/sms/sms-provider.js';
+} from '@/modules/auth/index.js';
+import { RedisRateLimiter, type RateLimiter } from '@/services/rate-limiter.js';
+import { FakeSmsProvider } from '@/services/sms/fake-sms-provider.js';
+import type { SmsProvider } from '@/services/sms/sms-provider.js';
 import { loadOpenApiFile } from '../../tools/openapi-lint.js';
 import { buildTestEnv, useTestDatabase } from '../support/database.js';
 import { createTestApp, uniqueMobile } from '../support/fixtures.js';

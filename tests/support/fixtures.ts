@@ -1,35 +1,33 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { Express } from 'express';
-import { createApp } from '../../src/app.js';
-import { createLogger } from '../../src/config/logger.js';
-import type { AuthService } from '../../src/modules/auth/auth.service.js';
-import type { SessionRevocations } from '../../src/modules/auth/session-revocations.js';
-import type { MalwareScanner } from '../../src/services/malware-scan.js';
-import type { MapsProvider } from '../../src/services/maps/maps-provider.js';
-import type { MapsCache } from '../../src/modules/maps/maps-cache.js';
-import type { RideService } from '../../src/modules/rides/ride.service.js';
-import type { RideSearchService } from '../../src/modules/rides/search-availability.service.js';
-import type { TopupService } from '../../src/modules/payments/topup.service.js';
-import type { BookingQuoteService } from '../../src/modules/bookings/booking-quote.service.js';
-import type { BookingApprovalService } from '../../src/modules/bookings/booking-approval.service.js';
-import type { DriverCancellationService } from '../../src/modules/bookings/driver-cancellation.service.js';
-import type { PassengerCancellationService } from '../../src/modules/bookings/passenger-cancellation.service.js';
-import type { BookingCompletionService } from '../../src/modules/bookings/booking-completion.service.js';
-import type { PayoutService } from '../../src/modules/payouts/payout.service.js';
-import type { ReviewService } from '../../src/modules/reviews/review.service.js';
-import type { SupportTicketService } from '../../src/modules/support/support-ticket.service.js';
-import type { SosService } from '../../src/modules/sos/sos.service.js';
-import type { AdminConfigService } from '../../src/modules/admin/admin-config.routes.js';
-import type { AdminOpsService } from '../../src/modules/admin/admin-ops.routes.js';
-import type { TrackingAuthService } from '../../src/modules/tracking/tracking-auth.service.js';
-import type { PickupVerificationService } from '../../src/modules/bookings/pickup-verification.service.js';
-import type { BookingService } from '../../src/modules/bookings/booking.service.js';
-import type { WebhookService } from '../../src/modules/payments/webhook.service.js';
-import type { PaymentGateway } from '../../src/services/payments/razorpay-provider.js';
-import type { ObjectStorage } from '../../src/services/storage/object-storage.js';
-import type { RateLimiter } from '../../src/services/rate-limiter.js';
-import type { SmsProvider } from '../../src/services/sms/sms-provider.js';
-import type { ReadinessCheck } from '../../src/modules/health/health.routes.js';
+import { createApp } from '@/app.js';
+import { createLogger } from '@/config/logger.js';
+import type { AuthService, SessionRevocations } from '@/modules/auth/index.js';
+import type { MalwareScanner } from '@/services/malware-scan.js';
+import type { MapsProvider } from '@/services/maps/maps-provider.js';
+import type { MapsCache } from '@/modules/maps/index.js';
+import type { RideSearchService, RideService } from '@/modules/rides/index.js';
+import type { TopupService, WebhookService } from '@/modules/payments/index.js';
+import type {
+  BookingApprovalService,
+  BookingCompletionService,
+  BookingQuoteService,
+  BookingService,
+  DriverCancellationService,
+  PassengerCancellationService,
+  PickupVerificationService,
+} from '@/modules/bookings/index.js';
+import type { PayoutService } from '@/modules/payouts/index.js';
+import type { ReviewService } from '@/modules/reviews/index.js';
+import type { SupportTicketService } from '@/modules/support/index.js';
+import type { SosService } from '@/modules/sos/index.js';
+import type { AdminConfigService, AdminOpsService } from '@/modules/admin/index.js';
+import type { TrackingAuthService } from '@/modules/tracking/index.js';
+import type { PaymentGateway } from '@/services/payments/razorpay-provider.js';
+import type { ObjectStorage } from '@/services/storage/object-storage.js';
+import type { RateLimiter } from '@/services/rate-limiter.js';
+import type { SmsProvider } from '@/services/sms/sms-provider.js';
+import type { ReadinessCheck } from '@/modules/health/index.js';
 import { buildTestEnv } from './database.js';
 
 /** A fake Indian mobile number in E.164 form. Never a real subscriber range in practice. */

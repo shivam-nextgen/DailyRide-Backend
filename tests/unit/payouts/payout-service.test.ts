@@ -1,23 +1,21 @@
 import { jest } from '@jest/globals';
 import { Types, type ClientSession } from 'mongoose';
-import type { OutboxEventDocument } from '../../../src/modules/payments/outbox-event.model.js';
-import type { PayoutRequestDocument } from '../../../src/modules/payouts/payout.model.js';
+import type { OutboxEventDocument } from '@/modules/payments/index.js';
 import {
   createPayoutService,
+  type PayoutRequestDocument,
   type PayoutStore,
-} from '../../../src/modules/payouts/payout.service.js';
-import { computeLedgerDelta } from '../../../src/modules/wallet/ledger.js';
-import type {
-  WalletDocument,
-  WalletTransactionDocument,
-} from '../../../src/modules/wallet/wallet.model.js';
+} from '@/modules/payouts/index.js';
 import {
+  computeLedgerDelta,
   createWalletService,
+  type WalletDocument,
   type WalletLedgerStore,
-} from '../../../src/modules/wallet/wallet.service.js';
-import type { PayoutGateway } from '../../../src/services/payments/razorpayx-provider.js';
-import type { KycStatus } from '../../../src/types/enums.js';
-import { paise } from '../../../src/utils/money.js';
+  type WalletTransactionDocument,
+} from '@/modules/wallet/index.js';
+import type { PayoutGateway } from '@/services/payments/razorpayx-provider.js';
+import type { KycStatus } from '@/types/enums.js';
+import { paise } from '@/utils/money.js';
 
 interface World {
   payouts: PayoutRequestDocument[];

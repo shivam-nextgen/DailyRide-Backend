@@ -1,11 +1,12 @@
 import {
   calculateCommissionSplit,
+  computeLedgerDelta,
   DEFAULT_PLATFORM_COMMISSION_BASIS_POINTS,
   prepareLedgerAdjustment,
   reconcileSettlementAccounting,
   summarizePlatformAccounting,
-} from '../../../src/modules/wallet/accounting.js';
-import { computeLedgerDelta, zeroBalances } from '../../../src/modules/wallet/ledger.js';
+  zeroBalances,
+} from '@/modules/wallet/index.js';
 
 describe('commission split rounding & conservation (F13)', () => {
   it.each([

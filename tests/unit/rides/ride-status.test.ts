@@ -4,8 +4,8 @@ import {
   isEditableRideStatus,
   isTerminalRideStatus,
   RIDE_TRANSITIONS,
-} from '../../../src/modules/rides/ride-status.js';
-import { RideStatus } from '../../../src/types/enums.js';
+} from '@/modules/rides/index.js';
+import { RideStatus } from '@/types/enums.js';
 
 describe('ride lifecycle state machine', () => {
   const states = [...RideStatus.values];

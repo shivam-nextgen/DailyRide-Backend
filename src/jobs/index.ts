@@ -9,6 +9,7 @@ export {
   DEFAULT_QUEUE_PREFIX,
   isKnownQueueName,
   MAX_FAILED_REASON_LENGTH,
+  ocrJobId,
   QUEUE_NAMES,
   truncateFailedReason,
   type AddedJobRef,

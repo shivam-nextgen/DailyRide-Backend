@@ -1,0 +1,84 @@
+import type { Types } from 'mongoose';
+import {
+  createSchema,
+  defineModel,
+  enumField,
+  lockFields,
+  refField,
+} from '@/database/schema-conventions.js';
+import { ReviewDirection, ReviewModerationStatus } from '@/types/enums.js';
+
+export { ReviewDirection, ReviewModerationStatus };
+
+export const REVIEW_WINDOW_DAYS = 7;
+export const REVIEW_WINDOW_MS = REVIEW_WINDOW_DAYS * 24 * 3600 * 1_000;
+export const MAX_REVIEW_COMMENT_LENGTH = 500;
+export const MAX_REVIEW_TAGS = 5;
+
+export const REVIEW_TAGS = [
+  'polite',
+  'safe_driving',
+  'on_time',
+  'clean_vehicle',
+  'route_deviation',
+  'late_arrival',
+  'rude_behavior',
+  'safety_concern',
+] as const;
+export type ReviewTag = (typeof REVIEW_TAGS)[number];
+
+/**
+ * Completed-ride review linking one booking participant (`reviewerId`) to the counterparty
+ * (`revieweeId`). Uniqueness per `(bookingId, reviewerId)` is enforced by v1 index
+ * `reviews.bookingId_reviewerId_unique`, and public pagination uses v17 index
+ * `reviews.revieweeId_moderationStatus_createdAt`.
+ */
+export interface Review {
+  bookingId: Types.ObjectId;
+  rideId: Types.ObjectId;
+  reviewerId: Types.ObjectId;
+  revieweeId: Types.ObjectId;
+  direction: ReviewDirection;
+  rating: number;
+  comment?: string | undefined;
+  tags: ReviewTag[];
+  moderationStatus: ReviewModerationStatus;
+  moderationReason?: string | undefined;
+  moderatedBy?: Types.ObjectId | undefined;
+  moderatedAt?: Date | undefined;
+}
+
+export type ReviewDocument = Review & {
+  _id: Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+const reviewSchema = createSchema(
+  {
+    bookingId: { ...refField('bookings'), immutable: true },
+    rideId: { ...refField('rides'), immutable: true },
+    reviewerId: { ...refField('users'), immutable: true },
+    revieweeId: { ...refField('users'), immutable: true },
+    direction: { ...enumField(ReviewDirection), immutable: true },
+    rating: { type: Number, required: true, min: 1, max: 5, immutable: true },
+    comment: { type: String, trim: true, maxlength: MAX_REVIEW_COMMENT_LENGTH },
+    tags: { type: [String], enum: REVIEW_TAGS, default: [] },
+    moderationStatus: enumField(ReviewModerationStatus, { default: 'visible' }),
+    moderationReason: { type: String, trim: true, maxlength: 200 },
+    moderatedBy: { ...refField('admins', { required: false }) },
+    moderatedAt: { type: Date },
+  },
+  { collection: 'reviews' },
+);
+
+lockFields(reviewSchema, [
+  'bookingId',
+  'rideId',
+  'reviewerId',
+  'revieweeId',
+  'direction',
+  'rating',
+]);
+
+export const ReviewModel = defineModel<Review>('Review', reviewSchema);

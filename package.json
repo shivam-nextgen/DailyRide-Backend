@@ -10,7 +10,7 @@
     "npm": ">=10"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node tools/copy-assets.mjs",
+    "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json && node tools/copy-assets.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -69,6 +69,7 @@
     "socket.io-client": "^4.8.4",
     "supertest": "7.3.2",
     "ts-jest": "29.4.15",
+    "tsc-alias": "^1.9.12",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0"

@@ -1,13 +1,13 @@
 import { jest } from '@jest/globals';
 import { Types, type ClientSession } from 'mongoose';
-import type { BookingDocument } from '../../../src/modules/bookings/booking.model.js';
-import { calculatePassengerCancellation } from '../../../src/modules/bookings/cancellation-policy.js';
 import {
+  calculatePassengerCancellation,
   createPassengerCancellationService,
+  type BookingDocument,
   type PassengerCancellationStore,
-} from '../../../src/modules/bookings/passenger-cancellation.service.js';
-import type { OutboxEventDocument } from '../../../src/modules/payments/outbox-event.model.js';
-import type { RideDocument } from '../../../src/modules/rides/ride.model.js';
+} from '@/modules/bookings/index.js';
+import type { OutboxEventDocument } from '@/modules/payments/index.js';
+import type { RideDocument } from '@/modules/rides/index.js';
 
 function makeBooking(overrides: Partial<BookingDocument> = {}): BookingDocument {
   const now = new Date('2026-06-01T08:00:00.000Z');

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { getEnv } from '../src/config/env.js';
-import { loadDotEnv } from '../src/config/load-env.js';
-import { createObjectStorage } from '../src/services/storage/index.js';
+import { getEnv } from '@/config/env.js';
+import { loadDotEnv } from '@/config/load-env.js';
+import { createObjectStorage } from '@/services/storage/index.js';
 
 /**
  * Checks the real file storage with the credentials in the environment (`npm run storage:check`).

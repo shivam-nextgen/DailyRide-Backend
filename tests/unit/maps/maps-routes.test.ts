@@ -1,9 +1,8 @@
 import { jest } from '@jest/globals';
 import type { Request, RequestHandler, Response } from 'express';
-import { AppError } from '../../../src/errors/app-error.js';
-import { createMapsRouter } from '../../../src/modules/maps/maps.routes.js';
-import type { MapsService } from '../../../src/modules/maps/maps.service.js';
-import { InMemoryRateLimiter } from '../../../src/services/rate-limiter.js';
+import { AppError } from '@/errors/app-error.js';
+import { createMapsRouter, type MapsService } from '@/modules/maps/index.js';
+import { InMemoryRateLimiter } from '@/services/rate-limiter.js';
 
 interface RouteLayer {
   route?: {

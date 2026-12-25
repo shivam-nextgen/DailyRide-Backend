@@ -1,3 +1,4 @@
+import { encodePolyline, haversineDistanceMeters } from '@/utils/route-geometry.js';
 import {
   autocompleteInputSchema,
   computeRouteInputSchema,
@@ -46,50 +47,8 @@ const DEFAULT_PLACES: readonly PlaceDetails[] = [
   },
 ];
 
-const EARTH_RADIUS_METERS = 6_371_000;
 const ASSUMED_SPEED_METERS_PER_SECOND = 8.33; // ~30 km/h city average
 const ROAD_FACTOR = 1.25;
-
-function toRadians(degrees: number): number {
-  return (degrees * Math.PI) / 180;
-}
-
-function haversineMeters(from: LngLat, to: LngLat): number {
-  const [lng1, lat1] = from;
-  const [lng2, lat2] = to;
-  const dLat = toRadians(lat2 - lat1);
-  const dLng = toRadians(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(a)));
-}
-
-function encodeSigned(value: number): string {
-  let encoded = value < 0 ? ~(value << 1) : value << 1;
-  let out = '';
-  while (encoded >= 0x20) {
-    out += String.fromCharCode((0x20 | (encoded & 0x1f)) + 63);
-    encoded >>= 5;
-  }
-  out += String.fromCharCode(encoded + 63);
-  return out;
-}
-
-/** Minimal Google encoded-polyline writer so the fake route carries a decodable polyline. */
-function encodeFakePolyline(points: readonly LngLat[]): string {
-  let prevLat = 0;
-  let prevLng = 0;
-  let out = '';
-  for (const [lng, lat] of points) {
-    const scaledLat = Math.round(lat * 1e5);
-    const scaledLng = Math.round(lng * 1e5);
-    out += encodeSigned(scaledLat - prevLat) + encodeSigned(scaledLng - prevLng);
-    prevLat = scaledLat;
-    prevLng = scaledLng;
-  }
-  return out;
-}
 
 /**
  * Development and test stand-in for Google Maps. Performs no network calls, validates all inputs
@@ -143,7 +102,7 @@ export class FakeMapsProvider implements MapsProvider {
     let nearest: PlaceDetails | undefined;
     let bestDistance = Infinity;
     for (const place of this.places.values()) {
-      const distance = haversineMeters(valid.location, place.location);
+      const distance = haversineDistanceMeters(valid.location, place.location);
       if (distance < bestDistance) {
         bestDistance = distance;
         nearest = place;
@@ -167,7 +126,7 @@ export class FakeMapsProvider implements MapsProvider {
     const points: LngLat[] = [valid.origin, ...(valid.waypoints ?? []), valid.destination];
     let straightMeters = 0;
     for (let i = 1; i < points.length; i += 1) {
-      straightMeters += haversineMeters(points[i - 1]!, points[i]!);
+      straightMeters += haversineDistanceMeters(points[i - 1]!, points[i]!);
     }
     const distanceMeters = Math.max(100, Math.round(straightMeters * ROAD_FACTOR));
     const durationSeconds = Math.max(
@@ -175,7 +134,7 @@ export class FakeMapsProvider implements MapsProvider {
       Math.round(distanceMeters / ASSUMED_SPEED_METERS_PER_SECOND),
     );
     return Promise.resolve({
-      encodedPolyline: encodeFakePolyline(points),
+      encodedPolyline: encodePolyline(points),
       distanceMeters,
       durationSeconds,
       provider: this.name,

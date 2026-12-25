@@ -1,12 +1,12 @@
 import { jest } from '@jest/globals';
 import type { Server as SocketIOServer } from 'socket.io';
-import { createLogger } from '../../../src/config/logger.js';
+import { createLogger } from '@/config/logger.js';
 import {
   ADAPTER_CLIENT_OVERRIDES,
   attachRedisAdapter,
   DEFAULT_REALTIME_ADAPTER_KEY,
   type RedisAdapterClientLike,
-} from '../../../src/realtime/redis-adapter.js';
+} from '@/realtime/index.js';
 
 function makeFakeRedis() {
   const errorHandlers: ((err: unknown) => void)[] = [];

@@ -1,18 +1,18 @@
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
-import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
-import { getEnv } from '../src/config/env.js';
-import { loadDotEnv } from '../src/config/load-env.js';
-import { verifyIndexes } from '../src/database/indexes/manager.js';
-import { AppError } from '../src/errors/app-error.js';
-import { runWithActor, systemActor } from '../src/modules/audit/actor.js';
+import { connectDatabase, disconnectDatabase } from '@/config/database.js';
+import { getEnv } from '@/config/env.js';
+import { loadDotEnv } from '@/config/load-env.js';
+import { verifyIndexes } from '@/database/indexes/manager.js';
+import { AppError } from '@/errors/app-error.js';
+import { runWithActor, systemActor } from '@/modules/audit/index.js';
 import {
   listVehicleTypes,
   seedVehicleTypes,
   setVehicleTypeActive,
   setVehicleTypeMaxSeats,
-} from '../src/modules/vehicles/vehicle-type.service.js';
-import { VehicleTypeCode } from '../src/types/enums.js';
+} from '@/modules/vehicles/index.js';
+import { VehicleTypeCode } from '@/types/enums.js';
 
 const USAGE = `Usage:
   vehicle-types show

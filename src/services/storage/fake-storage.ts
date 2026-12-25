@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import { systemClock, type Clock } from '../../utils/date.js';
+import { systemClock, type Clock } from '@/utils/date.js';
 import { assertSafeKey, type ObjectStorage, type PutObjectInput } from './object-storage.js';
 
 /** A bad key is a rejected promise, like every other failure of a storage call, never a synchronous throw. */

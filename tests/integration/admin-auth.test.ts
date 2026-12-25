@@ -3,19 +3,21 @@ import { randomBytes, scryptSync } from 'node:crypto';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { createAdminTokenService } from '../../src/modules/admin/admin-token.js';
+import { connectRedis, disconnectRedis, getRedis } from '@/config/redis.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
 import {
   ADMIN_LOGIN_ATTEMPTS,
   ADMIN_PASSWORD_ATTEMPTS,
-} from '../../src/modules/admin/admin-auth.service.js';
-import { AdminModel, RolePermissionModel } from '../../src/modules/admin/admin.model.js';
-import { needsRehash, verifyPassword } from '../../src/modules/admin/password.js';
-import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import type { RateLimiter } from '../../src/services/rate-limiter.js';
-import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
-import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
+  AdminModel,
+  createAdminTokenService,
+  needsRehash,
+  RolePermissionModel,
+  verifyPassword,
+} from '@/modules/admin/index.js';
+import { AuditLogModel } from '@/modules/audit/index.js';
+import type { RateLimiter } from '@/services/rate-limiter.js';
+import { RedisRateLimiter } from '@/services/rate-limiter.js';
+import { FakeSmsProvider } from '@/services/sms/fake-sms-provider.js';
 import { loadOpenApiFile } from '../../tools/openapi-lint.js';
 import { createTestAdmin, TEST_ADMIN_PASSWORD } from '../support/admin.js';
 import { buildTestEnv, useTestDatabase } from '../support/database.js';

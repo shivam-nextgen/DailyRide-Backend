@@ -1,14 +1,18 @@
 import mongoose, { Types } from 'mongoose';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { AppError } from '../../src/errors/app-error.js';
-import { BookingModel } from '../../src/modules/bookings/booking.model.js';
-import { createBookingQuoteService } from '../../src/modules/bookings/booking-quote.service.js';
-import { createBookingService } from '../../src/modules/bookings/booking.service.js';
-import { createCapacityService } from '../../src/modules/capacity/capacity.service.js';
-import { RideModel } from '../../src/modules/rides/ride.model.js';
-import { WalletHoldModel } from '../../src/modules/wallet/wallet-hold.model.js';
-import { createWalletHoldService } from '../../src/modules/wallet/wallet-hold.service.js';
-import { createWalletService } from '../../src/modules/wallet/wallet.service.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
+import { AppError } from '@/errors/app-error.js';
+import {
+  BookingModel,
+  createBookingQuoteService,
+  createBookingService,
+} from '@/modules/bookings/index.js';
+import { createCapacityService } from '@/modules/capacity/index.js';
+import { RideModel } from '@/modules/rides/index.js';
+import {
+  createWalletHoldService,
+  createWalletService,
+  WalletHoldModel,
+} from '@/modules/wallet/index.js';
 import { useTestDatabase } from '../support/database.js';
 
 useTestDatabase();

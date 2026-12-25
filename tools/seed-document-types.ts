@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
-import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
-import { getEnv } from '../src/config/env.js';
-import { loadDotEnv } from '../src/config/load-env.js';
-import { verifyIndexes } from '../src/database/indexes/manager.js';
-import { seedDocumentTypes } from '../src/modules/driver/document.seed.js';
+import { connectDatabase, disconnectDatabase } from '@/config/database.js';
+import { getEnv } from '@/config/env.js';
+import { loadDotEnv } from '@/config/load-env.js';
+import { verifyIndexes } from '@/database/indexes/manager.js';
+import { seedDocumentTypes } from '@/modules/driver/index.js';
 
 /**
  * Creates the driver document types (driving licence, government ID) that are missing. Existing types are never

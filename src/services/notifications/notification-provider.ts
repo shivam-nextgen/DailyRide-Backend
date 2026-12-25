@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { Language } from '../../types/enums.js';
+import type { Language } from '@/types/enums.js';
+import {
+  computeBackoffDelay,
+  runWithAbortTimeout,
+  sleep as defaultSleep,
+} from '@/utils/resilience.js';
 
 export type NotificationChannel = 'push' | 'sms' | 'email';
 
@@ -95,10 +100,6 @@ export interface NotificationResilienceDeps {
   random?: () => number;
 }
 
-function defaultSleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 function toProviderError(err: unknown, channel: NotificationChannel): NotificationProviderError {
   if (err instanceof NotificationProviderError) return err;
   return new NotificationProviderError(
@@ -113,25 +114,15 @@ async function runWithTimeout<T>(
   timeoutMs: number,
   channel: NotificationChannel,
 ): Promise<T> {
-  const controller = new AbortController();
-  let timer: NodeJS.Timeout | undefined;
-  const timeoutPromise = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(
-        new NotificationProviderError(
-          'TIMEOUT',
-          `${channel} provider timed out after ${String(timeoutMs)} ms`,
-        ),
-      );
-    }, timeoutMs);
-  });
-
-  try {
-    return await Promise.race([fn(controller.signal), timeoutPromise]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+  return runWithAbortTimeout(
+    fn,
+    timeoutMs,
+    (ms) =>
+      new NotificationProviderError(
+        'TIMEOUT',
+        `${channel} provider timed out after ${String(ms)} ms`,
+      ),
+  );
 }
 
 /**
@@ -169,8 +160,7 @@ export function withNotificationResilience(
           if (!typed.retryable || attempt >= maxAttempts) {
             throw typed;
           }
-          const exp = Math.min(policy.baseDelayMs * 2 ** (attempt - 1), policy.maxDelayMs);
-          const jittered = Math.round(exp + exp * 0.2 * random());
+          const jittered = computeBackoffDelay(attempt, policy, random);
           await sleep(jittered);
         }
       }

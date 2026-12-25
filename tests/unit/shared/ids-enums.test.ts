@@ -1,4 +1,4 @@
-import * as enums from '../../../src/types/enums.js';
+import * as enums from '@/types/enums.js';
 import {
   asId,
   idSchema,
@@ -7,7 +7,7 @@ import {
   sameId,
   type BookingId,
   type RideId,
-} from '../../../src/types/ids.js';
+} from '@/types/ids.js';
 
 const ID = '507f1f77bcf86cd799439011';
 
@@ -88,22 +88,35 @@ describe('enums', () => {
         'ConfigVersionStatus',
         'Currency',
         'DocumentStatus',
-        'Gender',
         'GatewayPaymentStatus',
+        'Gender',
         'KycStatus',
         'Language',
+        'OutboxEventStatus',
+        'PaymentGatewayName',
+        'PaymentPurpose',
+        'PayoutMethod',
         'PayoutStatus',
+        'ReviewDirection',
+        'ReviewModerationStatus',
         'ReviewReasonCode',
         'RideStatus',
         'ServiceAreaStatus',
+        'SosSeverity',
+        'SosStatus',
+        'SupportCategory',
+        'SupportPriority',
+        'SupportStatus',
         'UserRole',
         'UserStatus',
         'VehicleStatus',
         'VehicleTypeCode',
         'WalletHoldStatus',
+        'WalletReferenceType',
         'WalletStatus',
         'WalletTransactionSource',
         'WalletTransactionType',
+        'WebhookProcessingStatus',
       ].sort(),
     );
   });

@@ -1,4 +1,4 @@
-import type { Env } from '../../config/env.js';
+import type { Env } from '@/config/env.js';
 import { FakeMapsProvider } from './fake-maps-provider.js';
 import { GoogleMapsProvider } from './google-maps-provider.js';
 import type { MapsProvider } from './maps-provider.js';

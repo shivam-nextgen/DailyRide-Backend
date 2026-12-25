@@ -9,8 +9,10 @@ import {
   stateCodeSchema,
   updateCitySchema,
   updateNameSchema,
-} from '../../../src/modules/catalog/catalog.validation.js';
-import { CityModel, CountryModel, StateModel } from '../../../src/modules/catalog/catalog.model.js';
+  CityModel,
+  CountryModel,
+  StateModel,
+} from '@/modules/catalog/index.js';
 
 const errorPaths = (doc: Document): string[] => Object.keys(doc.validateSync()?.errors ?? {});
 

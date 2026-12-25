@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { Currency } from '../../types/enums.js';
+import type { Currency } from '@/types/enums.js';
 
 export interface CreatePayoutRequest {
   payoutId: string;

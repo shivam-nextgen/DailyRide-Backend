@@ -1,13 +1,11 @@
 import { Types, type ClientSession } from 'mongoose';
-import { AppError } from '../../../src/errors/app-error.js';
-import type {
-  CapacityReservationDocument,
-  RideCapacitySegmentDocument,
-} from '../../../src/modules/capacity/capacity.model.js';
+import { AppError } from '@/errors/app-error.js';
 import {
   createCapacityService,
+  type CapacityReservationDocument,
   type CapacityStore,
-} from '../../../src/modules/capacity/capacity.service.js';
+  type RideCapacitySegmentDocument,
+} from '@/modules/capacity/index.js';
 
 interface MemoryState {
   segments: RideCapacitySegmentDocument[];

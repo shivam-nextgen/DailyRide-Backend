@@ -1,23 +1,27 @@
 import { fileURLToPath } from 'node:url';
-import { inertAuthDependencies } from '../src/modules/auth/auth.routes.js';
-import { inertAdminAuthDependencies } from '../src/modules/admin/admin-auth.routes.js';
-import { inertAdminConfigDependencies } from '../src/modules/admin/admin-config.routes.js';
-import { inertAdminOpsDependencies } from '../src/modules/admin/admin-ops.routes.js';
-import { inertDriverReviewDependencies } from '../src/modules/driver/review.routes.js';
-import { inertDriverDocumentsDependencies } from '../src/modules/driver/document.routes.js';
-import { inertDriverDependencies } from '../src/modules/driver/driver.routes.js';
-import { inertBookingsDependencies } from '../src/modules/bookings/bookings.routes.js';
-import { inertMapsDependencies } from '../src/modules/maps/maps.routes.js';
-import { inertPaymentsDependencies } from '../src/modules/payments/payments.routes.js';
-import { inertPayoutsDependencies } from '../src/modules/payouts/payouts.routes.js';
-import { inertReviewsDependencies } from '../src/modules/reviews/review.routes.js';
-import { inertSupportDependencies } from '../src/modules/support/support.routes.js';
-import { inertSosDependencies } from '../src/modules/sos/sos.routes.js';
-import { inertRideDependencies } from '../src/modules/rides/ride.routes.js';
-import { inertVehicleDependencies } from '../src/modules/vehicles/vehicle.routes.js';
-import { inertUsersDependencies } from '../src/modules/users/users.routes.js';
-import { createRouteRegistry } from '../src/modules/index.js';
-import { listRoutes, toOpenApiPath, type RouteEntry } from '../src/modules/route-inventory.js';
+import { inertAuthDependencies } from '@/modules/auth/index.js';
+import {
+  inertAdminAuthDependencies,
+  inertAdminConfigDependencies,
+  inertAdminOpsDependencies,
+} from '@/modules/admin/index.js';
+import {
+  inertDriverDependencies,
+  inertDriverDocumentsDependencies,
+  inertDriverReviewDependencies,
+} from '@/modules/driver/index.js';
+import { inertBookingsDependencies } from '@/modules/bookings/index.js';
+import { inertMapsDependencies } from '@/modules/maps/index.js';
+import { inertPaymentsDependencies } from '@/modules/payments/index.js';
+import { inertPayoutsDependencies } from '@/modules/payouts/index.js';
+import { inertReviewsDependencies } from '@/modules/reviews/index.js';
+import { inertSupportDependencies } from '@/modules/support/index.js';
+import { inertSosDependencies } from '@/modules/sos/index.js';
+import { inertRideDependencies } from '@/modules/rides/index.js';
+import { inertUsersDependencies } from '@/modules/users/index.js';
+import { inertVehicleDependencies } from '@/modules/vehicles/index.js';
+import { createRouteRegistry } from '@/modules/index.js';
+import { listRoutes, toOpenApiPath, type RouteEntry } from '@/modules/route-inventory.js';
 import { loadOpenApiFile } from './openapi-lint.js';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch'] as const;

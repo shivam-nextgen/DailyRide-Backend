@@ -5,22 +5,20 @@ import { jest } from '@jest/globals';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { runWithActor, systemActor } from '../../src/modules/audit/actor.js';
-import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import { DocumentTypeModel } from '../../src/modules/driver/document.model.js';
-import { seedDocumentTypes } from '../../src/modules/driver/document.seed.js';
-import { REASON_TEXT } from '../../src/modules/driver/review-reasons.js';
-import { VehicleModel, VehicleTypeModel } from '../../src/modules/vehicles/vehicle.model.js';
+import { connectRedis, disconnectRedis, getRedis } from '@/config/redis.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
+import { AuditLogModel, runWithActor, systemActor } from '@/modules/audit/index.js';
+import { DocumentTypeModel, REASON_TEXT, seedDocumentTypes } from '@/modules/driver/index.js';
 import {
+  VehicleModel,
+  VehicleTypeModel,
   seedVehicleTypes,
   setVehicleTypeActive,
   setVehicleTypeMaxSeats,
-} from '../../src/modules/vehicles/vehicle-type.service.js';
-import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
-import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
-import { FakeObjectStorage } from '../../src/services/storage/fake-storage.js';
+} from '@/modules/vehicles/index.js';
+import { RedisRateLimiter } from '@/services/rate-limiter.js';
+import { FakeSmsProvider } from '@/services/sms/fake-sms-provider.js';
+import { FakeObjectStorage } from '@/services/storage/fake-storage.js';
 import { loadOpenApiFile } from '../../tools/openapi-lint.js';
 import { createTestAdmin } from '../support/admin.js';
 import { assertSafeTestDatabase, buildTestEnv, useTestDatabase } from '../support/database.js';
@@ -1200,13 +1198,7 @@ describe('the vehicle-types command', () => {
       expect(seeded.status).toBe(0);
       expect(seeded.stdout).toContain('Created:  CAR, BIKE');
       expect(seeded.stdout).toMatch(/BIKE\s+off/);
-      const on = run('tools/vehicle-types.ts', [
-        'enable',
-        '--type',
-        'BIKE',
-        '--reason',
-        'go live',
-      ]);
+      const on = run('tools/vehicle-types.ts', ['enable', '--type', 'BIKE', '--reason', 'go live']);
       expect(on.status).toBe(0);
       expect(on.stdout).toMatch(/BIKE\s+on\s+max passenger seats 1/);
       expect(

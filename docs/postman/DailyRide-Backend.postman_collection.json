@@ -42,12 +42,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/health",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "health"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
             },
             "description": "Reports that the process is running. Never checks dependencies and is not rate limited.",
             "auth": {
@@ -62,13 +58,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/health/ready",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "health",
-                "ready"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["health", "ready"]
             },
             "description": "Reports whether MongoDB (replica-set primary) and Redis are reachable. Returns 503 when any\ndependency is not ready, so load balancers can stop routing to the instance. Not rate limited.\n",
             "auth": {
@@ -93,14 +84,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/auth/send-otp",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "auth",
-                "send-otp"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "auth", "send-otp"]
             },
             "description": "Sends a 6-digit one-time code to the mobile number. The code is valid for `expiresInSeconds` and allows\na limited number of guesses.\n\nLimits: one code per number every `resendAfterSeconds` (429 `OTP_LIMIT` with `Retry-After`), 5 codes per\nnumber per hour (429 `OTP_LIMIT`), and 10 requests per minute per IP (429 `RATE_LIMITED`). A new code\nreplaces the previous one. The code itself is never returned.\n\nA mobile number has one role. `app_role` says which app the person is using. Whether the number already belongs to the other role is not revealed here;\nit is reported (403 `ROLE_MISMATCH`) only after the code is verified.\n",
             "body": {
@@ -129,14 +114,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/auth/verify-otp",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "auth",
-                "verify-otp"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "auth", "verify-otp"]
             },
             "description": "Checks the code for the mobile number and role. A code works once, expires after its lifetime, and allows\n3 guesses in total (then 429 `OTP_LIMIT` and a new code must be requested). Limited to 10 requests per\nminute per IP.\n\nA correct code signs the person in: the account is created on the first sign-in, with the role of the app\n(`app_role`). A number registered with the other role gets 403 `ROLE_MISMATCH`; a blocked or deleted account\ngets 403 `FORBIDDEN`. The response holds a short-lived access token and a refresh token (see\n`/auth/refresh-token`). Signing in again on the same `device_id` ends that device's earlier session.\n",
             "body": {
@@ -180,14 +159,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/auth/refresh-token",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "auth",
-                "refresh-token"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "auth", "refresh-token"]
             },
             "description": "Returns a new access token and a new refresh token. The refresh token that was sent stops working: each\nrefresh token is used once. If an already-used refresh token is sent again, the whole session is ended\n(the token may have been copied) and the person has to sign in again. Because of this, never send the same\nrefresh token twice, and store the new one before using it. Limited per IP.\nEvery failure is 401 `UNAUTHORIZED`: unknown, expired, already used, or ended session.\n",
             "body": {
@@ -211,14 +184,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/auth/logout",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "auth",
-                "logout"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "auth", "logout"]
             },
             "description": "Ends the session of the access token that is sent: its refresh tokens stop working and the access token is\nrejected from now on. Other devices stay signed in. Calling it again with the same token is 401.\nRoles: passenger, driver.\n",
             "auth": {
@@ -245,14 +212,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/users/me",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "users",
-                "me"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "users", "me"]
             },
             "description": "The signed-in person's own profile. The person is taken from the access token, so there is no id to send and\nnobody else's profile can be read. Roles: passenger, driver.\n`profileComplete` is false until a name has been given.\n",
             "auth": {
@@ -279,14 +240,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/users/me",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "users",
-                "me"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "users", "me"]
             },
             "description": "Changes only the fields that are sent. Supports either `application/json` (for text fields, where `null`\nclears email, gender or dob) or `multipart/form-data` (to upload an optional `photo` — JPEG, PNG or WebP,\nmax 2 MB — together with optional profile text fields). Name cannot be cleared. Drivers must be at least\n18 years old and cannot clear dob; passengers must be at least 14 years old. At least one field or a\n`photo` is required. Role, mobile number, status and ratings cannot be changed here, and sending them is\na 422. Email is stored in lowercase and is not verified. Roles: passenger, driver.\n",
             "body": {
@@ -322,16 +277,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/users/me/roles/enable",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "users",
-                "me",
-                "roles",
-                "enable"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "users", "me", "roles", "enable"]
             },
             "description": "Lets a signed-in user add a second role to their single account after completing their profile.\nEnabling `driver` requires a valid DOB with age >= 18. Driver KYC and vehicle approval are still\nrequired before publishing rides. Roles: passenger, driver.\n",
             "body": {
@@ -367,15 +314,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/users/me/switch-role",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "users",
-                "me",
-                "switch-role"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "users", "me", "switch-role"]
             },
             "description": "Issues a new access token carrying the requested active `role`, only if that role is already enabled\non the account (`roles[]`). Roles: passenger, driver.\n",
             "body": {
@@ -425,15 +365,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/users/me/language",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "users",
-                "me",
-                "language"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "users", "me", "language"]
             },
             "description": "Language of notifications and messages for the signed-in person. Roles: passenger, driver.",
             "body": {
@@ -474,14 +407,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "register"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "register"]
             },
             "description": "Creates the signed-in driver's driver profile with review status `incomplete`. Calling it again returns the\nexisting profile (200), so it is safe to retry. Only accounts of the driver app can call it (a passenger\naccount gets 403), and the call is about the owner of the access token: there is no driver id to send.\nThe body must be empty or `{}`.\nThe account needs a name and a date of birth that makes the person at least 18 years old; otherwise 422\nwith one error per field (`name`, `dob`). Add them with `PUT /users/me`. Roles: driver.\n",
             "body": {
@@ -512,15 +439,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/onboarding/summary",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "onboarding",
-                "summary"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "onboarding", "summary"]
             },
             "description": "Returns step-by-step completion status and the live list of required vs optional driver and vehicle\ndocuments straight from `documentTypes`. `DRIVER_SELFIE` is tracked as its own mandatory step\n(separate from the user profile photo). Optional/inactive documents never block submission. Roles: driver.\n",
             "auth": {
@@ -542,14 +462,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/verification-status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "verification-status"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "verification-status"]
             },
             "description": "The review state of the signed-in driver. `rejectionReason` is set while the status is `rejected` or\n`suspended`. A driver who has not called `POST /driver/register` yet gets 404. Roles: driver.\nStates: `incomplete` (documents not submitted), `pending` (waiting for review), `approved`, `rejected`\n(can submit again), `suspended`.\n",
             "auth": {
@@ -571,14 +485,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/document-types",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "document-types"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "document-types"],
               "query": [
                 {
                   "key": "applies_to",
@@ -608,14 +516,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/documents",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "documents"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "documents"]
             },
             "description": "The signed-in driver's documents, newest first (at most 100), including rejected and expired ones as\nhistory. `frontUrl` and `backUrl` are private download links that stop working after `urlExpiresInSeconds`;\nask again for a new link instead of saving them. The document number is never returned in full.\nRoles: driver.\n",
             "auth": {
@@ -637,14 +539,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/documents",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "documents"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "documents"]
             },
             "description": "Uploads one document as `multipart/form-data`. Files: `file_front` (required) and `file_back` (optional),\neach a JPEG, PNG, WebP image or PDF of at most 5 MB. The type is found from the file's own bytes; the file name\nand the declared type are ignored. Files are checked for malware, then stored privately.\nText fields: `document_type_id`, plus `expiry_date` (`YYYY-MM-DD`, in the future) and/or `document_number`\nwhen the type asks for them (see `GET /driver/document-types`). Unknown fields are refused.\nA document that is still pending for the same type is replaced by the new one. An approved document is not\nreplaced (409). When the last required document is uploaded, a driver whose status is `incomplete` or\n`rejected` moves to `pending` and `submittedForReview` is true.\nLimited per driver (default 20 uploads an hour, 429 `RATE_LIMITED`). Roles: driver.\n",
             "body": {
@@ -732,16 +628,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/documents/:documentId/correction",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "documents",
-                ":documentId",
-                "correction"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "documents", ":documentId", "correction"],
               "variable": [
                 {
                   "key": "documentId",
@@ -779,14 +667,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicle-types",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "vehicle-types"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "vehicle-types"]
             },
             "description": "Only switched-on types are listed. Bike stays off until its legal approval, so it is not listed and cannot be\nregistered. `maxPassengerSeats` never counts the driver; a bike always has 1. Roles: driver (registered).\n",
             "auth": {
@@ -808,14 +690,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicles",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "vehicles"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "vehicles"]
             },
             "description": "The signed-in driver's vehicles, oldest first (at most 5). Roles: driver (registered).",
             "auth": {
@@ -842,14 +718,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicles",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "vehicles"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "vehicles"]
             },
             "description": "Registers a vehicle with status `incomplete`. Upload its documents (`GET /driver/document-types?applies_to=vehicle`)\nwith `POST /driver/vehicles/{vehicleId}/documents`; when all required ones are there it goes to review\n(`pending`). The registration number is normalised (`GJ 05 AB 1234` becomes `GJ05AB1234`) and must be unique:\na number that is already registered gives 409. `passenger_seats` is what the driver declares (the driver is not\ncounted; a bike has exactly 1). The reviewer sets the verified number when approving. A switched-off type\n(Bike until its legal approval) gives 422. At most 5 vehicles per driver (409). The first vehicle becomes the\ndefault. Roles: driver (registered).\n",
             "body": {
@@ -880,15 +750,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicles/:vehicleId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "vehicles",
-                ":vehicleId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "vehicles", ":vehicleId"],
               "variable": [
                 {
                   "key": "vehicleId",
@@ -922,15 +785,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicles/:vehicleId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "vehicles",
-                ":vehicleId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "vehicles", ":vehicleId"],
               "variable": [
                 {
                   "key": "vehicleId",
@@ -968,16 +824,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/vehicles/:vehicleId/documents",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "vehicles",
-                ":vehicleId",
-                "documents"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "vehicles", ":vehicleId", "documents"],
               "variable": [
                 {
                   "key": "vehicleId",
@@ -1067,14 +915,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "rides"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "rides"],
               "query": [
                 {
                   "key": "status",
@@ -1109,14 +951,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "rides"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "rides"]
             },
             "description": "Publishes a commute ride for the signed-in driver. Requires approved driver KYC, an approved owned\nvehicle, the vehicle category switched on in master data and city configuration (Bike stays gated\nuntil legal approval), verified RC seat capacity (Bike = exactly 1 passenger), active service-area\neligibility for origin, destination and route corridor, detour limit within the city maximum, price\nwithin the city fare band when configured, and no overlapping active ride for the driver.\nRoute geometry, distance, duration, city/service-area version and pricing snapshot are computed\nserver-side. Roles: driver.\n",
             "body": {
@@ -1147,15 +983,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "rides",
-                ":rideId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "rides", ":rideId"],
               "variable": [
                 {
                   "key": "rideId",
@@ -1189,15 +1018,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "rides",
-                ":rideId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "rides", ":rideId"],
               "variable": [
                 {
                   "key": "rideId",
@@ -1240,15 +1062,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "rides",
-                ":rideId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "rides", ":rideId"],
               "variable": [
                 {
                   "key": "rideId",
@@ -1286,16 +1101,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId/pause",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "rides",
-                ":rideId",
-                "pause"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "rides", ":rideId", "pause"],
               "variable": [
                 {
                   "key": "rideId",
@@ -1324,16 +1131,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId/resume",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "rides",
-                ":rideId",
-                "resume"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "rides", ":rideId", "resume"],
               "variable": [
                 {
                   "key": "rideId",
@@ -1362,16 +1161,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId/start",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "rides",
-                ":rideId",
-                "start"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "rides", ":rideId", "start"],
               "variable": [
                 {
                   "key": "rideId",
@@ -1400,16 +1191,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/:rideId/end",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "rides",
-                ":rideId",
-                "end"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "rides", ":rideId", "end"],
               "variable": [
                 {
                   "key": "rideId",
@@ -1443,15 +1226,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/rides/recurring",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "rides",
-                "recurring"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "rides", "recurring"]
             },
             "description": "Saves a timezone-aware recurring ride schedule (default `Asia/Kolkata`). Validates approved KYC,\napproved vehicle, master and city vehicle switches, verified RC seat capacity (Bike = 1 passenger),\nservice-area eligibility, detour limit and city fare band. Individual ride instances are materialized\nidempotently with a unique occurrence key (`<templateId>:<YYYY-MM-DD>`). Roles: driver.\n",
             "body": {
@@ -1482,15 +1258,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/requests",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "bookings",
-                "requests"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "bookings", "requests"]
             },
             "description": "Lists non-expired `awaiting_driver` booking requests for the signed-in driver. Roles: driver.",
             "auth": {
@@ -1512,16 +1281,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/:id/accept",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "bookings",
-                ":id",
-                "accept"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "bookings", ":id", "accept"],
               "variable": [
                 {
                   "key": "id",
@@ -1555,16 +1316,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/:id/reject",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "bookings",
-                ":id",
-                "reject"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "bookings", ":id", "reject"],
               "variable": [
                 {
                   "key": "id",
@@ -1607,16 +1360,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/:id/cancel",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "bookings",
-                ":id",
-                "cancel"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "bookings", ":id", "cancel"],
               "variable": [
                 {
                   "key": "id",
@@ -1659,16 +1404,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/:id/verify-otp",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "bookings",
-                ":id",
-                "verify-otp"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "bookings", ":id", "verify-otp"],
               "variable": [
                 {
                   "key": "id",
@@ -1711,16 +1448,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/bookings/:id/drop",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "bookings",
-                ":id",
-                "drop"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "bookings", ":id", "drop"],
               "variable": [
                 {
                   "key": "id",
@@ -1758,14 +1487,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/wallet",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "wallet"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "wallet"]
             },
             "description": "Returns the signed-in driver wallet balance snapshot in integer paise. Roles: driver.",
             "auth": {
@@ -1787,14 +1510,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/payout-account",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "payout-account"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "payout-account"]
             },
             "description": "Returns the saved bank account (number masked as `****1234`) or UPI ID, or `null` when not yet configured. Roles: driver.",
             "auth": {
@@ -1821,14 +1538,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/payout-account",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "payout-account"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "payout-account"]
             },
             "description": "Encrypts bank account numbers at rest with AES-256-GCM and resets verification status to `pending`. Roles: driver.",
             "body": {
@@ -1864,14 +1575,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/driver/payouts",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "driver",
-                "payouts"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "driver", "payouts"]
             },
             "description": "Requires approved driver KYC, minimum amount `₹100` (`10000` paise), and sufficient\navailable driver wallet balance. Atomically holds the requested amount inside a\ntransaction and creates a `requested` payout awaiting Admin approval. Roles: driver.\n",
             "body": {
@@ -1912,15 +1617,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "auth",
-                "login"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "auth", "login"]
             },
             "description": "Email and password. A wrong email and a wrong password give the same answer (401). At most 10 attempts\nper email in 15 minutes (429) and a limit per IP; if the counter store is down sign-in is refused (503).\nThe access token is valid for `expiresInSeconds` and there is no refresh token: sign in again.\nWhile `mustChangePassword` is true (the admin still has the password they were given), every admin endpoint\nexcept `POST /admin/auth/change-password` answers 403 with the error code `PASSWORD_CHANGE_REQUIRED`.\nAdmin tokens and passenger or driver tokens are not interchangeable.\n",
             "body": {
@@ -1963,15 +1661,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/auth/change-password",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "auth",
-                "change-password"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "auth", "change-password"]
             },
             "description": "Needs the current password and a new one (at least 12 characters, not a common password, not containing the\nemail name, different from the current one). Every problem with the new password is listed. At most 5\nattempts in 15 minutes. All tokens made before the change stop working, and the response holds a new one.\nThis is the only admin endpoint an admin with `mustChangePassword` can use.\n",
             "body": {
@@ -2016,14 +1707,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "drivers"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "drivers"],
               "query": [
                 {
                   "key": "status",
@@ -2053,15 +1738,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers/:userId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "drivers",
-                ":userId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "drivers", ":userId"],
               "variable": [
                 {
                   "key": "userId",
@@ -2090,16 +1768,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers/:userId/approve",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "drivers",
-                ":userId",
-                "approve"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "drivers", ":userId", "approve"],
               "variable": [
                 {
                   "key": "userId",
@@ -2133,16 +1803,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers/:userId/reject",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "drivers",
-                ":userId",
-                "reject"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "drivers", ":userId", "reject"],
               "variable": [
                 {
                   "key": "userId",
@@ -2180,16 +1842,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/driver-documents/:documentId/approve",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "driver-documents",
-                ":documentId",
-                "approve"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "driver-documents", ":documentId", "approve"],
               "variable": [
                 {
                   "key": "documentId",
@@ -2223,16 +1877,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/driver-documents/:documentId/reject",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "driver-documents",
-                ":documentId",
-                "reject"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "driver-documents", ":documentId", "reject"],
               "variable": [
                 {
                   "key": "documentId",
@@ -2270,14 +1916,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicles"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicles"],
               "query": [
                 {
                   "key": "status",
@@ -2307,15 +1947,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles/:vehicleId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicles",
-                ":vehicleId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicles", ":vehicleId"],
               "variable": [
                 {
                   "key": "vehicleId",
@@ -2349,16 +1982,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles/:vehicleId/approve",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicles",
-                ":vehicleId",
-                "approve"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicles", ":vehicleId", "approve"],
               "variable": [
                 {
                   "key": "vehicleId",
@@ -2401,16 +2026,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles/:vehicleId/reject",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicles",
-                ":vehicleId",
-                "reject"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicles", ":vehicleId", "reject"],
               "variable": [
                 {
                   "key": "vehicleId",
@@ -2448,16 +2065,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicle-documents/:documentId/approve",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicle-documents",
-                ":documentId",
-                "approve"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicle-documents", ":documentId", "approve"],
               "variable": [
                 {
                   "key": "documentId",
@@ -2491,16 +2100,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicle-documents/:documentId/reject",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicle-documents",
-                ":documentId",
-                "reject"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicle-documents", ":documentId", "reject"],
               "variable": [
                 {
                   "key": "documentId",
@@ -2538,15 +2139,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/support/tickets",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "support",
-                "tickets"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "support", "tickets"],
               "query": [
                 {
                   "key": "status",
@@ -2593,17 +2187,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/support/tickets/:ticketId/assign",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "support",
-                "tickets",
-                ":ticketId",
-                "assign"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "support", "tickets", ":ticketId", "assign"],
               "variable": [
                 {
                   "key": "ticketId",
@@ -2646,17 +2231,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/support/tickets/:ticketId/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "support",
-                "tickets",
-                ":ticketId",
-                "status"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "support", "tickets", ":ticketId", "status"],
               "variable": [
                 {
                   "key": "ticketId",
@@ -2699,17 +2275,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/support/tickets/:ticketId/messages",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "support",
-                "tickets",
-                ":ticketId",
-                "messages"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "support", "tickets", ":ticketId", "messages"],
               "variable": [
                 {
                   "key": "ticketId",
@@ -2747,15 +2314,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/sos/alerts",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "sos",
-                "alerts"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "sos", "alerts"],
               "query": [
                 {
                   "key": "status",
@@ -2790,17 +2350,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/sos/alerts/:alertId/escalate",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "sos",
-                "alerts",
-                ":alertId",
-                "escalate"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "sos", "alerts", ":alertId", "escalate"],
               "variable": [
                 {
                   "key": "alertId",
@@ -2843,17 +2394,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/sos/alerts/:alertId/resolve",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "sos",
-                "alerts",
-                ":alertId",
-                "resolve"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "sos", "alerts", ":alertId", "resolve"],
               "variable": [
                 {
                   "key": "alertId",
@@ -2891,14 +2433,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "cities"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "cities"]
             },
             "description": "List cities (requires masterdata.manage)",
             "auth": {
@@ -2925,14 +2461,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "cities"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "cities"]
             },
             "description": "Create a city (requires masterdata.manage)",
             "body": {
@@ -2968,15 +2498,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities/:cityId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "cities",
-                ":cityId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "cities", ":cityId"],
               "variable": [
                 {
                   "key": "cityId",
@@ -3019,16 +2542,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities/:cityId/status",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "cities",
-                ":cityId",
-                "status"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "cities", ":cityId", "status"],
               "variable": [
                 {
                   "key": "cityId",
@@ -3066,14 +2581,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/service-areas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "service-areas"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "service-areas"]
             },
             "description": "List service areas (requires masterdata.manage)",
             "auth": {
@@ -3100,14 +2609,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/service-areas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "service-areas"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "service-areas"]
             },
             "description": "Create a draft service-area polygon (requires masterdata.manage)",
             "body": {
@@ -3138,16 +2641,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/service-areas/:areaId/activate",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "service-areas",
-                ":areaId",
-                "activate"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "service-areas", ":areaId", "activate"],
               "variable": [
                 {
                   "key": "areaId",
@@ -3176,16 +2671,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/service-areas/:areaId/retire",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "service-areas",
-                ":areaId",
-                "retire"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "service-areas", ":areaId", "retire"],
               "variable": [
                 {
                   "key": "areaId",
@@ -3214,16 +2701,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities/:cityId/config",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "cities",
-                ":cityId",
-                "config"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "cities", ":cityId", "config"],
               "variable": [
                 {
                   "key": "cityId",
@@ -3257,16 +2736,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities/:cityId/config",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "cities",
-                ":cityId",
-                "config"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "cities", ":cityId", "config"],
               "variable": [
                 {
                   "key": "cityId",
@@ -3309,16 +2780,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/cities/:cityId/config",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "cities",
-                ":cityId",
-                "config"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "cities", ":cityId", "config"],
               "variable": [
                 {
                   "key": "cityId",
@@ -3356,15 +2819,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/settings/booking",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "settings",
-                "booking"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "settings", "booking"]
             },
             "description": "Get global booking settings (requires settings.read)",
             "auth": {
@@ -3391,15 +2847,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/settings/booking",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "settings",
-                "booking"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "settings", "booking"]
             },
             "description": "Update global booking settings (requires settings.manage)",
             "body": {
@@ -3430,14 +2879,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/document-types",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "document-types"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "document-types"],
               "query": [
                 {
                   "key": "applies_to",
@@ -3478,14 +2921,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/document-types",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "document-types"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "document-types"]
             },
             "description": "Adds a new KYC document requirement for either drivers or vehicles. `code` is unique and immutable.",
             "body": {
@@ -3521,15 +2958,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/document-types/:documentTypeId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "document-types",
-                ":documentTypeId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "document-types", ":documentTypeId"],
               "variable": [
                 {
                   "key": "documentTypeId",
@@ -3567,14 +2997,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicle-types",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicle-types"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicle-types"]
             },
             "description": "List vehicle types and capacity/document config (requires masterdata.manage)",
             "auth": {
@@ -3601,14 +3025,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicle-types",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicle-types"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicle-types"]
             },
             "description": "Creates a dynamic vehicle type (e.g. `AUTO`, `SUV`, `EV_CAR`). Codes must match\n`^[A-Z][A-Z0-9_]{1,23}$` and are unique (duplicate returns 409). Document codes must exist in\n`documentTypes` with `appliesTo: vehicle`. Platform safety rules remain enforced: `BIKE` is locked\nto 1 passenger seat.\n",
             "body": {
@@ -3644,15 +3062,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicle-types/:code",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicle-types",
-                ":code"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicle-types", ":code"],
               "variable": [
                 {
                   "key": "code",
@@ -3695,16 +3106,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers/:userId/suspend",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "drivers",
-                ":userId",
-                "suspend"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "drivers", ":userId", "suspend"],
               "variable": [
                 {
                   "key": "userId",
@@ -3742,16 +3145,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/drivers/:userId/reactivate",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "drivers",
-                ":userId",
-                "reactivate"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "drivers", ":userId", "reactivate"],
               "variable": [
                 {
                   "key": "userId",
@@ -3785,16 +3180,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles/:vehicleId/suspend",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicles",
-                ":vehicleId",
-                "suspend"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicles", ":vehicleId", "suspend"],
               "variable": [
                 {
                   "key": "vehicleId",
@@ -3832,16 +3219,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/vehicles/:vehicleId/reactivate",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "vehicles",
-                ":vehicleId",
-                "reactivate"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "vehicles", ":vehicleId", "reactivate"],
               "variable": [
                 {
                   "key": "vehicleId",
@@ -3870,15 +3249,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/dashboard/summary",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "dashboard",
-                "summary"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "dashboard", "summary"]
             },
             "description": "Returns aggregated counts for each admin section the caller has permission to read, executed concurrently\nin a single request. Any section whose read permission is missing is returned as `null` (fail closed).\n",
             "auth": {
@@ -3900,14 +3272,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/audit-logs",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "audit-logs"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "audit-logs"],
               "query": [
                 {
                   "key": "entity",
@@ -3961,14 +3327,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/rides",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "rides"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "rides"],
               "query": [
                 {
                   "key": "status",
@@ -4010,15 +3370,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/rides/:rideId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "rides",
-                ":rideId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "rides", ":rideId"],
               "variable": [
                 {
                   "key": "rideId",
@@ -4047,14 +3400,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/bookings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "bookings"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "bookings"],
               "query": [
                 {
                   "key": "status",
@@ -4102,15 +3449,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/bookings/:bookingId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "bookings",
-                ":bookingId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "bookings", ":bookingId"],
               "variable": [
                 {
                   "key": "bookingId",
@@ -4144,16 +3484,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/reviews/:reviewId/moderate",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "reviews",
-                ":reviewId",
-                "moderate"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "reviews", ":reviewId", "moderate"],
               "variable": [
                 {
                   "key": "reviewId",
@@ -4191,16 +3523,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/admin/support/tickets/:ticketId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "admin",
-                "support",
-                "tickets",
-                ":ticketId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "admin", "support", "tickets", ":ticketId"],
               "variable": [
                 {
                   "key": "ticketId",
@@ -4234,14 +3558,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/maps/autocomplete",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "maps",
-                "autocomplete"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "maps", "autocomplete"],
               "query": [
                 {
                   "key": "q",
@@ -4301,15 +3619,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/maps/place/:placeId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "maps",
-                "place",
-                ":placeId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "maps", "place", ":placeId"],
               "variable": [
                 {
                   "key": "placeId",
@@ -4346,14 +3657,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/maps/reverse-geocode",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "maps",
-                "reverse-geocode"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "maps", "reverse-geocode"],
               "query": [
                 {
                   "key": "lat",
@@ -4399,14 +3704,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/rides/search",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "rides",
-                "search"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "rides", "search"]
             },
             "description": "Returns non-authoritative matching rides with snapped pickup/drop points, integer-paise\nsegment fare quotes, and availability strictly projected from per-segment capacity bins\n(never a global seat counter). Rides without initialized bins or sufficient overlapping-bin\nseats are excluded. Booking re-verifies capacity, fare, and status inside a transaction.\nRoles: passenger.\n",
             "body": {
@@ -4447,15 +3746,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/wallet/topup/create-order",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "wallet",
-                "topup",
-                "create-order"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "wallet", "topup", "create-order"]
             },
             "description": "Creates an idempotent Razorpay top-up order (`₹10` to `₹50,000` in integer paise) and\npersists a pending `payments` record (`status: created`). Retrying with the same\n`idempotency_key` and parameters returns the existing order (200) without calling Razorpay\nagain. Roles: passenger.\n",
             "body": {
@@ -4491,15 +3783,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/wallet/topup/verify",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "wallet",
-                "topup",
-                "verify"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "wallet", "topup", "verify"]
             },
             "description": "Verifies the Razorpay checkout HMAC-SHA256 signature (`order_id|payment_id`) in constant\ntime and atomically marks the payment `captured` and credits the passenger wallet once\nusing a shared idempotency key (`topup:<paymentId>`) with webhook processing.\nRoles: passenger.\n",
             "body": {
@@ -4540,14 +3825,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/payments/webhook",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "payments",
-                "webhook"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "payments", "webhook"]
             },
             "description": "Public gateway endpoint. Verifies `X-Razorpay-Signature` against the exact raw JSON body\nusing HMAC-SHA256 in constant time, deduplicates by `(provider, eventId)`, safely handles\nout-of-order deliveries, credits passenger wallets idempotently via `topup:<paymentId>`,\nand persists transactional outbox events.\n",
             "body": {
@@ -4581,14 +3860,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/bookings/quote",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "bookings",
-                "quote"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "bookings", "quote"]
             },
             "description": "Computes and persists an append-only fare quote (valid for 5 minutes) using E02 route\nmatching, E03 exact integer-paise pricing, E04/E05 segment capacity, and F01 wallet\nbalance check. Returns exact wallet shortfall so passengers can top up before booking.\nDoes not reserve seats or hold funds. Roles: passenger.\n",
             "body": {
@@ -4619,13 +3892,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/bookings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "bookings"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "bookings"],
               "query": [
                 {
                   "key": "status",
@@ -4660,13 +3928,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/bookings",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "bookings"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "bookings"]
             },
             "description": "In a single MongoDB transaction, re-checks ride status and `routeVersion`, reserves\noverlapping segment capacity bins (E05), places the passenger wallet hold (F02), confirms\ncapacity immediately for `instant` rides (or sets expiry for `awaiting_driver`), and\npersists the booking. Any failure rolls back every earlier step. Roles: passenger.\n",
             "body": {
@@ -4697,14 +3960,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/bookings/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "bookings",
-                ":id"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "bookings", ":id"],
               "variable": [
                 {
                   "key": "id",
@@ -4738,15 +3995,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/bookings/:id/cancel",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "bookings",
-                ":id",
-                "cancel"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "bookings", ":id", "cancel"],
               "variable": [
                 {
                   "key": "id",
@@ -4784,15 +4034,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/bookings/:id/pickup-otp",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "bookings",
-                ":id",
-                "pickup-otp"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "bookings", ":id", "pickup-otp"],
               "variable": [
                 {
                   "key": "id",
@@ -4821,15 +4064,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/bookings/:id/tracking",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "bookings",
-                ":id",
-                "tracking"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "bookings", ":id", "tracking"],
               "variable": [
                 {
                   "key": "id",
@@ -4868,13 +4104,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/reviews",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "reviews"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "reviews"]
             },
             "description": "Allows either the passenger or driver of a completed booking to submit one review within 7 days. Spam links, contact info, and abusive language are auto-flagged for moderation.",
             "body": {
@@ -4905,15 +4136,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/users/:userId/reviews",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "users",
-                ":userId",
-                "reviews"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "users", ":userId", "reviews"],
               "variable": [
                 {
                   "key": "userId",
@@ -4955,14 +4179,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/support/tickets",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "support",
-                "tickets"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "support", "tickets"],
               "query": [
                 {
                   "key": "limit",
@@ -4997,14 +4215,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/support/tickets",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "support",
-                "tickets"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "support", "tickets"]
             },
             "description": "Create a support ticket",
             "body": {
@@ -5035,15 +4247,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/support/tickets/:ticketId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "support",
-                "tickets",
-                ":ticketId"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "support", "tickets", ":ticketId"],
               "variable": [
                 {
                   "key": "ticketId",
@@ -5077,16 +4282,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/support/tickets/:ticketId/messages",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "support",
-                "tickets",
-                ":ticketId",
-                "messages"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "support", "tickets", ":ticketId", "messages"],
               "variable": [
                 {
                   "key": "ticketId",
@@ -5124,14 +4321,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/sos/alerts",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "sos",
-                "alerts"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "sos", "alerts"]
             },
             "description": "List caller's recent SOS alerts",
             "auth": {
@@ -5158,14 +4349,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/{{apiPrefix}}/sos/alerts",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "{{apiPrefix}}",
-                "sos",
-                "alerts"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["{{apiPrefix}}", "sos", "alerts"]
             },
             "description": "Persists alert immediately before dispatching independent emergency contact and operations alerts.",
             "body": {

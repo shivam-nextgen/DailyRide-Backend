@@ -1,18 +1,15 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { requirePermission } from '../../../src/middlewares/authorize.js';
-import { asId } from '../../../src/types/ids.js';
-import { sanitizeAdminBooking } from '../../../src/modules/admin/admin-ops.routes.js';
-import type { BookingDocument } from '../../../src/modules/bookings/booking.model.js';
+import { requirePermission } from '@/middlewares/authorize.js';
+import { asId } from '@/types/ids.js';
+import { sanitizeAdminBooking } from '@/modules/admin/index.js';
+import type { BookingDocument } from '@/modules/bookings/index.js';
 import {
   computeNextRatingAverage,
-  type Review,
-  type ReviewDocument,
-} from '../../../src/modules/reviews/review.model.js';
-import {
   createReviewService,
-  type ReviewStore,
-} from '../../../src/modules/reviews/review.service.js';
+  type ReviewRepository,
+} from '@/modules/reviews/index.js';
+import type { Review, ReviewDocument } from '@/modules/reviews/models/review.model.js';
 
 describe('Admin operational APIs safety & RBAC (H02)', () => {
   const adminId = new Types.ObjectId().toHexString();
@@ -63,7 +60,7 @@ describe('Admin operational APIs safety & RBAC (H02)', () => {
     let count = 0;
     let avg = 0;
 
-    const store: ReviewStore = {
+    const repository: ReviewRepository = {
       findBookingById: () => Promise.resolve(null),
       createReview: (doc: Review) => Promise.resolve({ ...stored, ...doc }),
       incrementUserRating: (_id, rating) => {
@@ -83,7 +80,7 @@ describe('Admin operational APIs safety & RBAC (H02)', () => {
       },
     };
 
-    const service = createReviewService({ store });
+    const service = createReviewService({ repository });
     const [first, second] = await Promise.allSettled([
       service.moderateReview({ reviewId: reviewId.toHexString(), decision: 'visible', adminId }),
       service.moderateReview({ reviewId: reviewId.toHexString(), decision: 'visible', adminId }),

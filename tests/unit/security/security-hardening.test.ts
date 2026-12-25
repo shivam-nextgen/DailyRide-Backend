@@ -4,7 +4,7 @@ import {
   isAdminMfaRequired,
   TOTP_PERIOD_SECONDS,
   verifyTotpCode,
-} from '../../../src/modules/admin/mfa-policy.js';
+} from '@/modules/admin/index.js';
 
 describe('Security hardening: admin MFA policy & TOTP (H07)', () => {
   // Base32 encoding of "12345678901234567890" (standard RFC test secret).

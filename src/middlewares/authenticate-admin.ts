@@ -1,9 +1,7 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../errors/app-error.js';
-import type { AdminTokenService } from '../modules/admin/admin-token.js';
-import { loadAdminAccess } from '../modules/admin/rbac.service.js';
-
-const BEARER = /^Bearer\s+(\S{1,4096})$/i;
+import { loadAdminAccess, type AdminTokenService } from '@/modules/admin/index.js';
+import { extractBearerToken } from '@/utils/auth-header.js';
 
 export interface AuthenticateAdminOptions {
   /**
@@ -28,9 +26,9 @@ export function createAuthenticateAdmin(
 ): RequestHandler {
   return async (req, _res, next) => {
     try {
-      const match = BEARER.exec(req.headers.authorization ?? '');
-      if (!match?.[1]) throw new AppError('UNAUTHORIZED', 'Authentication required');
-      const { adminId, issuedAtSeconds, tokenVersion } = await deps.tokens.verify(match[1]);
+      const token = extractBearerToken(req.headers.authorization);
+      if (!token) throw new AppError('UNAUTHORIZED', 'Authentication required');
+      const { adminId, issuedAtSeconds, tokenVersion } = await deps.tokens.verify(token);
 
       const access = await loadAdminAccess(adminId);
       if (!access) throw new AppError('UNAUTHORIZED', 'Invalid or expired access token');

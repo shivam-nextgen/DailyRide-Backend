@@ -1,15 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
-import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
-import { getEnv } from '../src/config/env.js';
-import { loadDotEnv } from '../src/config/load-env.js';
-import { INDEX_MIGRATIONS } from '../src/database/indexes/definitions.js';
+import { connectDatabase, disconnectDatabase } from '@/config/database.js';
+import { getEnv } from '@/config/env.js';
+import { loadDotEnv } from '@/config/load-env.js';
+import { INDEX_MIGRATIONS } from '@/database/indexes/definitions.js';
 import {
   applyIndexMigrations,
   expectedIndexes,
   validateMigrations,
   verifyIndexes,
-} from '../src/database/indexes/manager.js';
+} from '@/database/indexes/manager.js';
 
 const USAGE = `Usage: db-indexes <command> [--strict]
 

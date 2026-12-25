@@ -1,11 +1,11 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { NoopMalwareScanner } from '../../src/services/malware-scan.js';
-import { FakeObjectStorage } from '../../src/services/storage/fake-storage.js';
-import { createObjectStorage } from '../../src/services/storage/index.js';
-import { assertSafeKey, StorageError } from '../../src/services/storage/object-storage.js';
-import { R2ObjectStorage } from '../../src/services/storage/r2-storage.js';
-import { fixedClock } from '../../src/utils/date.js';
+import { NoopMalwareScanner } from '@/services/malware-scan.js';
+import { FakeObjectStorage } from '@/services/storage/fake-storage.js';
+import { createObjectStorage } from '@/services/storage/index.js';
+import { assertSafeKey, StorageError } from '@/services/storage/object-storage.js';
+import { R2ObjectStorage } from '@/services/storage/r2-storage.js';
+import { fixedClock } from '@/utils/date.js';
 
 const BAD_KEYS = [
   '',

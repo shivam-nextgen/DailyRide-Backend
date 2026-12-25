@@ -11,14 +11,14 @@ import {
   RideStatus,
   UserRole,
   VehicleTypeCode,
-} from '../../../src/types/enums.js';
-import { OBJECT_ID_PATTERN } from '../../../src/types/ids.js';
+} from '@/types/enums.js';
+import { OBJECT_ID_PATTERN } from '@/types/ids.js';
 import {
   DEFAULT_PAGE,
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
   buildPageMeta,
-} from '../../../src/utils/pagination.js';
+} from '@/utils/pagination.js';
 
 const doc = loadOpenApiFile() as Record<string, any>;
 const schemas = doc['components'].schemas;

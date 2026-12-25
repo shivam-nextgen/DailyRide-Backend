@@ -1,11 +1,11 @@
 import { jest } from '@jest/globals';
-import { AppError } from '../../../src/errors/app-error.js';
+import { AppError } from '@/errors/app-error.js';
 import {
   InMemoryCircuitBreaker,
   MapsProviderError,
   withMapsResilience,
   type MapsProvider,
-} from '../../../src/services/maps/index.js';
+} from '@/services/maps/index.js';
 
 function stubProvider(overrides: Partial<MapsProvider> = {}): MapsProvider {
   const unexpected = () => Promise.reject(new Error('not stubbed'));

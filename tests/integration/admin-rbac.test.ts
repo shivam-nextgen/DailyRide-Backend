@@ -3,18 +3,23 @@ import { jest } from '@jest/globals';
 import express from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { actorContext } from '../../src/middlewares/actor-context.js';
-import { requirePermission } from '../../src/middlewares/authorize.js';
-import { errorHandler } from '../../src/middlewares/error-handler.js';
-import { requestContext } from '../../src/middlewares/request-context.js';
-import { bootstrapFirstAdmin } from '../../src/modules/admin/admin-bootstrap.service.js';
-import { AdminModel, RoleModel, RolePermissionModel } from '../../src/modules/admin/admin.model.js';
-import { PERMISSIONS, SUPER_ADMIN_ROLE } from '../../src/modules/admin/permissions.js';
-import { verifyPassword } from '../../src/modules/admin/password.js';
-import { loadAdminPrincipal, syncSuperAdminRole } from '../../src/modules/admin/rbac.service.js';
-import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import { recordAudit } from '../../src/modules/audit/audit.service.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
+import { actorContext } from '@/middlewares/actor-context.js';
+import { requirePermission } from '@/middlewares/authorize.js';
+import { errorHandler } from '@/middlewares/error-handler.js';
+import { requestContext } from '@/middlewares/request-context.js';
+import {
+  AdminModel,
+  bootstrapFirstAdmin,
+  loadAdminPrincipal,
+  PERMISSIONS,
+  RoleModel,
+  RolePermissionModel,
+  SUPER_ADMIN_ROLE,
+  syncSuperAdminRole,
+  verifyPassword,
+} from '@/modules/admin/index.js';
+import { AuditLogModel, recordAudit } from '@/modules/audit/index.js';
 import { assertSafeTestDatabase, useTestDatabase } from '../support/database.js';
 
 // Building the indexes on a remote cluster takes a while.

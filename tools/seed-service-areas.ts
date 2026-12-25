@@ -1,11 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
-import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
-import { getEnv } from '../src/config/env.js';
-import { loadDotEnv } from '../src/config/load-env.js';
-import { verifyIndexes } from '../src/database/indexes/manager.js';
-import { AppError } from '../src/errors/app-error.js';
-import { seedServiceAreas } from '../src/modules/service-areas/service-area.seed.js';
+import { connectDatabase, disconnectDatabase } from '@/config/database.js';
+import { getEnv } from '@/config/env.js';
+import { loadDotEnv } from '@/config/load-env.js';
+import { verifyIndexes } from '@/database/indexes/manager.js';
+import { AppError } from '@/errors/app-error.js';
+import { seedServiceAreas } from '@/modules/service-areas/index.js';
 
 const DEFAULT_DIRECTORY = fileURLToPath(new URL('../data/service-areas', import.meta.url));
 

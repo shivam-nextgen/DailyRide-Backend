@@ -2,9 +2,9 @@ import { Types } from 'mongoose';
 import {
   matchCandidateRides,
   matchPickupDropToRoute,
-} from '../../../src/modules/rides/route-matching.js';
-import type { RideDocument } from '../../../src/modules/rides/ride.model.js';
-import { buildRouteIndex, type LngLat } from '../../../src/utils/route-geometry.js';
+  type RideDocument,
+} from '@/modules/rides/index.js';
+import { buildRouteIndex, type LngLat } from '@/utils/route-geometry.js';
 
 const route: LngLat[] = [
   [72.84, 21.2],

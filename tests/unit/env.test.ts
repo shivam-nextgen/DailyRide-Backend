@@ -1,4 +1,4 @@
-import { EnvValidationError, getEnv, parseEnv, resetEnvCache } from '../../src/config/env.js';
+import { EnvValidationError, getEnv, parseEnv, resetEnvCache } from '@/config/env.js';
 
 const goodProduction = {
   NODE_ENV: 'production',

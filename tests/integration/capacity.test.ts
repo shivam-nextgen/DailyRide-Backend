@@ -1,11 +1,11 @@
 import mongoose, { Types } from 'mongoose';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { AppError } from '../../src/errors/app-error.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
+import { AppError } from '@/errors/app-error.js';
 import {
   CapacityReservationModel,
+  createCapacityService,
   RideCapacitySegmentModel,
-} from '../../src/modules/capacity/capacity.model.js';
-import { createCapacityService } from '../../src/modules/capacity/capacity.service.js';
+} from '@/modules/capacity/index.js';
 import { useTestDatabase } from '../support/database.js';
 
 useTestDatabase();

@@ -1,9 +1,11 @@
 import mongoose, { Types } from 'mongoose';
-import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { AppError } from '../../src/errors/app-error.js';
-import { WalletHoldModel } from '../../src/modules/wallet/wallet-hold.model.js';
-import { createWalletHoldService } from '../../src/modules/wallet/wallet-hold.service.js';
-import { createWalletService } from '../../src/modules/wallet/wallet.service.js';
+import { applyIndexMigrations } from '@/database/indexes/manager.js';
+import { AppError } from '@/errors/app-error.js';
+import {
+  createWalletHoldService,
+  createWalletService,
+  WalletHoldModel,
+} from '@/modules/wallet/index.js';
 import { useTestDatabase } from '../support/database.js';
 
 useTestDatabase();

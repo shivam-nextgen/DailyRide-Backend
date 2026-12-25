@@ -2,16 +2,16 @@ import { Writable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import express from 'express';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { createLogger } from '../../src/config/logger.js';
-import { errorHandler } from '../../src/middlewares/error-handler.js';
-import { createHttpLogger } from '../../src/middlewares/http-logger.js';
+import { createApp } from '@/app.js';
+import { createLogger } from '@/config/logger.js';
+import { errorHandler } from '@/middlewares/error-handler.js';
+import { createHttpLogger } from '@/middlewares/http-logger.js';
 import {
   getRequestId,
   requestContext,
   resolveRequestId,
   runWithRequestId,
-} from '../../src/middlewares/request-context.js';
+} from '@/middlewares/request-context.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

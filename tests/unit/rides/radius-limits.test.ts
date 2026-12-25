@@ -1,10 +1,10 @@
-import { matchPickupDropToRoute } from '../../../src/modules/rides/route-matching.js';
 import {
   createRideBodySchema,
+  matchPickupDropToRoute,
   updateRideBodySchema,
-} from '../../../src/modules/rides/ride.validation.js';
-import { cityConfigPatchSchema } from '../../../src/modules/city-config/city-config.validation.js';
-import { fixedClock } from '../../../src/utils/date.js';
+} from '@/modules/rides/index.js';
+import { cityConfigPatchSchema } from '@/modules/city-config/index.js';
+import { fixedClock } from '@/utils/date.js';
 
 const clock = fixedClock('2030-06-01T10:00:00Z');
 const ROUTE: [number, number][] = [

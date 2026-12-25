@@ -1,11 +1,11 @@
 import { jest } from '@jest/globals';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { parseEnv } from '../../src/config/env.js';
-import { checkDatabaseReadiness, evaluateHello } from '../../src/config/database.js';
-import { createLogger } from '../../src/config/logger.js';
-import type { ReadinessCheck } from '../../src/modules/health/health.routes.js';
-import type { ErrorBody } from '../../src/utils/response.js';
+import { createApp } from '@/app.js';
+import { parseEnv } from '@/config/env.js';
+import { checkDatabaseReadiness, evaluateHello } from '@/config/database.js';
+import { createLogger } from '@/config/logger.js';
+import type { ReadinessCheck } from '@/modules/health/index.js';
+import type { ErrorBody } from '@/utils/response.js';
 
 function appWith(checks: readonly ReadinessCheck[], overrides: Record<string, string> = {}) {
   return createApp({

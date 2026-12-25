@@ -1,16 +1,8 @@
 import { jest } from '@jest/globals';
-import { parseEnv } from '../../../src/config/env.js';
-import {
-  createSmsProvider,
-  FakeSmsProvider,
-  getSmsProvider,
-} from '../../../src/services/sms/index.js';
-import { resetSmsProvider } from '../../../src/services/sms/index.js';
-import {
-  parseOtpMessage,
-  SmsProviderError,
-  type OtpMessage,
-} from '../../../src/services/sms/sms-provider.js';
+import { parseEnv } from '@/config/env.js';
+import { createSmsProvider, FakeSmsProvider, getSmsProvider } from '@/services/sms/index.js';
+import { resetSmsProvider } from '@/services/sms/index.js';
+import { parseOtpMessage, SmsProviderError, type OtpMessage } from '@/services/sms/sms-provider.js';
 
 const message = (overrides: Partial<OtpMessage> = {}): OtpMessage => ({
   mobile: '+919876543210',

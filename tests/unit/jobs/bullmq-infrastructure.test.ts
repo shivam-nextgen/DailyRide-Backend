@@ -20,7 +20,7 @@ import {
   type JobSnapshot,
   type QueueLike,
   type WorkerLike,
-} from '../../../src/jobs/index.js';
+} from '@/jobs/index.js';
 
 function createMemoryLogger() {
   const entries: Record<string, unknown>[] = [];

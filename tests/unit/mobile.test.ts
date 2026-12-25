@@ -1,4 +1,4 @@
-import { maskMobile, normalizeMobile } from '../../src/utils/mobile.js';
+import { maskMobile, normalizeMobile } from '@/utils/mobile.js';
 
 describe('normalizeMobile', () => {
   it.each([

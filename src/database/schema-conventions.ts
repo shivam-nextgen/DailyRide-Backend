@@ -5,6 +5,7 @@ import mongoose, {
   type SchemaOptions,
   type Types,
 } from 'mongoose';
+import { isValidLngLat } from '@/utils/route-geometry.js';
 
 /**
  * MongoDB model conventions. Every collection schema is built with `createSchema()`
@@ -254,20 +255,7 @@ export function countField(options: FieldOptions<number> & { min?: number } = {}
 }
 
 /** `[longitude, latitude]` pair with finite values in range. Longitude comes first (GeoJSON order). */
-export function isLngLat(value: unknown): value is [number, number] {
-  if (!Array.isArray(value) || value.length !== 2) return false;
-  const [lng, lat] = value as unknown[];
-  return (
-    typeof lng === 'number' &&
-    typeof lat === 'number' &&
-    Number.isFinite(lng) &&
-    Number.isFinite(lat) &&
-    lng >= -180 &&
-    lng <= 180 &&
-    lat >= -90 &&
-    lat <= 90
-  );
-}
+export const isLngLat = isValidLngLat;
 
 /**
  * GeoJSON Point sub-document for `2dsphere` indexes. Coordinates are `[longitude, latitude]`.

@@ -1,6 +1,12 @@
 import type { Logger } from 'pino';
-import { getLogger } from '../../config/logger.js';
-import { AppError } from '../../errors/app-error.js';
+import { getLogger } from '@/config/logger.js';
+import { AppError } from '@/errors/app-error.js';
+import {
+  computeBackoffDelay,
+  runWithAbortTimeout,
+  sleep as defaultSleep,
+  type RetryPolicy,
+} from '@/utils/resilience.js';
 import {
   MapsProviderError,
   type MapsCallOptions,
@@ -8,22 +14,7 @@ import {
   type MapsProvider,
 } from './maps-provider.js';
 
-/**
- * Timeout, retry, quota-hook and circuit-breaker policy wrapping every Maps provider.
- *
- * - `TIMEOUT`, `RATE_LIMITED` and `UNAVAILABLE` are retried with exponential backoff + jitter.
- * - `QUOTA_EXCEEDED`, `REJECTED`, `INVALID_INPUT`, `NOT_FOUND`, `ZERO_RESULTS` and `CIRCUIT_OPEN`
- *   are NOT retried (retrying quota/billing failures worsens cost and latency).
- * - Repeated transient failures open the circuit breaker so requests fail fast until `resetTimeoutMs`
- *   elapses, then one probe request tests recovery.
- */
-export interface MapsRetryPolicy {
-  timeoutMs: number;
-  maxAttempts: number;
-  baseDelayMs: number;
-  maxDelayMs: number;
-  totalTimeoutMs: number;
-}
+export type MapsRetryPolicy = RetryPolicy;
 
 export const DEFAULT_MAPS_POLICY: MapsRetryPolicy = {
   timeoutMs: 4_000,
@@ -139,16 +130,6 @@ export interface MapsResilienceDependencies {
   quota?: MapsQuotaObserver;
 }
 
-const defaultSleep = (milliseconds: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
-
-function backoffDelay(attempt: number, policy: MapsRetryPolicy, random: () => number): number {
-  const exponential = Math.min(policy.baseDelayMs * 2 ** (attempt - 1), policy.maxDelayMs);
-  return Math.round(exponential + exponential * 0.2 * random());
-}
-
 function toProviderError(error: unknown): MapsProviderError {
   if (error instanceof MapsProviderError) return error;
   return new MapsProviderError('UNEXPECTED', 'The maps adapter failed unexpectedly', {
@@ -194,29 +175,15 @@ async function attemptOnce<T>(
   fn: (options: MapsCallOptions) => Promise<T>,
   timeoutMs: number,
 ): Promise<T> {
-  const controller = new AbortController();
-  let timer: NodeJS.Timeout | undefined;
-  const timedOut = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(
-        new MapsProviderError(
-          'TIMEOUT',
-          `No answer from ${providerName} (${operation}) within ${String(timeoutMs)} ms`,
-        ),
-      );
-    }, timeoutMs);
-  });
-
-  const call = new Promise<T>((resolve) => {
-    resolve(fn({ signal: controller.signal }));
-  });
-  call.catch(() => undefined);
-  try {
-    return await Promise.race([call, timedOut]);
-  } finally {
-    clearTimeout(timer);
-  }
+  return runWithAbortTimeout(
+    (signal) => fn({ signal }),
+    timeoutMs,
+    (ms) =>
+      new MapsProviderError(
+        'TIMEOUT',
+        `No answer from ${providerName} (${operation}) within ${String(ms)} ms`,
+      ),
+  );
 }
 
 /**
@@ -291,7 +258,7 @@ export function withMapsResilience(
           'Maps attempt failed',
         );
         if (!lastError.retryable || attempt === policy.maxAttempts) break;
-        const delay = backoffDelay(attempt, policy, random);
+        const delay = computeBackoffDelay(attempt, policy, random);
         if (now() + delay >= deadline) break;
         await sleep(delay);
       }

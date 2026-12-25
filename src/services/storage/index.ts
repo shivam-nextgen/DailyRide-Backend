@@ -1,4 +1,4 @@
-import type { Env } from '../../config/env.js';
+import type { Env } from '@/config/env.js';
 import { FakeObjectStorage } from './fake-storage.js';
 import type { ObjectStorage } from './object-storage.js';
 import { R2ObjectStorage } from './r2-storage.js';

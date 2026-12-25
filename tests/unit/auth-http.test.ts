@@ -1,14 +1,18 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 import express from 'express';
 import request from 'supertest';
-import { errorHandler } from '../../src/middlewares/error-handler.js';
-import { createRouteLimit } from '../../src/middlewares/rate-limit.js';
-import { validate } from '../../src/middlewares/validate.js';
-import { AppError } from '../../src/errors/app-error.js';
-import { createAuthRouter, inertAuthDependencies } from '../../src/modules/auth/auth.routes.js';
-import { sendOtpBodySchema, verifyOtpBodySchema } from '../../src/modules/auth/auth.validation.js';
-import type { AuthService } from '../../src/modules/auth/auth.service.js';
-import { InMemoryRateLimiter, type RateLimiter } from '../../src/services/rate-limiter.js';
+import { errorHandler } from '@/middlewares/error-handler.js';
+import { createRouteLimit } from '@/middlewares/rate-limit.js';
+import { validate } from '@/middlewares/validate.js';
+import { AppError } from '@/errors/app-error.js';
+import {
+  createAuthRouter,
+  inertAuthDependencies,
+  sendOtpBodySchema,
+  verifyOtpBodySchema,
+  type AuthService,
+} from '@/modules/auth/index.js';
+import { InMemoryRateLimiter, type RateLimiter } from '@/services/rate-limiter.js';
 
 describe('InMemoryRateLimiter', () => {
   it('allows up to the limit, then refuses with the time left', async () => {

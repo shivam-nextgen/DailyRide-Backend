@@ -1,21 +1,21 @@
 import { Writable } from 'node:stream';
 import { jest } from '@jest/globals';
-import { createLogger } from '../../../src/config/logger.js';
-import { AppError } from '../../../src/errors/app-error.js';
+import { createLogger } from '@/config/logger.js';
+import { AppError } from '@/errors/app-error.js';
 import {
   assertValidPolicy,
   backoffDelay,
   DEFAULT_SMS_POLICY,
   withResilience,
   type RetryPolicy,
-} from '../../../src/services/sms/resilient-sms-provider.js';
+} from '@/services/sms/resilient-sms-provider.js';
 import {
   SmsProviderError,
   type OtpMessage,
   type SendOtpOptions,
   type SendResult,
   type SmsProvider,
-} from '../../../src/services/sms/sms-provider.js';
+} from '@/services/sms/sms-provider.js';
 
 const OTP = '482913';
 const MOBILE = '+919876543210';

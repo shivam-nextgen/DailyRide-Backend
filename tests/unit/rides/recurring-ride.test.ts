@@ -1,19 +1,19 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import { AppError } from '../../../src/errors/app-error.js';
-import type { CityConfigDto } from '../../../src/modules/city-config/city-config.service.js';
-import type { DriverService } from '../../../src/modules/driver/driver.service.js';
-import type { RecurringRideDocument } from '../../../src/modules/rides/recurring-ride.model.js';
+import { AppError } from '@/errors/app-error.js';
+import type { CityConfigDto } from '@/modules/city-config/index.js';
+import type { DriverService } from '@/modules/driver/index.js';
 import {
+  createRecurringRideBodySchema,
   createRecurringRideService,
+  type RecurringRideDocument,
   type RecurringRideStore,
-} from '../../../src/modules/rides/recurring-ride.service.js';
-import { createRecurringRideBodySchema } from '../../../src/modules/rides/recurring-ride.validation.js';
-import type { ServiceAreaEligibilityService } from '../../../src/modules/service-areas/eligibility.service.js';
-import type { VehicleService } from '../../../src/modules/vehicles/vehicle.service.js';
-import type { MapsProvider } from '../../../src/services/maps/maps-provider.js';
-import { fixedClock } from '../../../src/utils/date.js';
-import { encodePolyline } from '../../../src/utils/route-geometry.js';
+} from '@/modules/rides/index.js';
+import type { ServiceAreaEligibilityService } from '@/modules/service-areas/index.js';
+import type { VehicleService } from '@/modules/vehicles/index.js';
+import type { MapsProvider } from '@/services/maps/maps-provider.js';
+import { fixedClock } from '@/utils/date.js';
+import { encodePolyline } from '@/utils/route-geometry.js';
 
 const DRIVER_ID = '507f1f77bcf86cd799439011';
 const VEHICLE_ID = '507f1f77bcf86cd799439022';

@@ -1,17 +1,15 @@
 import { Types } from 'mongoose';
 import {
-  CapacityReservationModel,
-  RideCapacitySegmentModel,
-} from '../../../src/modules/capacity/capacity.model.js';
-import {
   canFitSeats,
+  CapacityReservationModel,
   computeBinCount,
   findOverlappingSegmentIndexes,
   generateCapacityBins,
   MAX_BINS_PER_RIDE,
   minAvailableSeats,
+  RideCapacitySegmentModel,
   segmentsOverlap,
-} from '../../../src/modules/capacity/segment-bins.js';
+} from '@/modules/capacity/index.js';
 
 describe('capacity bin generation', () => {
   it('computes bin counts deterministically and caps very long routes', () => {

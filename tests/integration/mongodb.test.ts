@@ -1,14 +1,10 @@
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import {
-  checkDatabaseReadiness,
-  connectDatabase,
-  disconnectDatabase,
-} from '../../src/config/database.js';
-import { parseEnv } from '../../src/config/env.js';
-import { loadDotEnv } from '../../src/config/load-env.js';
-import { createLogger } from '../../src/config/logger.js';
+import { createApp } from '@/app.js';
+import { checkDatabaseReadiness, connectDatabase, disconnectDatabase } from '@/config/database.js';
+import { parseEnv } from '@/config/env.js';
+import { loadDotEnv } from '@/config/load-env.js';
+import { createLogger } from '@/config/logger.js';
 
 // Uses MONGODB_URI from .env (or the environment), but always a dedicated test database.
 loadDotEnv();

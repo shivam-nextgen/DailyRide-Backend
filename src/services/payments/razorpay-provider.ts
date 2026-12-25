@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { AppError } from '../../errors/app-error.js';
-import type { Currency } from '../../types/enums.js';
+import { AppError } from '@/errors/app-error.js';
+import type { Currency } from '@/types/enums.js';
 
 export const RAZORPAY_API_BASE_URL = 'https://api.razorpay.com/v1';
 export const DEFAULT_RAZORPAY_TIMEOUT_MS = 10_000;

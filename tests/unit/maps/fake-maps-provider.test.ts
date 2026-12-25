@@ -1,11 +1,11 @@
 import { jest } from '@jest/globals';
-import { parseEnv } from '../../../src/config/env.js';
+import { parseEnv } from '@/config/env.js';
 import {
   FakeMapsProvider,
   createMapsProvider,
   getMapsProvider,
   resetMapsProvider,
-} from '../../../src/services/maps/index.js';
+} from '@/services/maps/index.js';
 
 describe('FakeMapsProvider', () => {
   const provider = new FakeMapsProvider();

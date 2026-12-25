@@ -9,7 +9,7 @@ import {
   routeLengthMeters,
   sliceRouteByFraction,
   type LngLat,
-} from '../../src/utils/route-geometry.js';
+} from '@/utils/route-geometry.js';
 
 describe('polyline encode/decode', () => {
   // Official reference example from Google Encoded Polyline Algorithm documentation:

@@ -3,14 +3,14 @@ import {
   NOT_DELETED,
   softDeletePlugin,
   type SoftDeleteStatics,
-} from '../../src/database/plugins/soft-delete.js';
+} from '@/database/plugins/soft-delete.js';
 import {
   createAppendOnlySchema,
   createSchema,
   defineModel,
   geoPointSchema,
   paiseField,
-} from '../../src/database/schema-conventions.js';
+} from '@/database/schema-conventions.js';
 import { useTestDatabase } from '../support/database.js';
 
 interface Account {

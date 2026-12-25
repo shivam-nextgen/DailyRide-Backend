@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import type { Env } from './env.js';
 import { getLogger } from './logger.js';
-import type { ReadinessResult } from '../modules/health/health.routes.js';
+import type { ReadinessResult } from '@/types/health.js';
 
 const READINESS_TIMEOUT_MS = 2000;
 

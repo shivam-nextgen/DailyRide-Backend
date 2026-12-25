@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { getLogger } from '../config/logger.js';
-import { AppError } from '../errors/app-error.js';
-import type { RateLimiter } from '../services/rate-limiter.js';
+import { getLogger } from '@/config/logger.js';
+import { AppError } from '@/errors/app-error.js';
+import type { RateLimiter } from '@/services/rate-limiter.js';
 
 export interface RateLimitOptions {
   windowMs: number;

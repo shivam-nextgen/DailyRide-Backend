@@ -1,14 +1,15 @@
 import { jest } from '@jest/globals';
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { requirePermission } from '../../../src/middlewares/authorize.js';
-import { asId } from '../../../src/types/ids.js';
-import type { SosAlert, SosAlertDocument } from '../../../src/modules/sos/sos.model.js';
+import { requirePermission } from '@/middlewares/authorize.js';
+import { asId } from '@/types/ids.js';
 import {
   createSosService,
+  type SosAlert,
+  type SosAlertDocument,
   type SosAuditWriter,
   type SosStore,
-} from '../../../src/modules/sos/sos.service.js';
+} from '@/modules/sos/index.js';
 
 function cloneAlert(doc: SosAlertDocument): SosAlertDocument {
   return {

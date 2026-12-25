@@ -1,7 +1,7 @@
 import { createServer } from 'node:net';
 import request from 'supertest';
-import { createApp } from '../../src/app.js';
-import { startServer, stopServer } from '../../src/server.js';
+import { createApp } from '@/app.js';
+import { startServer, stopServer } from '@/server.js';
 
 describe('Express app smoke test', () => {
   it('responds to GET /health with the success envelope', async () => {

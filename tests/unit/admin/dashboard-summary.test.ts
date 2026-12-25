@@ -1,25 +1,24 @@
 import { jest } from '@jest/globals';
 import type { NextFunction, Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { requirePermission } from '../../../src/middlewares/authorize.js';
-import { createDefaultAdminOpsService } from '../../../src/modules/admin/admin-ops.routes.js';
+import { requirePermission } from '@/middlewares/authorize.js';
 import {
   AdminModel,
+  createDefaultAdminOpsService,
+  loadAdminAccess,
+  PERMISSIONS,
   RoleModel,
   RolePermissionModel,
-} from '../../../src/modules/admin/admin.model.js';
-import { PERMISSIONS, type Permission } from '../../../src/modules/admin/permissions.js';
-import { loadAdminAccess } from '../../../src/modules/admin/rbac.service.js';
-import { BookingModel } from '../../../src/modules/bookings/booking.model.js';
-import { DocumentTypeModel } from '../../../src/modules/driver/document.model.js';
-import { DriverProfileModel } from '../../../src/modules/driver/driver.model.js';
-import type { ReviewService } from '../../../src/modules/reviews/review.service.js';
-import { RideModel } from '../../../src/modules/rides/ride.model.js';
-import { SosAlertModel } from '../../../src/modules/sos/sos.model.js';
-import { SupportTicketModel } from '../../../src/modules/support/support-ticket.model.js';
-import type { SupportTicketService } from '../../../src/modules/support/support-ticket.service.js';
-import { VehicleModel, VehicleTypeModel } from '../../../src/modules/vehicles/vehicle.model.js';
-import { asId } from '../../../src/types/ids.js';
+  type Permission,
+} from '@/modules/admin/index.js';
+import { BookingModel } from '@/modules/bookings/index.js';
+import { DocumentTypeModel, DriverProfileModel } from '@/modules/driver/index.js';
+import type { ReviewService } from '@/modules/reviews/index.js';
+import { RideModel } from '@/modules/rides/index.js';
+import { SosAlertModel } from '@/modules/sos/index.js';
+import { SupportTicketModel, type SupportTicketService } from '@/modules/support/index.js';
+import { VehicleModel, VehicleTypeModel } from '@/modules/vehicles/index.js';
+import { asId } from '@/types/ids.js';
 
 function mockCount(value: number) {
   return { exec: jest.fn<() => Promise<number>>().mockResolvedValue(value) };
@@ -193,11 +192,13 @@ describe('Admin dashboard summary & parallel RBAC access loading', () => {
     } as never);
     const permsSpy = jest.spyOn(RolePermissionModel, 'find').mockReturnValue({
       select: jest.fn().mockReturnValue({
-        lean: jest.fn<() => Promise<unknown>>().mockImplementation(async () => {
-          permsStarted = true;
-          await Promise.resolve();
-          expect(roleStarted).toBe(true);
-          return [{ permissionKey: 'dashboard.view' }, { permissionKey: 'sos.read' }];
+        limit: jest.fn().mockReturnValue({
+          lean: jest.fn<() => Promise<unknown>>().mockImplementation(async () => {
+            permsStarted = true;
+            await Promise.resolve();
+            expect(roleStarted).toBe(true);
+            return [{ permissionKey: 'dashboard.view' }, { permissionKey: 'sos.read' }];
+          }),
         }),
       }),
     } as never);
@@ -214,7 +215,9 @@ describe('Admin dashboard summary & parallel RBAC access loading', () => {
     } as never);
     jest.spyOn(RolePermissionModel, 'find').mockReturnValue({
       select: jest.fn().mockReturnValue({
-        lean: jest.fn<() => Promise<unknown>>().mockResolvedValue([]),
+        limit: jest.fn().mockReturnValue({
+          lean: jest.fn<() => Promise<unknown>>().mockResolvedValue([]),
+        }),
       }),
     } as never);
     expect(await loadAdminAccess(adminId.toHexString())).toBeNull();

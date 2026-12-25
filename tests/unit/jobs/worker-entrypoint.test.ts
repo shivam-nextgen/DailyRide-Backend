@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { jest } from '@jest/globals';
 import pino from 'pino';
-import { createWorkerManager, QUEUE_NAMES, type WorkerLike } from '../../../src/jobs/index.js';
-import { registerCoreWorkers } from '../../../src/worker.js';
+import { createWorkerManager, QUEUE_NAMES, type WorkerLike } from '@/jobs/index.js';
+import { registerCoreWorkers } from '@/worker.js';
 
 describe('BullMQ worker runtime registration', () => {
   it('registers all 7 core background queue workers cleanly', async () => {

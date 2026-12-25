@@ -1,10 +1,10 @@
 import {
+  OTP_LENGTH,
   generateOtp,
   hashOtp,
   otpMatches,
-  OTP_LENGTH,
   type OtpBinding,
-} from '../../src/modules/auth/otp.js';
+} from '@/modules/auth/index.js';
 
 const SECRET = 's'.repeat(40);
 const binding: OtpBinding = {

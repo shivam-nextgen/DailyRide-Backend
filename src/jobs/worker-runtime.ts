@@ -13,6 +13,7 @@ export const DEFAULT_LOCK_DURATION_MS = 30_000;
 export const DEFAULT_STALLED_INTERVAL_MS = 30_000;
 export const DEFAULT_MAX_STALLED_COUNT = 2;
 
+/** Minimal job state passed to worker failure listeners and processors. */
 export interface JobSnapshot<TData = unknown> {
   id?: string | undefined;
   name: string;
@@ -21,6 +22,7 @@ export interface JobSnapshot<TData = unknown> {
   opts: { attempts?: number | undefined };
 }
 
+/** Structured execution metadata provided to every BullMQ job processor. */
 export interface ProcessorContext {
   jobId: string;
   jobName: string;
@@ -30,6 +32,7 @@ export interface ProcessorContext {
   correlationId?: string | undefined;
 }
 
+/** Minimal BullMQ worker interface enabling Redis-free unit testing. */
 export interface WorkerLike {
   readonly name: string;
   on(event: 'failed', listener: (job: JobSnapshot | undefined, err: Error) => void): unknown;
@@ -37,6 +40,7 @@ export interface WorkerLike {
   close(): Promise<void>;
 }
 
+/** Queue consumer registration entry passed to `WorkerManager.register`. */
 export interface WorkerDefinition<TData = unknown, TResult = unknown> {
   queueName: QueueName;
   concurrency?: number;
@@ -45,8 +49,10 @@ export interface WorkerDefinition<TData = unknown, TResult = unknown> {
   processor: (data: TData, context: ProcessorContext) => Promise<TResult>;
 }
 
+/** Async sink receiving terminal failure summaries for dead-letter persistence. */
 export type DeadLetterSink = (payload: DeadLetterPayload) => Promise<unknown>;
 
+/** Configuration accepted by `createWorkerManager`. */
 export interface WorkerManagerOptions {
   connection: ConnectionOptions;
   logger: Logger;
@@ -76,12 +82,14 @@ export function unrecoverableJobError(message: string): UnrecoverableError {
   return new UnrecoverableError(message);
 }
 
+/** Returns true when `err` marks a permanent BullMQ `UnrecoverableError`. */
 export function isUnrecoverableError(err: unknown): boolean {
   return (
     err instanceof UnrecoverableError || (err instanceof Error && err.name === 'UnrecoverableError')
   );
 }
 
+/** Returns true when a job has exhausted its retry budget or raised an unrecoverable error. */
 export function isTerminalJobFailure(
   attemptsMade: number,
   maxAttempts: number,
@@ -97,6 +105,7 @@ function readCorrelationId(data: unknown): string | undefined {
   return typeof candidate === 'string' && candidate.trim() !== '' ? candidate.trim() : undefined;
 }
 
+/** Registry managing active BullMQ worker instances and graceful draining. */
 export interface WorkerManager {
   readonly prefix: string;
   register<TData, TResult>(definition: WorkerDefinition<TData, TResult>): WorkerLike;

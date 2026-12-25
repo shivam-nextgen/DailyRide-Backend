@@ -1,17 +1,15 @@
 import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { requirePermission } from '../../../src/middlewares/authorize.js';
-import { asId } from '../../../src/types/ids.js';
+import { requirePermission } from '@/middlewares/authorize.js';
+import { asId } from '@/types/ids.js';
 import {
   canTransitionTicketStatus,
+  createSupportTicketService,
   deriveInitialPriority,
   type SupportTicket,
   type SupportTicketDocument,
-} from '../../../src/modules/support/support-ticket.model.js';
-import {
-  createSupportTicketService,
   type SupportTicketStore,
-} from '../../../src/modules/support/support-ticket.service.js';
+} from '@/modules/support/index.js';
 
 function cloneDoc(doc: SupportTicketDocument): SupportTicketDocument {
   return {

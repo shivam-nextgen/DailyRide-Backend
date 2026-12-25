@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import polygonClipping from 'polygon-clipping';
-import { normalizeBoundary, type Position } from '../src/modules/service-areas/boundary.js';
+import { normalizeBoundary, type Position } from '@/modules/service-areas/index.js';
 
 const USAGE = `Usage: service-area:build <input.geojson> <output.geojson> --city IN-GJ-SUR --zone MAIN --name "Surat" [--source "..."] [--notes "..."]
 

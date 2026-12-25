@@ -2,17 +2,15 @@ import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import {
   calculateRemainingEta,
+  createTrackingPersistenceService,
   DEFAULT_CITY_SPEED_MPS,
   estimateEtaBetweenPoints,
   MAX_ETA_SPEED_MPS,
-} from '../../../src/modules/tracking/eta.js';
-import {
-  createTrackingPersistenceService,
   MAX_TRAIL_POINTS,
   RideTrackingPointModel,
   TRACKING_RETENTION_SECONDS,
   type RideTrackingPoint,
-} from '../../../src/modules/tracking/tracking-point.model.js';
+} from '@/modules/tracking/index.js';
 
 describe('tracking retention & sampled persistence (G05)', () => {
   it('enforces 30-day retention constant and append-only RideTrackingPointModel', async () => {
