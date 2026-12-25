@@ -1,7 +1,4 @@
-import {
-  calculateSegmentFareQuote,
-  SEGMENT_PRICING_VERSION,
-} from '../../../src/modules/rides/fare-quote.js';
+import { calculateSegmentFareQuote, SEGMENT_PRICING_VERSION } from '@/modules/rides/index.js';
 import { fixedClock } from '../../../src/utils/date.js';
 
 describe('calculateSegmentFareQuote (table-driven)', () => {

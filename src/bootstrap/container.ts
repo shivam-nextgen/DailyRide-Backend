@@ -14,14 +14,16 @@ import { createAuthService } from '@/modules/auth/auth.service.js';
 import { createLoginService } from '@/modules/auth/login.service.js';
 import { RedisSessionRevocations } from '@/modules/auth/session-revocations.js';
 import { createSessionService } from '@/modules/auth/session.service.js';
-import { createBookingApprovalService } from '@/modules/bookings/booking-approval.service.js';
-import { createBookingCompletionService } from '@/modules/bookings/booking-completion.service.js';
-import { createBookingQuoteService } from '@/modules/bookings/booking-quote.service.js';
-import { createBookingService } from '@/modules/bookings/booking.service.js';
-import { createDriverCancellationService } from '@/modules/bookings/driver-cancellation.service.js';
-import { createPassengerCancellationService } from '@/modules/bookings/passenger-cancellation.service.js';
-import { createPickupVerificationService } from '@/modules/bookings/pickup-verification.service.js';
-import { createCapacityService } from '@/modules/capacity/capacity.service.js';
+import {
+  createBookingApprovalService,
+  createBookingCompletionService,
+  createBookingQuoteService,
+  createBookingService,
+  createDriverCancellationService,
+  createPassengerCancellationService,
+  createPickupVerificationService,
+} from '@/modules/bookings/index.js';
+import { createCapacityService } from '@/modules/capacity/index.js';
 import { getActiveCityConfig } from '@/modules/city-config/city-config.service.js';
 import { createDocumentService } from '@/modules/driver/document.service.js';
 import { createDriverService } from '@/modules/driver/driver.service.js';
@@ -30,15 +32,15 @@ import { createReviewService } from '@/modules/driver/review.service.js';
 import type { RouteRegistryDependencies } from '@/modules/index.js';
 import { RedisMapsCache } from '@/modules/maps/maps-cache.js';
 import { createMapsService } from '@/modules/maps/maps.service.js';
-import { createTopupService } from '@/modules/payments/topup.service.js';
-import { createWebhookService } from '@/modules/payments/webhook.service.js';
-import { createPayoutAccountService } from '@/modules/payouts/payout-account.service.js';
-import { createPayoutService } from '@/modules/payouts/payout.service.js';
+import { createTopupService, createWebhookService } from '@/modules/payments/index.js';
+import { createPayoutAccountService, createPayoutService } from '@/modules/payouts/index.js';
 import { createReviewService as createRideReviewService } from '@/modules/reviews/index.js';
-import { createCandidateSearchService } from '@/modules/rides/candidate-search.service.js';
-import { createRecurringRideService } from '@/modules/rides/recurring-ride.service.js';
-import { createRideService } from '@/modules/rides/ride.service.js';
-import { createRideSearchService } from '@/modules/rides/search-availability.service.js';
+import {
+  createCandidateSearchService,
+  createRecurringRideService,
+  createRideSearchService,
+  createRideService,
+} from '@/modules/rides/index.js';
 import { createServiceAreaEligibilityService } from '@/modules/service-areas/eligibility.service.js';
 import { createSosService } from '@/modules/sos/sos.service.js';
 import { createSupportTicketService } from '@/modules/support/support-ticket.service.js';
@@ -46,8 +48,7 @@ import { createRedisLocationStore } from '@/modules/tracking/location-ingestion.
 import { createTrackingAuthService } from '@/modules/tracking/tracking-auth.service.js';
 import { createProfileService } from '@/modules/users/profile.service.js';
 import { createVehicleService } from '@/modules/vehicles/vehicle.service.js';
-import { createWalletHoldService } from '@/modules/wallet/wallet-hold.service.js';
-import { createWalletService } from '@/modules/wallet/wallet.service.js';
+import { createWalletHoldService, createWalletService } from '@/modules/wallet/index.js';
 import { NoopMalwareScanner } from '@/services/malware-scan.js';
 import {
   RedisCircuitBreaker,

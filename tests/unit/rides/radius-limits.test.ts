@@ -1,8 +1,8 @@
-import { matchPickupDropToRoute } from '../../../src/modules/rides/route-matching.js';
 import {
   createRideBodySchema,
+  matchPickupDropToRoute,
   updateRideBodySchema,
-} from '../../../src/modules/rides/ride.validation.js';
+} from '@/modules/rides/index.js';
 import { cityConfigPatchSchema } from '../../../src/modules/city-config/city-config.validation.js';
 import { fixedClock } from '../../../src/utils/date.js';
 

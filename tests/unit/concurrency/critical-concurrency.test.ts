@@ -4,7 +4,7 @@ import {
   reconcileWalletLedger,
   type WalletBalances,
   type WalletLedgerEntryLike,
-} from '../../../src/modules/wallet/ledger.js';
+} from '@/modules/wallet/index.js';
 import { paise } from '../../../src/utils/money.js';
 
 /**

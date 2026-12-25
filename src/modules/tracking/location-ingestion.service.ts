@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Types } from 'mongoose';
 import { systemClock, type Clock } from '../../utils/date.js';
-import { RideModel } from '../rides/ride.model.js';
+import { RideModel } from '@/modules/rides/index.js';
 
 /** Redis TTL for hot latest driver location (`ride:{rideId}:loc`). */
 export const LOCATION_REDIS_TTL_SECONDS = 120;

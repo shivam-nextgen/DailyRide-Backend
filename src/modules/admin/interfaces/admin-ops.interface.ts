@@ -1,8 +1,8 @@
 import type { Types } from 'mongoose';
 import type { AuditLog } from '@/modules/audit/audit.model.js';
-import type { BookingDocument } from '@/modules/bookings/booking.model.js';
+import type { BookingDocument } from '@/modules/bookings/index.js';
 import type { ReviewDto } from '@/modules/reviews/index.js';
-import type { RideDocument } from '@/modules/rides/ride.model.js';
+import type { RideDocument } from '@/modules/rides/index.js';
 import type { SupportTicketDto } from '@/modules/support/support-ticket.service.js';
 import type { BookingStatus, RideStatus } from '@/types/enums.js';
 import type { Permission } from '@/types/permissions.js';

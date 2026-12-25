@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { BookingModel } from '@/modules/bookings/booking.model.js';
+import { BookingModel } from '@/modules/bookings/index.js';
 import { UserModel } from '@/modules/users/user.model.js';
 import { isObjectIdString } from '@/types/ids.js';
 import { computeNextRatingAverage } from '../helpers/review-moderation.helper.js';

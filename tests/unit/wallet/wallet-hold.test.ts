@@ -1,22 +1,16 @@
 import { Types, type ClientSession } from 'mongoose';
 import { AppError } from '../../../src/errors/app-error.js';
-import { computeLedgerDelta } from '../../../src/modules/wallet/ledger.js';
 import {
-  WalletHoldModel,
-  type WalletHoldDocument,
-} from '../../../src/modules/wallet/wallet-hold.model.js';
-import {
+  computeLedgerDelta,
   createWalletHoldService,
-  type WalletHoldStore,
-} from '../../../src/modules/wallet/wallet-hold.service.js';
-import type {
-  WalletDocument,
-  WalletTransactionDocument,
-} from '../../../src/modules/wallet/wallet.model.js';
-import {
   createWalletService,
+  WalletHoldModel,
+  type WalletDocument,
+  type WalletHoldDocument,
+  type WalletHoldStore,
   type WalletLedgerStore,
-} from '../../../src/modules/wallet/wallet.service.js';
+  type WalletTransactionDocument,
+} from '@/modules/wallet/index.js';
 import { paise } from '../../../src/utils/money.js';
 
 interface CombinedState {

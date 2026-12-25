@@ -2,8 +2,13 @@ import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import type { CityConfigDto } from '../../../src/modules/city-config/city-config.service.js';
 import type { DriverService } from '../../../src/modules/driver/driver.service.js';
-import { RideModel, type Ride, type RideDocument } from '../../../src/modules/rides/ride.model.js';
-import { createRideService, type RideStore } from '../../../src/modules/rides/ride.service.js';
+import {
+  createRideService,
+  RideModel,
+  type Ride,
+  type RideDocument,
+  type RideStore,
+} from '@/modules/rides/index.js';
 import type { ServiceAreaEligibilityService } from '../../../src/modules/service-areas/eligibility.service.js';
 import type { VehicleService } from '../../../src/modules/vehicles/vehicle.service.js';
 import type { MapsProvider } from '../../../src/services/maps/maps-provider.js';

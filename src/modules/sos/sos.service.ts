@@ -4,7 +4,7 @@ import { AppError } from '../../errors/app-error.js';
 import type { UserRole } from '../../types/enums.js';
 import type { Actor } from '../audit/actor.js';
 import { recordAudit } from '../audit/audit.service.js';
-import { BookingModel } from '../bookings/booking.model.js';
+import { BookingModel } from '@/modules/bookings/index.js';
 import {
   canTransitionSosStatus,
   SosAlertModel,

@@ -1,19 +1,17 @@
 import { jest } from '@jest/globals';
 import { Types, type ClientSession } from 'mongoose';
-import type { PaymentDocument } from '../../../src/modules/payments/payment.model.js';
 import {
   createTopupService,
+  type PaymentDocument,
   type PaymentStore,
-} from '../../../src/modules/payments/topup.service.js';
-import { computeLedgerDelta } from '../../../src/modules/wallet/ledger.js';
-import type {
-  WalletDocument,
-  WalletTransactionDocument,
-} from '../../../src/modules/wallet/wallet.model.js';
+} from '@/modules/payments/index.js';
 import {
+  computeLedgerDelta,
   createWalletService,
+  type WalletDocument,
   type WalletLedgerStore,
-} from '../../../src/modules/wallet/wallet.service.js';
+  type WalletTransactionDocument,
+} from '@/modules/wallet/index.js';
 import {
   computeCheckoutSignature,
   FAKE_RAZORPAY_KEY_SECRET,

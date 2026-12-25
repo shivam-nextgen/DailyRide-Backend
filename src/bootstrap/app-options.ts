@@ -4,24 +4,27 @@ import type { AdminConfigService, AdminOpsService } from '@/modules/admin/index.
 import type { AuthService } from '@/modules/auth/auth.service.js';
 import type { LoginService } from '@/modules/auth/login.service.js';
 import type { SessionRevocations } from '@/modules/auth/session-revocations.js';
-import type { BookingApprovalService } from '@/modules/bookings/booking-approval.service.js';
-import type { BookingCompletionService } from '@/modules/bookings/booking-completion.service.js';
-import type { BookingQuoteService } from '@/modules/bookings/booking-quote.service.js';
-import type { BookingService } from '@/modules/bookings/booking.service.js';
-import type { DriverCancellationService } from '@/modules/bookings/driver-cancellation.service.js';
-import type { PassengerCancellationService } from '@/modules/bookings/passenger-cancellation.service.js';
-import type { PickupVerificationService } from '@/modules/bookings/pickup-verification.service.js';
+import type {
+  BookingApprovalService,
+  BookingCompletionService,
+  BookingQuoteService,
+  BookingService,
+  DriverCancellationService,
+  PassengerCancellationService,
+  PickupVerificationService,
+} from '@/modules/bookings/index.js';
 import type { DocumentService } from '@/modules/driver/document.service.js';
 import type { DriverService } from '@/modules/driver/driver.service.js';
 import type { MapsCache } from '@/modules/maps/maps-cache.js';
 import type { MapsService } from '@/modules/maps/maps.service.js';
-import type { TopupService } from '@/modules/payments/topup.service.js';
-import type { WebhookService } from '@/modules/payments/webhook.service.js';
-import type { PayoutService } from '@/modules/payouts/payout.service.js';
+import type { TopupService, WebhookService } from '@/modules/payments/index.js';
+import type { PayoutService } from '@/modules/payouts/index.js';
 import type { ReviewService as RideReviewService } from '@/modules/reviews/index.js';
-import type { RecurringRideService } from '@/modules/rides/recurring-ride.service.js';
-import type { RideService } from '@/modules/rides/ride.service.js';
-import type { RideSearchService } from '@/modules/rides/search-availability.service.js';
+import type {
+  RecurringRideService,
+  RideSearchService,
+  RideService,
+} from '@/modules/rides/index.js';
 import type { SosService } from '@/modules/sos/sos.service.js';
 import type { SupportTicketService } from '@/modules/support/support-ticket.service.js';
 import type { TrackingAuthService } from '@/modules/tracking/tracking-auth.service.js';

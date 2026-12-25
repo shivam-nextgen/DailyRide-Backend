@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import type { DocumentStatus, KycStatus, VehicleStatus } from '../../types/enums.js';
-import type { PayoutAccountService } from '../payouts/payout-account.service.js';
+import type { PayoutAccountService } from '@/modules/payouts/index.js';
 import { getUserProfileSummary } from '../users/user.service.js';
 import { VehicleModel, type VehicleDocument } from '../vehicles/vehicle.model.js';
 import {
@@ -65,8 +65,9 @@ export function createOnboardingSummaryService(deps: {
       const [user, driverProfile, docTypes, uploadedDocs, vehicles, payoutAccount] =
         await Promise.all([
           getUserProfileSummary(userId),
-          DriverProfileModel.findOne({ userId: ownerId })
-            .lean() as unknown as Promise<DriverProfileDocument | null>,
+          DriverProfileModel.findOne({
+            userId: ownerId,
+          }).lean() as unknown as Promise<DriverProfileDocument | null>,
           DocumentTypeModel.find({ isActive: true })
             .sort({ appliesTo: 1, sortOrder: 1, code: 1 })
             .lean() as unknown as Promise<DocumentTypeDocument[]>,
@@ -83,9 +84,7 @@ export function createOnboardingSummaryService(deps: {
       const vehicleDocTypes = docTypes.filter((t) => t.appliesTo === 'vehicle');
 
       const latestDriverDocStatus = (typeId: Types.ObjectId): DocumentStatus | 'not_uploaded' => {
-        const match = uploadedDocs.find(
-          (d) => !d.vehicleId && d.documentTypeId.equals(typeId),
-        );
+        const match = uploadedDocs.find((d) => !d.vehicleId && d.documentTypeId.equals(typeId));
         return match?.status ?? 'not_uploaded';
       };
 
@@ -143,8 +142,7 @@ export function createOnboardingSummaryService(deps: {
       );
 
       const personalInfoDone = Boolean(user?.name && user.dob);
-      const selfieDone =
-        driverSelfieStatus === 'pending' || driverSelfieStatus === 'approved';
+      const selfieDone = driverSelfieStatus === 'pending' || driverSelfieStatus === 'approved';
       const payoutDone = payoutAccount !== null;
 
       const steps = {

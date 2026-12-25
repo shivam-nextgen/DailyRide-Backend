@@ -3,9 +3,9 @@ import {
   calculateFinalFareSnapshot,
   createBookingCompletionService,
   type BookingCompletionStore,
-} from '../../../src/modules/bookings/booking-completion.service.js';
-import type { BookingDocument } from '../../../src/modules/bookings/booking.model.js';
-import type { OutboxEventDocument } from '../../../src/modules/payments/outbox-event.model.js';
+  type BookingDocument,
+} from '@/modules/bookings/index.js';
+import type { OutboxEventDocument } from '@/modules/payments/index.js';
 
 const fixedNow = new Date('2026-06-01T10:30:00.000Z');
 const fixedClock = { now: () => fixedNow };

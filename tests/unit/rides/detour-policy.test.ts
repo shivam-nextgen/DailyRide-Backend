@@ -4,7 +4,7 @@ import {
   evaluateRoadDetour,
   evaluateStraightLineDetour,
   validateDriverDetourLimit,
-} from '../../../src/modules/rides/detour-policy.js';
+} from '@/modules/rides/index.js';
 import type { MapsProvider } from '../../../src/services/maps/maps-provider.js';
 import { buildRouteIndex, type LngLat } from '../../../src/utils/route-geometry.js';
 

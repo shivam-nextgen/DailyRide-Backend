@@ -1,9 +1,9 @@
 import type { Types } from 'mongoose';
 import { AuditLogModel, type AuditLog } from '@/modules/audit/audit.model.js';
-import { BookingModel, type BookingDocument } from '@/modules/bookings/booking.model.js';
+import { BookingModel, type BookingDocument } from '@/modules/bookings/index.js';
 import { DocumentTypeModel } from '@/modules/driver/document.model.js';
 import { DriverProfileModel } from '@/modules/driver/driver.model.js';
-import { RideModel, type RideDocument } from '@/modules/rides/ride.model.js';
+import { RideModel, type RideDocument } from '@/modules/rides/index.js';
 import { SosAlertModel } from '@/modules/sos/sos.model.js';
 import { SupportTicketModel } from '@/modules/support/support-ticket.model.js';
 import { VehicleModel, VehicleTypeModel } from '@/modules/vehicles/vehicle.model.js';

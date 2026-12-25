@@ -1,15 +1,13 @@
 import { jest } from '@jest/globals';
 import { Types, type ClientSession } from 'mongoose';
 import {
-  createBookingApprovalService,
-  type BookingApprovalStore,
-} from '../../../src/modules/bookings/booking-approval.service.js';
-import {
   canTransitionBookingStatus,
+  createBookingApprovalService,
   isTerminalBookingStatus,
-} from '../../../src/modules/bookings/booking-status.js';
-import type { BookingDocument } from '../../../src/modules/bookings/booking.model.js';
-import type { OutboxEventDocument } from '../../../src/modules/payments/outbox-event.model.js';
+  type BookingApprovalStore,
+  type BookingDocument,
+} from '@/modules/bookings/index.js';
+import type { OutboxEventDocument } from '@/modules/payments/index.js';
 
 interface State {
   bookings: BookingDocument[];

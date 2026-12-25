@@ -22,7 +22,7 @@ import {
 import { inertReviewsDependencies, submitReviewBodySchema } from '@/modules/reviews/index.js';
 import { createTicketBodySchema } from '../../src/modules/support/support.validation.js';
 import { triggerSosBodySchema } from '../../src/modules/sos/sos.validation.js';
-import { requestPayoutBodySchema } from '../../src/modules/payouts/payouts.validation.js';
+import { requestPayoutBodySchema, inertPayoutsDependencies } from '@/modules/payouts/index.js';
 import { listRoutes } from '../../src/modules/route-inventory.js';
 import { createRouteRegistry } from '../../src/modules/index.js';
 import { inertAuthDependencies } from '../../src/modules/auth/auth.routes.js';
@@ -34,11 +34,10 @@ import {
 import { inertDriverReviewDependencies } from '../../src/modules/driver/review.routes.js';
 import { inertDriverDocumentsDependencies } from '../../src/modules/driver/document.routes.js';
 import { inertDriverDependencies } from '../../src/modules/driver/driver.routes.js';
-import { inertBookingsDependencies } from '../../src/modules/bookings/bookings.routes.js';
+import { inertBookingsDependencies } from '@/modules/bookings/index.js';
 import { inertMapsDependencies } from '../../src/modules/maps/maps.routes.js';
-import { inertPaymentsDependencies } from '../../src/modules/payments/payments.routes.js';
-import { inertPayoutsDependencies } from '../../src/modules/payouts/payouts.routes.js';
-import { inertRideDependencies } from '../../src/modules/rides/ride.routes.js';
+import { inertPaymentsDependencies } from '@/modules/payments/index.js';
+import { inertRideDependencies } from '@/modules/rides/index.js';
 import { inertSosDependencies } from '../../src/modules/sos/sos.routes.js';
 import { inertSupportDependencies } from '../../src/modules/support/support.routes.js';
 import { inertVehicleDependencies } from '../../src/modules/vehicles/vehicle.routes.js';

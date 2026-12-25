@@ -3,12 +3,12 @@ import { Types } from 'mongoose';
 import { AppError } from '../../../src/errors/app-error.js';
 import type { CityConfigDto } from '../../../src/modules/city-config/city-config.service.js';
 import type { DriverService } from '../../../src/modules/driver/driver.service.js';
-import type { RecurringRideDocument } from '../../../src/modules/rides/recurring-ride.model.js';
 import {
+  createRecurringRideBodySchema,
   createRecurringRideService,
+  type RecurringRideDocument,
   type RecurringRideStore,
-} from '../../../src/modules/rides/recurring-ride.service.js';
-import { createRecurringRideBodySchema } from '../../../src/modules/rides/recurring-ride.validation.js';
+} from '@/modules/rides/index.js';
 import type { ServiceAreaEligibilityService } from '../../../src/modules/service-areas/eligibility.service.js';
 import type { VehicleService } from '../../../src/modules/vehicles/vehicle.service.js';
 import type { MapsProvider } from '../../../src/services/maps/maps-provider.js';

@@ -3,7 +3,7 @@ import {
   reconcileWalletLedger,
   type WalletBalances,
   type WalletLedgerEntryLike,
-} from '../wallet/ledger.js';
+} from '@/modules/wallet/index.js';
 
 export type ReconciliationDomain =
   'wallet_ledger' | 'wallet_holds' | 'segment_capacity' | 'payments' | 'payouts';

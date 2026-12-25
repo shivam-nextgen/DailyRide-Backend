@@ -2,7 +2,7 @@ import {
   createRideBodySchema,
   listDriverRidesQuerySchema,
   rideParamsSchema,
-} from '../../../src/modules/rides/ride.validation.js';
+} from '@/modules/rides/index.js';
 import { fixedClock } from '../../../src/utils/date.js';
 
 describe('createRideBodySchema', () => {

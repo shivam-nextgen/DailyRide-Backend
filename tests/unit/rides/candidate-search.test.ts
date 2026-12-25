@@ -6,8 +6,8 @@ import {
   createCandidateSearchService,
   MAX_CANDIDATE_RESULTS,
   type CandidateStore,
-} from '../../../src/modules/rides/candidate-search.service.js';
-import type { RideDocument } from '../../../src/modules/rides/ride.model.js';
+  type RideDocument,
+} from '@/modules/rides/index.js';
 import type { ServiceAreaEligibilityService } from '../../../src/modules/service-areas/eligibility.service.js';
 import { fixedClock } from '../../../src/utils/date.js';
 

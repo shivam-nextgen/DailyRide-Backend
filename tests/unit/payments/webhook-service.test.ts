@@ -1,25 +1,21 @@
 import { createHmac } from 'node:crypto';
 import { Types, type ClientSession } from 'mongoose';
-import type { OutboxEventDocument } from '../../../src/modules/payments/outbox-event.model.js';
-import type { PaymentDocument } from '../../../src/modules/payments/payment.model.js';
 import {
   createTopupService,
-  type PaymentStore,
-} from '../../../src/modules/payments/topup.service.js';
-import type { WebhookEventDocument } from '../../../src/modules/payments/webhook-event.model.js';
-import {
   createWebhookService,
+  type OutboxEventDocument,
+  type PaymentDocument,
+  type PaymentStore,
+  type WebhookEventDocument,
   type WebhookStore,
-} from '../../../src/modules/payments/webhook.service.js';
-import { computeLedgerDelta } from '../../../src/modules/wallet/ledger.js';
-import type {
-  WalletDocument,
-  WalletTransactionDocument,
-} from '../../../src/modules/wallet/wallet.model.js';
+} from '@/modules/payments/index.js';
 import {
+  computeLedgerDelta,
   createWalletService,
+  type WalletDocument,
   type WalletLedgerStore,
-} from '../../../src/modules/wallet/wallet.service.js';
+  type WalletTransactionDocument,
+} from '@/modules/wallet/index.js';
 import {
   computeCheckoutSignature,
   FAKE_RAZORPAY_KEY_SECRET,

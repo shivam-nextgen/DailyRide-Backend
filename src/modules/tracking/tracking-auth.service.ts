@@ -2,8 +2,8 @@ import { Types } from 'mongoose';
 import { AppError } from '../../errors/app-error.js';
 import type { BookingStatus, RideStatus } from '../../types/enums.js';
 import { systemClock, type Clock } from '../../utils/date.js';
-import { BookingModel, type BookingDocument } from '../bookings/booking.model.js';
-import { RideModel } from '../rides/ride.model.js';
+import { BookingModel, type BookingDocument } from '@/modules/bookings/index.js';
+import { RideModel } from '@/modules/rides/index.js';
 import type { LocationHotStore } from './location-ingestion.service.js';
 
 export const TRACKABLE_BOOKING_STATUSES: readonly BookingStatus[] = ['confirmed', 'picked_up'];

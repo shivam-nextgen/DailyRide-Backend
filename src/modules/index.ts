@@ -18,20 +18,14 @@ import {
 } from './driver/document.routes.js';
 import { createDriverRouter, type DriverRouterDependencies } from './driver/driver.routes.js';
 import { createHealthRouter, type ReadinessCheck } from './health/health.routes.js';
-import {
-  createBookingsRouter,
-  type BookingsRouterDependencies,
-} from './bookings/bookings.routes.js';
+import { createBookingsRouter, type BookingsRouterDependencies } from '@/modules/bookings/index.js';
 import { createMapsRouter, type MapsRouterDependencies } from './maps/maps.routes.js';
-import {
-  createPaymentsRouter,
-  type PaymentsRouterDependencies,
-} from './payments/payments.routes.js';
-import { createPayoutsRouter, type PayoutsRouterDependencies } from './payouts/payouts.routes.js';
+import { createPaymentsRouter, type PaymentsRouterDependencies } from '@/modules/payments/index.js';
+import { createPayoutsRouter, type PayoutsRouterDependencies } from '@/modules/payouts/index.js';
 import { createReviewsRouter, type ReviewsRouterDependencies } from '@/modules/reviews/index.js';
 import { createSupportRouter, type SupportRouterDependencies } from './support/support.routes.js';
 import { createSosRouter, type SosRouterDependencies } from './sos/sos.routes.js';
-import { createRideRouter, type RideRouterDependencies } from './rides/ride.routes.js';
+import { createRideRouter, type RideRouterDependencies } from '@/modules/rides/index.js';
 import { createUsersRouter, type UsersRouterDependencies } from './users/users.routes.js';
 import { createVehicleRouter, type VehicleRouterDependencies } from './vehicles/vehicle.routes.js';
 

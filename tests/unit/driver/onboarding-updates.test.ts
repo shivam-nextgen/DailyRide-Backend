@@ -5,13 +5,11 @@ import { AuditLogModel } from '../../../src/modules/audit/audit.model.js';
 import { DEFAULT_DRIVER_DOCUMENT_TYPES } from '../../../src/modules/driver/document.seed.js';
 import { uploadDocumentFieldsSchema } from '../../../src/modules/driver/document.validation.js';
 import {
-  DriverPayoutAccountModel,
-  type DriverPayoutAccountDocument,
-} from '../../../src/modules/payouts/payout-account.model.js';
-import {
   createPayoutAccountService,
+  DriverPayoutAccountModel,
   upsertPayoutAccountSchema,
-} from '../../../src/modules/payouts/payout-account.service.js';
+  type DriverPayoutAccountDocument,
+} from '@/modules/payouts/index.js';
 import { updateProfileFieldsSchema } from '../../../src/modules/users/users.validation.js';
 import { createVehicleBodySchema } from '../../../src/modules/vehicles/vehicle.validation.js';
 import { fixedClock } from '../../../src/utils/date.js';

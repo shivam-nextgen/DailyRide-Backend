@@ -1,8 +1,7 @@
 import type { Logger } from 'pino';
 import { QUEUE_NAMES, unrecoverableJobError, type WorkerManager } from '@/jobs/index.js';
-import { createBookingApprovalService } from '@/modules/bookings/booking-approval.service.js';
-import { createSettlementService } from '@/modules/bookings/settlement.service.js';
-import { createCapacityService } from '@/modules/capacity/capacity.service.js';
+import { createBookingApprovalService, createSettlementService } from '@/modules/bookings/index.js';
+import { createCapacityService } from '@/modules/capacity/index.js';
 import { DocumentTypeModel, DriverDocumentModel } from '@/modules/driver/document.model.js';
 import {
   createFakeEmailProvider,
@@ -12,9 +11,8 @@ import {
   NotificationPreferenceModel,
   type DispatchNotificationInput,
 } from '@/modules/notifications/index.js';
-import { OutboxEventModel } from '@/modules/payments/outbox-event.model.js';
-import { createWalletHoldService } from '@/modules/wallet/wallet-hold.service.js';
-import { createWalletService } from '@/modules/wallet/wallet.service.js';
+import { OutboxEventModel } from '@/modules/payments/index.js';
+import { createWalletHoldService, createWalletService } from '@/modules/wallet/index.js';
 import { evaluateOcrResult, MockOcrProvider, type OcrDocumentKind } from '@/services/ocr/index.js';
 
 const OUTBOX_BATCH_SIZE = 100;

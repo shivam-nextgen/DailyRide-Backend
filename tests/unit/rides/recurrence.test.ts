@@ -5,7 +5,7 @@ import {
   generateRecurringOccurrences,
   resolveLocalDateTimeToUtc,
   toLocalDateString,
-} from '../../../src/modules/rides/recurrence.js';
+} from '@/modules/rides/index.js';
 
 describe('timezone and DST recurrence helpers', () => {
   it('converts Asia/Kolkata (IST, UTC+05:30) wall-clock time accurately', () => {

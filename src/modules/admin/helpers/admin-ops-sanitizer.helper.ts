@@ -1,8 +1,8 @@
 import type { Types } from 'mongoose';
 import type { AuditLog } from '@/modules/audit/audit.model.js';
 import { redactForAudit } from '@/modules/audit/audit.service.js';
-import type { BookingDocument } from '@/modules/bookings/booking.model.js';
-import type { RideDocument } from '@/modules/rides/ride.model.js';
+import type { BookingDocument } from '@/modules/bookings/index.js';
+import type { RideDocument } from '@/modules/rides/index.js';
 import type {
   AdminAuditLogDto,
   AdminBookingDto,

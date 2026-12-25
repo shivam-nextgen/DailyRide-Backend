@@ -1,13 +1,13 @@
 import { Types, type ClientSession } from 'mongoose';
-import type { BookingDocument } from '../../../src/modules/bookings/booking.model.js';
 import {
   createPickupVerificationService,
   hashPickupOtp,
   PICKUP_OTP_MAX_ATTEMPTS,
   verifyPickupOtpHash,
+  type BookingDocument,
   type PickupVerificationStore,
-} from '../../../src/modules/bookings/pickup-verification.service.js';
-import type { OutboxEventDocument } from '../../../src/modules/payments/outbox-event.model.js';
+} from '@/modules/bookings/index.js';
+import type { OutboxEventDocument } from '@/modules/payments/index.js';
 
 const SECRET = 'test-pickup-otp-secret-value-at-least-32-chars';
 

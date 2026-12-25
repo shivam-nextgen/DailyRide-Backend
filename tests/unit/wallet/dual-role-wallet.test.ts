@@ -1,13 +1,11 @@
 import { Types } from 'mongoose';
 import type { ClientSession } from 'mongoose';
-import type {
-  WalletDocument,
-  WalletTransactionDocument,
-} from '../../../src/modules/wallet/wallet.model.js';
 import {
   createWalletService,
+  type WalletDocument,
   type WalletLedgerStore,
-} from '../../../src/modules/wallet/wallet.service.js';
+  type WalletTransactionDocument,
+} from '@/modules/wallet/index.js';
 
 describe('D4: separate passenger & driver wallets per single account (Wallet A)', () => {
   it('keeps passenger spending wallet and driver earnings wallet completely isolated for the same userId', async () => {
