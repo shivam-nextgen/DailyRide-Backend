@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
-import type { CityConfigDto } from '@/modules/city-config/city-config.service.js';
+import type { CityConfigDto } from '@/modules/city-config/index.js';
 import type { DriverService } from '@/modules/driver/index.js';
-import type { ServiceAreaEligibilityService } from '@/modules/service-areas/eligibility.service.js';
+import type { ServiceAreaEligibilityService } from '@/modules/service-areas/index.js';
 import type { VehicleService } from '@/modules/vehicles/index.js';
 import type { CapacityService } from '@/modules/capacity/index.js';
 import type { MapsProvider } from '@/services/maps/maps-provider.js';

@@ -1,14 +1,9 @@
-import {
-  createCity,
-  listCities,
-  setCityStatus,
-  updateCity,
-} from '@/modules/catalog/catalog.service.js';
+import { createCity, listCities, setCityStatus, updateCity } from '@/modules/catalog/index.js';
 import {
   createInitialCityConfig,
   getActiveCityConfig,
   publishCityConfig,
-} from '@/modules/city-config/city-config.service.js';
+} from '@/modules/city-config/index.js';
 import {
   createDocumentType,
   listAdminDocumentTypes,
@@ -19,7 +14,7 @@ import {
   createServiceAreaDraft,
   listServiceAreas,
   retireServiceArea,
-} from '@/modules/service-areas/service-area.service.js';
+} from '@/modules/service-areas/index.js';
 import {
   createVehicleType,
   listAdminVehicleTypes,

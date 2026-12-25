@@ -37,7 +37,7 @@ import {
   inertDriverReviewDependencies,
 } from '@/modules/driver/index.js';
 import { inertBookingsDependencies } from '@/modules/bookings/index.js';
-import { inertMapsDependencies } from '../../src/modules/maps/maps.routes.js';
+import { inertMapsDependencies } from '@/modules/maps/index.js';
 import { inertPaymentsDependencies } from '@/modules/payments/index.js';
 import { inertRideDependencies } from '@/modules/rides/index.js';
 import { inertSosDependencies } from '../../src/modules/sos/sos.routes.js';

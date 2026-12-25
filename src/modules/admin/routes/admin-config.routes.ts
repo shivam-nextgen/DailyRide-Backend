@@ -6,14 +6,14 @@ import {
   createCitySchema,
   listCitiesQuerySchema,
   updateCitySchema,
-} from '@/modules/catalog/catalog.validation.js';
-import { publishCityConfigSchema } from '@/modules/city-config/city-config.validation.js';
+} from '@/modules/catalog/index.js';
+import { publishCityConfigSchema } from '@/modules/city-config/index.js';
 import {
   createDocumentTypeSchema,
   listAdminDocumentTypesQuerySchema,
   updateDocumentTypeSchema,
 } from '@/modules/driver/index.js';
-import { listServiceAreasSchema } from '@/modules/service-areas/service-area.validation.js';
+import { listServiceAreasSchema } from '@/modules/service-areas/index.js';
 import {
   createVehicleTypeSchema,
   updateVehicleTypeConfigSchema,

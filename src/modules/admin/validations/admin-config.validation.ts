@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { cityConfigPatchSchema } from '@/modules/city-config/city-config.validation.js';
-import { createServiceAreaSchema } from '@/modules/service-areas/service-area.validation.js';
+import { cityConfigPatchSchema } from '@/modules/city-config/index.js';
+import { createServiceAreaSchema } from '@/modules/service-areas/index.js';
 import { ActivationStatus } from '@/types/enums.js';
 import { idSchema } from '@/types/ids.js';
 import { bookingSettingsPatchSchema } from './booking-settings.validation.js';

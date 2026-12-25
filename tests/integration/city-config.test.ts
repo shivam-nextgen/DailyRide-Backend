@@ -4,11 +4,10 @@ import mongoose from 'mongoose';
 import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
 import { runWithActor, type Actor } from '../../src/modules/audit/actor.js';
 import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import { seedCatalog } from '../../src/modules/catalog/catalog.seed.js';
-import * as catalog from '../../src/modules/catalog/catalog.service.js';
-import { CityConfigModel } from '../../src/modules/city-config/city-config.model.js';
-import { seedCityConfigs } from '../../src/modules/city-config/city-config.seed.js';
-import * as configs from '../../src/modules/city-config/city-config.service.js';
+import * as catalog from '@/modules/catalog/index.js';
+import { seedCatalog } from '@/modules/catalog/index.js';
+import * as configs from '@/modules/city-config/index.js';
+import { CityConfigModel, seedCityConfigs } from '@/modules/city-config/index.js';
 import { applyBasisPoints, paise } from '../../src/utils/money.js';
 import { assertSafeTestDatabase, useTestDatabase } from '../support/database.js';
 

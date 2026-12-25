@@ -4,12 +4,12 @@ import type {
   CreateCityInput,
   listCitiesQuerySchema,
   UpdateCityInput,
-} from '@/modules/catalog/catalog.validation.js';
+} from '@/modules/catalog/index.js';
 import type { CreateDocumentTypeInput, UpdateDocumentTypeInput } from '@/modules/driver/index.js';
 import type {
   CreateServiceAreaInput,
   listServiceAreasSchema,
-} from '@/modules/service-areas/service-area.validation.js';
+} from '@/modules/service-areas/index.js';
 import type {
   CreateVehicleTypeInput,
   UpdateVehicleTypeConfigInput,

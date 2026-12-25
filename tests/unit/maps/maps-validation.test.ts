@@ -3,7 +3,7 @@ import {
   placeDetailsQuerySchema,
   placeIdParamsSchema,
   reverseGeocodeQuerySchema,
-} from '../../../src/modules/maps/maps.validation.js';
+} from '@/modules/maps/index.js';
 
 describe('autocompleteQuerySchema', () => {
   it('cleans query text, coerces numbers and applies defaults', () => {

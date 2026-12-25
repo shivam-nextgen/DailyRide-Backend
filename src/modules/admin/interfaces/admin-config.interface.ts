@@ -1,12 +1,12 @@
 import type { z } from 'zod';
 import type { ActivationStatus, VehicleTypeCode } from '@/types/enums.js';
-import type { CityDto } from '@/modules/catalog/catalog.service.js';
 import type {
+  CityDto,
   CreateCityInput,
   listCitiesQuerySchema,
   UpdateCityInput,
-} from '@/modules/catalog/catalog.validation.js';
-import type { CityConfigDto } from '@/modules/city-config/city-config.service.js';
+} from '@/modules/catalog/index.js';
+import type { CityConfigDto } from '@/modules/city-config/index.js';
 import type {
   AdminDocumentTypeDto,
   CreateDocumentTypeInput,
@@ -14,13 +14,11 @@ import type {
   UpdateDocumentTypeInput,
 } from '@/modules/driver/index.js';
 import type {
-  ServiceAreaDetail,
-  ServiceAreaSummary,
-} from '@/modules/service-areas/service-area.service.js';
-import type {
   CreateServiceAreaInput,
   listServiceAreasSchema,
-} from '@/modules/service-areas/service-area.validation.js';
+  ServiceAreaDetail,
+  ServiceAreaSummary,
+} from '@/modules/service-areas/index.js';
 import type {
   AdminVehicleTypeDto,
   CreateVehicleTypeInput,

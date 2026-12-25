@@ -8,7 +8,7 @@ import {
   applyPatch,
   cityConfigPatchSchema,
   cityConfigValuesSchema,
-} from '../../../src/modules/city-config/city-config.validation.js';
+} from '@/modules/city-config/index.js';
 import { DocumentTypeModel } from '@/modules/driver/index.js';
 import {
   DEFAULT_VEHICLE_TYPES,

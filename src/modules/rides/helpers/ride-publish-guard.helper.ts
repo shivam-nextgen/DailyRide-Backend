@@ -1,10 +1,10 @@
 import { AppError } from '@/errors/app-error.js';
-import type { CityConfigDto } from '@/modules/city-config/city-config.service.js';
+import type { CityConfigDto } from '@/modules/city-config/index.js';
 import type { DriverService } from '@/modules/driver/index.js';
 import type {
   ServiceAreaEligibilityService,
   TripEligibilityResult,
-} from '@/modules/service-areas/eligibility.service.js';
+} from '@/modules/service-areas/index.js';
 import { BIKE_PASSENGER_SEATS, type VehicleService } from '@/modules/vehicles/index.js';
 import type { ComputedRoute, MapsProvider } from '@/services/maps/maps-provider.js';
 import type { VehicleTypeCode } from '@/types/enums.js';

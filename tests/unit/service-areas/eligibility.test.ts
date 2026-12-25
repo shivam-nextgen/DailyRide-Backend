@@ -2,8 +2,8 @@ import { jest } from '@jest/globals';
 import {
   createServiceAreaEligibilityService,
   sampleInteriorFractions,
-} from '../../../src/modules/service-areas/eligibility.service.js';
-import type { ServiceAreaSummary } from '../../../src/modules/service-areas/service-area.service.js';
+  type ServiceAreaSummary,
+} from '@/modules/service-areas/index.js';
 import type { LngLat } from '../../../src/utils/route-geometry.js';
 
 const SURAT_CITY_ID = '507f1f77bcf86cd799439011';

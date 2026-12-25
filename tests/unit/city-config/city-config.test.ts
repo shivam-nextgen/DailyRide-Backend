@@ -4,18 +4,18 @@ import {
   DEFAULT_COMMISSION_PERCENT,
   DEFAULT_MIN_FARE_PAISE,
   defaultCityConfigValues,
-} from '../../../src/modules/city-config/city-config.defaults.js';
-import { diffValues } from '../../../src/modules/city-config/city-config.service.js';
+} from '../../../src/modules/city-config/helpers/city-config-defaults.helper.js';
 import {
   applyPatch,
   cityConfigPatchSchema,
   cityConfigValuesSchema,
+  CityConfigModel,
+  diffValues,
   isTimeZone,
   MAX_COMMISSION_PERCENT,
   publishCityConfigSchema,
   type CityConfigValues,
-} from '../../../src/modules/city-config/city-config.validation.js';
-import { CityConfigModel } from '../../../src/modules/city-config/city-config.model.js';
+} from '@/modules/city-config/index.js';
 
 const valid = (): CityConfigValues => defaultCityConfigValues('IN');
 const withChange = (change: object): unknown => ({ ...valid(), ...change });
@@ -139,9 +139,7 @@ describe('validation of a full configuration', () => {
 
   it('requires at least one valid uppercase vehicle type code', () => {
     expect(accepts(withChange({ vehicles: {} }))).toBe(false);
-    expect(
-      accepts(withChange({ vehicles: { 'bad-code': valid().vehicles['CAR'] } })),
-    ).toBe(false);
+    expect(accepts(withChange({ vehicles: { 'bad-code': valid().vehicles['CAR'] } }))).toBe(false);
     expect(
       accepts(withChange({ vehicles: { ...valid().vehicles, AUTO: valid().vehicles['CAR'] } })),
     ).toBe(true);
@@ -357,8 +355,8 @@ describe('values come from the database, not from code', () => {
 
   it('no module except the city-config service imports the defaults', () => {
     const importers = sourceFiles('src')
-      .filter((file) => readFileSync(file, 'utf8').includes('city-config.defaults'))
+      .filter((file) => readFileSync(file, 'utf8').includes('city-config-defaults.helper'))
       .map((file) => file.replaceAll('\\', '/'));
-    expect(importers).toEqual(['src/modules/city-config/city-config.service.ts']);
+    expect(importers).toEqual(['src/modules/city-config/services/city-config.service.ts']);
   });
 });

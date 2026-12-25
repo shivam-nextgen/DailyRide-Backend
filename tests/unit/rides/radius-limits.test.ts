@@ -3,7 +3,7 @@ import {
   matchPickupDropToRoute,
   updateRideBodySchema,
 } from '@/modules/rides/index.js';
-import { cityConfigPatchSchema } from '../../../src/modules/city-config/city-config.validation.js';
+import { cityConfigPatchSchema } from '@/modules/city-config/index.js';
 import { fixedClock } from '../../../src/utils/date.js';
 
 const clock = fixedClock('2030-06-01T10:00:00Z');

@@ -7,11 +7,10 @@ import mongoose from 'mongoose';
 import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
 import { runWithActor, type Actor } from '../../src/modules/audit/actor.js';
 import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import { seedCatalog } from '../../src/modules/catalog/catalog.seed.js';
-import * as catalog from '../../src/modules/catalog/catalog.service.js';
-import { ServiceAreaModel } from '../../src/modules/service-areas/service-area.model.js';
-import { seedServiceAreas } from '../../src/modules/service-areas/service-area.seed.js';
-import * as areas from '../../src/modules/service-areas/service-area.service.js';
+import * as catalog from '@/modules/catalog/index.js';
+import { seedCatalog } from '@/modules/catalog/index.js';
+import * as areas from '@/modules/service-areas/index.js';
+import { seedServiceAreas, ServiceAreaModel } from '@/modules/service-areas/index.js';
 import { assertSafeTestDatabase, useTestDatabase } from '../support/database.js';
 
 jest.setTimeout(180_000);

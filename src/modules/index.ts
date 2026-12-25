@@ -18,7 +18,7 @@ import {
 } from '@/modules/driver/index.js';
 import { createHealthRouter, type ReadinessCheck } from './health/health.routes.js';
 import { createBookingsRouter, type BookingsRouterDependencies } from '@/modules/bookings/index.js';
-import { createMapsRouter, type MapsRouterDependencies } from './maps/maps.routes.js';
+import { createMapsRouter, type MapsRouterDependencies } from '@/modules/maps/index.js';
 import { createPaymentsRouter, type PaymentsRouterDependencies } from '@/modules/payments/index.js';
 import { createPayoutsRouter, type PayoutsRouterDependencies } from '@/modules/payouts/index.js';
 import { createReviewsRouter, type ReviewsRouterDependencies } from '@/modules/reviews/index.js';

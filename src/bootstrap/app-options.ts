@@ -12,8 +12,7 @@ import type {
   PickupVerificationService,
 } from '@/modules/bookings/index.js';
 import type { DocumentService, DriverService } from '@/modules/driver/index.js';
-import type { MapsCache } from '@/modules/maps/maps-cache.js';
-import type { MapsService } from '@/modules/maps/maps.service.js';
+import type { MapsCache, MapsService } from '@/modules/maps/index.js';
 import type { TopupService, WebhookService } from '@/modules/payments/index.js';
 import type { PayoutService } from '@/modules/payouts/index.js';
 import type { ReviewService as RideReviewService } from '@/modules/reviews/index.js';

@@ -5,7 +5,7 @@ import { createLogger } from '../../src/config/logger.js';
 import type { AuthService, SessionRevocations } from '@/modules/auth/index.js';
 import type { MalwareScanner } from '../../src/services/malware-scan.js';
 import type { MapsProvider } from '../../src/services/maps/maps-provider.js';
-import type { MapsCache } from '../../src/modules/maps/maps-cache.js';
+import type { MapsCache } from '@/modules/maps/index.js';
 import type { RideSearchService, RideService } from '@/modules/rides/index.js';
 import type { TopupService, WebhookService } from '@/modules/payments/index.js';
 import type {

@@ -1,13 +1,11 @@
 import { jest } from '@jest/globals';
 import {
+  createMapsService,
   InMemoryMapsCache,
+  MAPS_CACHE_TTL_SECONDS,
   RedisMapsCache,
   type MapsCache,
-} from '../../../src/modules/maps/maps-cache.js';
-import {
-  createMapsService,
-  MAPS_CACHE_TTL_SECONDS,
-} from '../../../src/modules/maps/maps.service.js';
+} from '@/modules/maps/index.js';
 import type { MapsProvider } from '../../../src/services/maps/maps-provider.js';
 
 function stubProvider(overrides: Partial<MapsProvider> = {}): MapsProvider {

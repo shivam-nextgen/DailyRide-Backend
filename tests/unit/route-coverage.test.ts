@@ -21,7 +21,7 @@ import {
   inertDriverReviewDependencies,
 } from '@/modules/driver/index.js';
 import { inertBookingsDependencies } from '@/modules/bookings/index.js';
-import { inertMapsDependencies } from '../../src/modules/maps/maps.routes.js';
+import { inertMapsDependencies } from '@/modules/maps/index.js';
 import { inertPaymentsDependencies } from '@/modules/payments/index.js';
 import { inertPayoutsDependencies } from '@/modules/payouts/index.js';
 import { inertReviewsDependencies } from '@/modules/reviews/index.js';

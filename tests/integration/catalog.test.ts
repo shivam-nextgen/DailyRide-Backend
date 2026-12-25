@@ -4,9 +4,8 @@ import mongoose from 'mongoose';
 import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
 import { runWithActor, type Actor } from '../../src/modules/audit/actor.js';
 import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import { seedCatalog } from '../../src/modules/catalog/catalog.seed.js';
-import * as catalog from '../../src/modules/catalog/catalog.service.js';
-import { CityModel, CountryModel, StateModel } from '../../src/modules/catalog/catalog.model.js';
+import * as catalog from '@/modules/catalog/index.js';
+import { CityModel, CountryModel, seedCatalog, StateModel } from '@/modules/catalog/index.js';
 import { assertSafeTestDatabase, useTestDatabase } from '../support/database.js';
 
 jest.setTimeout(120_000);

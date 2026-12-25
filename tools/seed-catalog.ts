@@ -4,7 +4,7 @@ import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 import { getEnv } from '../src/config/env.js';
 import { loadDotEnv } from '../src/config/load-env.js';
 import { verifyIndexes } from '../src/database/indexes/manager.js';
-import { seedCatalog } from '../src/modules/catalog/catalog.seed.js';
+import { seedCatalog } from '@/modules/catalog/index.js';
 
 /**
  * Seeds India, Gujarat and Surat (all active). Idempotent: existing entries are never changed.

@@ -1,17 +1,15 @@
 import { readFileSync } from 'node:fs';
 import {
   BoundaryError,
-  LIMITS,
-  normalizeBoundary,
-  signedArea,
-  type Position,
-} from '../../../src/modules/service-areas/boundary.js';
-import {
   createServiceAreaSchema,
+  LIMITS,
   locateSchema,
+  normalizeBoundary,
   pointSchema,
+  signedArea,
   zoneCodeSchema,
-} from '../../../src/modules/service-areas/service-area.validation.js';
+  type Position,
+} from '@/modules/service-areas/index.js';
 
 /** Counter-clockwise square with its lower-left corner at (lng, lat). */
 const square = (lng: number, lat: number, size: number): Position[] => [

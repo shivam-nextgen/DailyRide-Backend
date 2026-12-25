@@ -5,7 +5,7 @@ import { getEnv } from '../src/config/env.js';
 import { loadDotEnv } from '../src/config/load-env.js';
 import { verifyIndexes } from '../src/database/indexes/manager.js';
 import { AppError } from '../src/errors/app-error.js';
-import { seedServiceAreas } from '../src/modules/service-areas/service-area.seed.js';
+import { seedServiceAreas } from '@/modules/service-areas/index.js';
 
 const DEFAULT_DIRECTORY = fileURLToPath(new URL('../data/service-areas', import.meta.url));
 

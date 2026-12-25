@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import type { CityConfigDto } from '../../../src/modules/city-config/city-config.service.js';
+import type { CityConfigDto } from '@/modules/city-config/index.js';
 import {
   buildCandidateQuery,
   createCandidateSearchService,
@@ -8,7 +8,7 @@ import {
   type CandidateStore,
   type RideDocument,
 } from '@/modules/rides/index.js';
-import type { ServiceAreaEligibilityService } from '../../../src/modules/service-areas/eligibility.service.js';
+import type { ServiceAreaEligibilityService } from '@/modules/service-areas/index.js';
 import { fixedClock } from '../../../src/utils/date.js';
 
 const CITY_ID = '507f1f77bcf86cd799439033';

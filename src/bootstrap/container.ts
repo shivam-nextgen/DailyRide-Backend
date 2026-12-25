@@ -26,7 +26,7 @@ import {
   createPickupVerificationService,
 } from '@/modules/bookings/index.js';
 import { createCapacityService } from '@/modules/capacity/index.js';
-import { getActiveCityConfig } from '@/modules/city-config/city-config.service.js';
+import { getActiveCityConfig } from '@/modules/city-config/index.js';
 import {
   createDocumentService,
   createDriverService,
@@ -34,8 +34,7 @@ import {
   createReviewService,
 } from '@/modules/driver/index.js';
 import type { RouteRegistryDependencies } from '@/modules/index.js';
-import { RedisMapsCache } from '@/modules/maps/maps-cache.js';
-import { createMapsService } from '@/modules/maps/maps.service.js';
+import { createMapsService, RedisMapsCache } from '@/modules/maps/index.js';
 import { createTopupService, createWebhookService } from '@/modules/payments/index.js';
 import { createPayoutAccountService, createPayoutService } from '@/modules/payouts/index.js';
 import { createReviewService as createRideReviewService } from '@/modules/reviews/index.js';
@@ -45,7 +44,7 @@ import {
   createRideSearchService,
   createRideService,
 } from '@/modules/rides/index.js';
-import { createServiceAreaEligibilityService } from '@/modules/service-areas/eligibility.service.js';
+import { createServiceAreaEligibilityService } from '@/modules/service-areas/index.js';
 import { createSosService } from '@/modules/sos/sos.service.js';
 import { createSupportTicketService } from '@/modules/support/support-ticket.service.js';
 import { createRedisLocationStore } from '@/modules/tracking/location-ingestion.service.js';
