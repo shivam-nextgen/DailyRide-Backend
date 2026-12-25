@@ -1,7 +1,6 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../errors/app-error.js';
-import type { AdminTokenService } from '../modules/admin/admin-token.js';
-import { loadAdminAccess } from '../modules/admin/rbac.service.js';
+import { loadAdminAccess, type AdminTokenService } from '@/modules/admin/index.js';
 import { extractBearerToken } from '@/utils/auth-header.js';
 
 export interface AuthenticateAdminOptions {

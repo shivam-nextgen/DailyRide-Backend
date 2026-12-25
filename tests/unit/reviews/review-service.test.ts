@@ -1,23 +1,20 @@
 import { Types } from 'mongoose';
 import {
   computeNextRatingAverage,
+  createReviewService,
   evaluateReviewModeration,
   REVIEW_WINDOW_MS,
-  type Review,
-  type ReviewDocument,
-} from '../../../src/modules/reviews/review.model.js';
-import {
-  createReviewService,
   type ReviewBookingLookup,
-  type ReviewStore,
-} from '../../../src/modules/reviews/review.service.js';
+  type ReviewRepository,
+} from '@/modules/reviews/index.js';
+import type { Review, ReviewDocument } from '@/modules/reviews/models/review.model.js';
 
 function createWorld() {
   const bookings = new Map<string, ReviewBookingLookup>();
   const reviews: ReviewDocument[] = [];
   const ratings = new Map<string, { avg: number; count: number }>();
 
-  const store: ReviewStore = {
+  const store: ReviewRepository = {
     findBookingById: (id) => Promise.resolve(bookings.get(id) ?? null),
     createReview: (doc: Review) => {
       const dup = reviews.find(
@@ -87,7 +84,7 @@ describe('Reviews & moderation (G08)', () => {
       status: 'completed',
       completedAt: new Date(now.getTime() - 3600_000),
     });
-    const service = createReviewService({ store: world.store, clock: () => now });
+    const service = createReviewService({ repository: world.store, clock: () => now });
 
     const r1 = await service.submitReview({
       bookingId,
@@ -119,7 +116,7 @@ describe('Reviews & moderation (G08)', () => {
 
   it('rejects non-completed rides, expired review windows, and unrelated third parties', async () => {
     const world = createWorld();
-    const service = createReviewService({ store: world.store, clock: () => now });
+    const service = createReviewService({ repository: world.store, clock: () => now });
 
     world.bookings.set(bookingId, {
       _id: bookingId,
@@ -177,7 +174,7 @@ describe('Reviews & moderation (G08)', () => {
       status: 'completed',
       completedAt: new Date(now.getTime() - 10_000),
     });
-    const service = createReviewService({ store: world.store, clock: () => now });
+    const service = createReviewService({ repository: world.store, clock: () => now });
 
     const flagged = await service.submitReview({
       bookingId,

@@ -2,18 +2,19 @@ import { jest } from '@jest/globals';
 import type { NextFunction, Request, Response } from 'express';
 import { Types } from 'mongoose';
 import { requirePermission } from '../../../src/middlewares/authorize.js';
-import { createDefaultAdminOpsService } from '../../../src/modules/admin/admin-ops.routes.js';
 import {
   AdminModel,
+  createDefaultAdminOpsService,
+  loadAdminAccess,
+  PERMISSIONS,
   RoleModel,
   RolePermissionModel,
-} from '../../../src/modules/admin/admin.model.js';
-import { PERMISSIONS, type Permission } from '../../../src/modules/admin/permissions.js';
-import { loadAdminAccess } from '../../../src/modules/admin/rbac.service.js';
+  type Permission,
+} from '@/modules/admin/index.js';
 import { BookingModel } from '../../../src/modules/bookings/booking.model.js';
 import { DocumentTypeModel } from '../../../src/modules/driver/document.model.js';
 import { DriverProfileModel } from '../../../src/modules/driver/driver.model.js';
-import type { ReviewService } from '../../../src/modules/reviews/review.service.js';
+import type { ReviewService } from '@/modules/reviews/index.js';
 import { RideModel } from '../../../src/modules/rides/ride.model.js';
 import { SosAlertModel } from '../../../src/modules/sos/sos.model.js';
 import { SupportTicketModel } from '../../../src/modules/support/support-ticket.model.js';

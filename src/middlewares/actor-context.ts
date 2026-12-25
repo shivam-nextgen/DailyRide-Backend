@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { actorFromPrincipal, runWithActor } from '../modules/audit/actor.js';
+import { actorFromPrincipal, runWithActor } from '@/modules/audit/actor.js';
 
 /**
  * Makes the authenticated caller available as the audit actor for the rest of the request.

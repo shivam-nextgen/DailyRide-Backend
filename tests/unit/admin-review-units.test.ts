@@ -4,7 +4,7 @@ import {
   ADMIN_TOKEN_AUDIENCE,
   ADMIN_TOKEN_ISSUER,
   createAdminTokenService,
-} from '../../src/modules/admin/admin-token.js';
+} from '@/modules/admin/index.js';
 import { createAccessTokenService } from '../../src/modules/auth/access-token.js';
 import { MAX_REASON_LENGTH } from '../../src/modules/driver/kyc-status.js';
 import {

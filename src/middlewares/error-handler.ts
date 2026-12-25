@@ -1,9 +1,8 @@
 import type { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
-import { AppError, type ErrorCode, type ErrorDetail } from '../errors/app-error.js';
-import { ERROR_STATUS } from '../errors/app-error.js';
-import { getLogger } from '../config/logger.js';
-import { errorBody, type ErrorBody } from '../utils/response.js';
+import { getLogger } from '@/config/logger.js';
+import { AppError, ERROR_STATUS, type ErrorCode, type ErrorDetail } from '@/errors/app-error.js';
+import { errorBody, type ErrorBody } from '@/utils/response.js';
 
 interface HttpStatusError {
   status: number;

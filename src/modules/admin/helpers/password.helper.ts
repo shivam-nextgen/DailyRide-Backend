@@ -28,6 +28,7 @@ function deriveKey(
   });
 }
 
+/** Hashes a password using scrypt with a fresh 16-byte random salt. */
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(SALT_LENGTH);
   const key = await deriveKey(password, salt, { ...PARAMS, maxmem: MAX_MEMORY }, KEY_LENGTH);

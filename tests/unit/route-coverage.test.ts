@@ -10,9 +10,11 @@ import {
   type RegisteredRouter,
 } from '../../src/modules/index.js';
 import { inertAuthDependencies } from '../../src/modules/auth/auth.routes.js';
-import { inertAdminAuthDependencies } from '../../src/modules/admin/admin-auth.routes.js';
-import { inertAdminConfigDependencies } from '../../src/modules/admin/admin-config.routes.js';
-import { inertAdminOpsDependencies } from '../../src/modules/admin/admin-ops.routes.js';
+import {
+  inertAdminAuthDependencies,
+  inertAdminConfigDependencies,
+  inertAdminOpsDependencies,
+} from '@/modules/admin/index.js';
 import { inertDriverReviewDependencies } from '../../src/modules/driver/review.routes.js';
 import { inertDriverDocumentsDependencies } from '../../src/modules/driver/document.routes.js';
 import { inertDriverDependencies } from '../../src/modules/driver/driver.routes.js';
@@ -20,7 +22,7 @@ import { inertBookingsDependencies } from '../../src/modules/bookings/bookings.r
 import { inertMapsDependencies } from '../../src/modules/maps/maps.routes.js';
 import { inertPaymentsDependencies } from '../../src/modules/payments/payments.routes.js';
 import { inertPayoutsDependencies } from '../../src/modules/payouts/payouts.routes.js';
-import { inertReviewsDependencies } from '../../src/modules/reviews/review.routes.js';
+import { inertReviewsDependencies } from '@/modules/reviews/index.js';
 import { inertSupportDependencies } from '../../src/modules/support/support.routes.js';
 import { inertSosDependencies } from '../../src/modules/sos/sos.routes.js';
 import { inertRideDependencies } from '../../src/modules/rides/ride.routes.js';

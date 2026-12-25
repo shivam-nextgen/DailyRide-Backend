@@ -1,6 +1,10 @@
 import { Redis } from 'ioredis';
 import type { Logger } from 'pino';
-import { redisRetryDelay } from '../config/redis.js';
+import {
+  attachRedisEventListeners,
+  closeRedisConnection,
+  redisRetryDelay,
+} from '@/config/redis.js';
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
 
@@ -36,21 +40,7 @@ export function createBullMQRedisConnection(
     enableOfflineQueue: true,
     retryStrategy: (attempt) => redisRetryDelay(attempt),
   });
-
-  // Always attach an error listener so transient Redis outages never emit an uncaught exception.
-  redis.on('error', (err: Error) => {
-    options.logger?.warn({ err, connectionName }, 'BullMQ Redis connection error');
-  });
-  redis.on('ready', () => {
-    options.logger?.info({ connectionName }, 'BullMQ Redis connection ready');
-  });
-  redis.on('reconnecting', (delayMs: number) => {
-    options.logger?.warn({ delayMs, connectionName }, 'BullMQ Redis connection reconnecting');
-  });
-  redis.on('end', () => {
-    options.logger?.info({ connectionName }, 'BullMQ Redis connection closed');
-  });
-
+  attachRedisEventListeners(redis, { connectionName, logger: options.logger });
   return redis;
 }
 
@@ -61,9 +51,5 @@ export function createBullMQRedisConnection(
 export async function closeBullMQConnection(
   redis: Pick<Redis, 'quit' | 'disconnect'>,
 ): Promise<void> {
-  try {
-    await redis.quit();
-  } catch {
-    redis.disconnect();
-  }
+  await closeRedisConnection(redis);
 }

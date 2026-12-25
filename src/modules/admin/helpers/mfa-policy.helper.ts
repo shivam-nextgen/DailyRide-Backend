@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { AppError } from '../../errors/app-error.js';
+import { AppError } from '@/errors/app-error.js';
 
 export const TOTP_PERIOD_SECONDS = 30;
 export const TOTP_DIGITS = 6;
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
+/** Decodes a Base32 RFC 4648 TOTP secret string into raw key bytes. */
 export function decodeBase32(secret: string): Buffer {
   const cleaned = secret.toUpperCase().replace(/=+$/g, '').replace(/\s+/g, '');
   if (!cleaned || !/^[A-Z2-7]+$/.test(cleaned)) {
@@ -70,14 +71,15 @@ export function verifyTotpCode(
   return matched;
 }
 
-/**
- * Policy gate requiring MFA for every admin in production (and optionally in staging/dev).
- * Throws 403 when an admin lacks verified MFA enrollment in an enforcing environment.
- */
+/** Returns true when admin MFA enforcement is required for the deployment environment. */
 export function isAdminMfaRequired(nodeEnv: 'development' | 'test' | 'production'): boolean {
   return nodeEnv === 'production';
 }
 
+/**
+ * Policy gate requiring MFA for every admin in production.
+ * Throws `403 FORBIDDEN` when an admin lacks verified MFA enrollment in an enforcing environment.
+ */
 export function assertAdminMfaSatisfied(input: {
   nodeEnv: 'development' | 'test' | 'production';
   mfaEnabled: boolean;

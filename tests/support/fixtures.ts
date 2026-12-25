@@ -16,11 +16,10 @@ import type { DriverCancellationService } from '../../src/modules/bookings/drive
 import type { PassengerCancellationService } from '../../src/modules/bookings/passenger-cancellation.service.js';
 import type { BookingCompletionService } from '../../src/modules/bookings/booking-completion.service.js';
 import type { PayoutService } from '../../src/modules/payouts/payout.service.js';
-import type { ReviewService } from '../../src/modules/reviews/review.service.js';
+import type { ReviewService } from '@/modules/reviews/index.js';
 import type { SupportTicketService } from '../../src/modules/support/support-ticket.service.js';
 import type { SosService } from '../../src/modules/sos/sos.service.js';
-import type { AdminConfigService } from '../../src/modules/admin/admin-config.routes.js';
-import type { AdminOpsService } from '../../src/modules/admin/admin-ops.routes.js';
+import type { AdminConfigService, AdminOpsService } from '@/modules/admin/index.js';
 import type { TrackingAuthService } from '../../src/modules/tracking/tracking-auth.service.js';
 import type { PickupVerificationService } from '../../src/modules/bookings/pickup-verification.service.js';
 import type { BookingService } from '../../src/modules/bookings/booking.service.js';

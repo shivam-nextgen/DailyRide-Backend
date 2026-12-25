@@ -5,13 +5,15 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
 import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { createAdminTokenService } from '../../src/modules/admin/admin-token.js';
 import {
   ADMIN_LOGIN_ATTEMPTS,
   ADMIN_PASSWORD_ATTEMPTS,
-} from '../../src/modules/admin/admin-auth.service.js';
-import { AdminModel, RolePermissionModel } from '../../src/modules/admin/admin.model.js';
-import { needsRehash, verifyPassword } from '../../src/modules/admin/password.js';
+  AdminModel,
+  createAdminTokenService,
+  needsRehash,
+  RolePermissionModel,
+  verifyPassword,
+} from '@/modules/admin/index.js';
 import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
 import type { RateLimiter } from '../../src/services/rate-limiter.js';
 import { RedisRateLimiter } from '../../src/services/rate-limiter.js';

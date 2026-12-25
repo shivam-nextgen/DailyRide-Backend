@@ -1,35 +1,19 @@
-import mongoose from 'mongoose';
-import { z } from 'zod';
-import { AppError } from '../../errors/app-error.js';
-import { recordAudit } from '../audit/audit.service.js';
-import { runWithActor, systemActor } from '../audit/actor.js';
-import { AdminModel } from './admin.model.js';
-import { hashPassword, validatePasswordStrength } from './password.js';
+import { isDuplicateKeyError, runInTransaction } from '@/database/index.js';
+import { AppError } from '@/errors/app-error.js';
+import { runWithActor, systemActor } from '@/modules/audit/actor.js';
+import { recordAudit } from '@/modules/audit/audit.service.js';
+import { hashPassword, validatePasswordStrength } from '../helpers/password.helper.js';
+import type { BootstrapInput, BootstrapResult } from '../interfaces/admin-auth.interface.js';
+import { AdminModel } from '../models/admin.model.js';
+import { bootstrapInputSchema } from '../validations/admin-auth.validation.js';
 import { syncSuperAdminRole } from './rbac.service.js';
 
-const DUPLICATE_KEY = 11000;
-
-export const bootstrapInputSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-  password: z.string(),
-});
-export type BootstrapInput = z.input<typeof bootstrapInputSchema>;
-
-export interface BootstrapResult {
-  /** False when a super admin already exists. Nothing was changed in that case. */
-  created: boolean;
-  adminId: string;
-}
-
 /**
- * Creates the first super admin, safely:
- * - Does nothing if an active super admin already exists, so running it twice (or two instances
- *   at once) can never replace or reset an existing admin's password.
+ * Creates the first super admin, safely and idempotently:
+ * - Does nothing if an active super admin already exists.
  * - Rejects weak passwords before touching the database.
- * - Stores only a scrypt hash, and marks the account `mustChangePassword`.
- * - Writes the admin and its audit entry in one transaction, so there is no admin without a trail.
- * - Never logs or returns the password or hash.
+ * - Stores only a scrypt hash and sets `mustChangePassword: true`.
+ * - Writes the admin and its audit entry in one transaction.
  */
 export async function bootstrapFirstAdmin(input: BootstrapInput): Promise<BootstrapResult> {
   const parsed = bootstrapInputSchema.safeParse(input);
@@ -56,11 +40,10 @@ export async function bootstrapFirstAdmin(input: BootstrapInput): Promise<Bootst
   if (existing) return { created: false, adminId: String(existing._id) };
 
   const passwordHash = await hashPassword(password);
-  const session = await mongoose.startSession();
   try {
     let adminId = '';
     await runWithActor(systemActor('bootstrap'), () =>
-      session.withTransaction(async () => {
+      runInTransaction(async (session) => {
         const [admin] = await AdminModel.create(
           [
             {
@@ -90,9 +73,7 @@ export async function bootstrapFirstAdmin(input: BootstrapInput): Promise<Bootst
     );
     return { created: true, adminId };
   } catch (error) {
-    if ((error as { code?: number }).code === DUPLICATE_KEY) {
-      // The unique indexes allow only one bootstrap admin and one account per email, so a second
-      // concurrent run lands here. If the winner is active, report it; otherwise a person must step in.
+    if (isDuplicateKeyError(error)) {
       const winner = await AdminModel.findOne({ roleId, isActive: true }).select('_id').lean();
       if (winner) return { created: false, adminId: String(winner._id) };
       throw new AppError(
@@ -101,7 +82,5 @@ export async function bootstrapFirstAdmin(input: BootstrapInput): Promise<Bootst
       );
     }
     throw error;
-  } finally {
-    await session.endSession();
   }
 }

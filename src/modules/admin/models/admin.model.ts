@@ -1,7 +1,8 @@
 import type { Types } from 'mongoose';
-import { createSchema, defineModel, refField } from '../../database/schema-conventions.js';
-import { isPermission } from './permissions.js';
+import { createSchema, defineModel, refField } from '@/database/schema-conventions.js';
+import { isPermission } from '@/types/permissions.js';
 
+/** Admin operator account document. Secrets (`passwordHash`, `twoFactorSecretEncrypted`) are `select: false`. */
 export interface Admin {
   name: string;
   email: string;
@@ -43,6 +44,7 @@ const adminSchema = createSchema(
   },
   { collection: 'admins' },
 );
+
 // Never serialise secrets, even if a query explicitly selected them.
 adminSchema.set('toJSON', {
   ...(adminSchema.get('toJSON') as object),
@@ -57,8 +59,10 @@ adminSchema.set('toJSON', {
     return ret;
   },
 });
+
 export const AdminModel = defineModel<Admin>('Admin', adminSchema);
 
+/** Named RBAC role assigned to admins. */
 export interface Role {
   name: string;
   description?: string;
@@ -80,8 +84,10 @@ const roleSchema = createSchema(
   },
   { collection: 'roles' },
 );
+
 export const RoleModel = defineModel<Role>('Role', roleSchema);
 
+/** Mapping row linking an RBAC role to one catalog permission key. */
 export interface RolePermission {
   roleId: Types.ObjectId;
   permissionKey: string;
@@ -98,6 +104,7 @@ const rolePermissionSchema = createSchema(
   },
   { collection: 'rolePermissions' },
 );
+
 export const RolePermissionModel = defineModel<RolePermission>(
   'RolePermission',
   rolePermissionSchema,

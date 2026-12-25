@@ -1,8 +1,5 @@
 import { Types } from 'mongoose';
-import {
-  listAuditLogsQuerySchema,
-  sanitizeAdminAuditLog,
-} from '../../../src/modules/admin/admin-ops.routes.js';
+import { listAuditLogsQuerySchema, sanitizeAdminAuditLog } from '@/modules/admin/index.js';
 
 describe('T9: admin audit log query validation & sanitization', () => {
   it('accepts valid filter params and enforces pagination defaults and ceilings', () => {

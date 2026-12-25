@@ -21,8 +21,10 @@ export function ocrJobId(documentId: string): string {
   return `ocr-${documentId}`;
 }
 
+/** Union of all declared BullMQ queue identifiers. */
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
 
+/** Immutable list of every registered queue name. */
 export const ALL_QUEUE_NAMES: readonly QueueName[] = Object.values(QUEUE_NAMES);
 
 export const DEFAULT_MAX_JOB_ATTEMPTS = 5;
@@ -51,6 +53,7 @@ export const DEFAULT_JOB_OPTIONS: Readonly<JobsOptions> = Object.freeze({
   },
 });
 
+/** Retention policy for dead-letter jobs (no retries; kept 30 days for manual triage). */
 export const DEAD_LETTER_JOB_OPTIONS: Readonly<JobsOptions> = Object.freeze({
   attempts: 1,
   removeOnComplete: {
@@ -63,6 +66,7 @@ export const DEAD_LETTER_JOB_OPTIONS: Readonly<JobsOptions> = Object.freeze({
   },
 });
 
+/** Safe metadata recorded in the dead-letter queue when a job terminally fails. */
 export interface DeadLetterPayload {
   sourceQueue: string;
   originalJobId: string;
@@ -75,16 +79,19 @@ export interface DeadLetterPayload {
   correlationId?: string | undefined;
 }
 
+/** Minimal job reference returned by BullMQ `queue.add`. */
 export interface AddedJobRef {
   id?: string | undefined;
 }
 
+/** Minimal BullMQ queue interface enabling unit tests without a live Redis socket. */
 export interface QueueLike {
   readonly name: string;
   add(name: string, data: unknown, opts?: JobsOptions): Promise<AddedJobRef>;
   close(): Promise<void>;
 }
 
+/** Options controlling idempotent job deduplication, delay, retries, and priority. */
 export interface EnqueueOptions {
   /** Required or recommended logical key ensuring duplicate producers collapse to one job. */
   idempotencyKey?: string | undefined;
@@ -95,12 +102,14 @@ export interface EnqueueOptions {
   jobOptions?: Omit<JobsOptions, 'jobId' | 'delay' | 'attempts' | 'priority'> | undefined;
 }
 
+/** Result returned after enqueueing a job into a registered queue. */
 export interface EnqueueResult {
   jobId: string;
   queueName: QueueName;
   jobName: string;
 }
 
+/** Configuration accepted by `createQueueRegistry`. */
 export interface QueueRegistryOptions {
   connection: ConnectionOptions;
   prefix?: string;
@@ -112,6 +121,7 @@ export interface QueueRegistryOptions {
   ) => QueueLike;
 }
 
+/** Extracts and truncates a safe failure message for dead-letter logs and records. */
 export function truncateFailedReason(reason: unknown): string {
   const raw =
     reason instanceof Error
@@ -154,6 +164,7 @@ export function buildIdempotentJobId(queueName: string, key: string): string {
   return `${safeQueue}__${digest}`;
 }
 
+/** Registry owning BullMQ producer queues and dead-letter enqueueing. */
 export interface QueueRegistry {
   readonly prefix: string;
   register(name: QueueName): QueueLike;
@@ -172,6 +183,7 @@ export interface QueueRegistry {
 
 const KNOWN_QUEUE_SET = new Set<string>(ALL_QUEUE_NAMES);
 
+/** Type guard verifying that a string is a declared `QueueName`. */
 export function isKnownQueueName(name: string): name is QueueName {
   return KNOWN_QUEUE_SET.has(name);
 }

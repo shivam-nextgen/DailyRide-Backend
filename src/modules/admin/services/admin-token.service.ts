@@ -1,35 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
-import { AppError } from '../../errors/app-error.js';
-import { isObjectIdString } from '../../types/ids.js';
-import { systemClock, type Clock } from '../../utils/date.js';
+import { AppError } from '@/errors/app-error.js';
+import { isObjectIdString } from '@/types/ids.js';
+import { systemClock, type Clock } from '@/utils/date.js';
+import type { AdminTokenService } from '../interfaces/admin-auth.interface.js';
 
-/**
- * Access tokens of admins: signed JWTs (HS256) with their own secret (ADMIN_JWT_SECRET) and their own audience.
- * A passenger or driver token cannot be used as an admin token or the other way round: the secret and the
- * audience both differ. Admins have no refresh token. When the token ends they sign in again, which keeps an
- * admin session short and simple.
- *
- * The token holds only the admin's id and token version (`tv`). Permissions are read from the database on every
- * request, so removing a permission or deactivating an admin takes effect at once. Bumping `tokenVersion`
- * invalidates every earlier token immediately, even inside the same second as `iat`.
- */
 export const ADMIN_TOKEN_ISSUER = 'dailyride';
 export const ADMIN_TOKEN_AUDIENCE = 'dailyride:admin';
 
-export interface AdminTokenService {
-  sign(
-    adminId: string,
-    tokenVersion?: number,
-  ): Promise<{ token: string; expiresInSeconds: number }>;
-  /** Throws AppError UNAUTHORIZED for anything that is not a valid, unexpired admin token. */
-  verify(
-    token: string,
-  ): Promise<{ adminId: string; issuedAtSeconds: number; tokenVersion: number }>;
-}
-
 const invalid = (): AppError => new AppError('UNAUTHORIZED', 'Invalid or expired access token');
 
+/** Creates the HS256 admin JWT signing and verification service. */
 export function createAdminTokenService(config: {
   secret: string;
   ttlSeconds: number;

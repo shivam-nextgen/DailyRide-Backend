@@ -1,24 +1,17 @@
 import type { Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { createApp } from './app.js';
-import { connectDatabase, disconnectDatabase } from './config/database.js';
-import { getEnv } from './config/env.js';
-import { loadDotEnv } from './config/load-env.js';
-import { connectRedis, disconnectRedis, getRedis } from './config/redis.js';
-import { createAccessTokenService } from './modules/auth/access-token.js';
-import { RedisSessionRevocations } from './modules/auth/session-revocations.js';
+import { createApp } from '@/app.js';
+import { startRealtimeTracking } from '@/bootstrap/realtime.js';
 import {
-  createLocationIngestionService,
-  createRedisLocationStore,
-} from './modules/tracking/location-ingestion.service.js';
-import { createTrackingAuthService } from './modules/tracking/tracking-auth.service.js';
-import { createTrackingPersistenceService } from './modules/tracking/tracking-point.model.js';
-import { registerDriverLocationHandler } from './realtime/location-handler.js';
-import { createRealtimeServer } from './realtime/socket-server.js';
-import { registerTrackingRoomHandlers } from './realtime/tracking-room-handler.js';
-import { getSmsProvider } from './services/sms/index.js';
-import { durationToSeconds } from './utils/duration.js';
-import { getLogger } from './config/logger.js';
+  connectDatabase,
+  connectRedis,
+  disconnectDatabase,
+  disconnectRedis,
+  getEnv,
+  getLogger,
+  loadDotEnv,
+} from '@/config/index.js';
+import { getSmsProvider } from '@/services/sms/index.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -53,32 +46,7 @@ async function main(): Promise<void> {
   logger.info('MongoDB connected');
   await connectRedis(env);
   const server = await startServer(port);
-  const hotLocationStore = createRedisLocationStore(() => getRedis());
-  const trackingPersistence = createTrackingPersistenceService();
-  const trackingAuth = createTrackingAuthService({ hotStore: hotLocationStore });
-  const locationIngestion = createLocationIngestionService({
-    hotStore: hotLocationStore,
-    onSample: (location, driverId) => {
-      void trackingPersistence.recordSample(location, driverId).catch((err: unknown) => {
-        logger.warn({ err, rideId: location.rideId }, 'Failed to persist sampled GPS point');
-      });
-    },
-  });
-  const realtime = createRealtimeServer({
-    httpServer: server,
-    accessTokens: createAccessTokenService({
-      secret: env.JWT_ACCESS_SECRET,
-      ttlSeconds: durationToSeconds(env.JWT_ACCESS_TTL),
-    }),
-    revocations: new RedisSessionRevocations(() => getRedis()),
-    allowedOrigins: env.CORS_ALLOWED_ORIGINS,
-    redisAdapter: { redis: getRedis() },
-    logger,
-    onConnection: (socket) => {
-      registerTrackingRoomHandlers(socket, trackingAuth);
-      registerDriverLocationHandler(socket, realtime.ridesNamespace, locationIngestion);
-    },
-  });
+  const realtime = startRealtimeTracking({ httpServer: server, env, logger });
   logger.info({ port }, 'Server listening');
 
   let shuttingDown = false;

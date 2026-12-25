@@ -2,13 +2,12 @@ import type { Express, Router } from 'express';
 import { createAuthRouter, type AuthRouterDependencies } from './auth/auth.routes.js';
 import {
   createAdminAuthRouter,
-  type AdminAuthRouterDependencies,
-} from './admin/admin-auth.routes.js';
-import {
   createAdminConfigRouter,
+  createAdminOpsRouter,
+  type AdminAuthRouterDependencies,
   type AdminConfigRouterDependencies,
-} from './admin/admin-config.routes.js';
-import { createAdminOpsRouter, type AdminOpsRouterDependencies } from './admin/admin-ops.routes.js';
+  type AdminOpsRouterDependencies,
+} from '@/modules/admin/index.js';
 import {
   createDriverReviewRouter,
   type DriverReviewRouterDependencies,
@@ -29,7 +28,7 @@ import {
   type PaymentsRouterDependencies,
 } from './payments/payments.routes.js';
 import { createPayoutsRouter, type PayoutsRouterDependencies } from './payouts/payouts.routes.js';
-import { createReviewsRouter, type ReviewsRouterDependencies } from './reviews/review.routes.js';
+import { createReviewsRouter, type ReviewsRouterDependencies } from '@/modules/reviews/index.js';
 import { createSupportRouter, type SupportRouterDependencies } from './support/support.routes.js';
 import { createSosRouter, type SosRouterDependencies } from './sos/sos.routes.js';
 import { createRideRouter, type RideRouterDependencies } from './rides/ride.routes.js';

@@ -5,7 +5,7 @@ import { getEnv } from '../src/config/env.js';
 import { loadDotEnv } from '../src/config/load-env.js';
 import { verifyIndexes } from '../src/database/indexes/manager.js';
 import { AppError } from '../src/errors/app-error.js';
-import { bootstrapFirstAdmin } from '../src/modules/admin/admin-bootstrap.service.js';
+import { bootstrapFirstAdmin } from '../src/modules/admin/index.js';
 
 const USAGE = `Usage: seed-admin [--confirm-production]
 

@@ -7,7 +7,7 @@ import {
   createBookingSettingsService,
   DEFAULT_BOOKING_SETTINGS,
   type BookingSettings,
-} from '../../../src/modules/admin/app-setting.model.js';
+} from '@/modules/admin/index.js';
 
 describe('Admin booking settings & config RBAC (H01)', () => {
   const adminId = new Types.ObjectId().toHexString();
