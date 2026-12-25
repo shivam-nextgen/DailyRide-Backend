@@ -1,8 +1,7 @@
 import type { RequestHandler } from 'express';
 import { getLogger } from '../config/logger.js';
 import { AppError } from '../errors/app-error.js';
-import type { AccessTokenService } from '../modules/auth/access-token.js';
-import type { SessionRevocations } from '../modules/auth/session-revocations.js';
+import type { AccessTokenService, SessionRevocations } from '@/modules/auth/index.js';
 import { extractBearerToken } from '@/utils/auth-header.js';
 import { asId } from '@/types/ids.js';
 

@@ -9,10 +9,7 @@ import {
   paiseField,
   refField,
 } from '@/database/index.js';
-import {
-  BIKE_PASSENGER_SEATS,
-  MAX_PASSENGER_SEATS_ANY_TYPE,
-} from '@/modules/vehicles/vehicle-rules.js';
+import { BIKE_PASSENGER_SEATS, MAX_PASSENGER_SEATS_ANY_TYPE } from '@/modules/vehicles/index.js';
 import {
   BookingMode,
   CancelledBy,

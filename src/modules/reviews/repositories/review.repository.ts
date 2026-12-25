@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { BookingModel } from '@/modules/bookings/index.js';
-import { UserModel } from '@/modules/users/user.model.js';
+import { UserModel } from '@/modules/users/index.js';
 import { isObjectIdString } from '@/types/ids.js';
 import { computeNextRatingAverage } from '../helpers/review-moderation.helper.js';
 import type { ReviewRecord, ReviewRepository } from '../interfaces/review.interface.js';

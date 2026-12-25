@@ -8,10 +8,7 @@ import {
   paiseField,
   refField,
 } from '@/database/index.js';
-import {
-  BIKE_PASSENGER_SEATS,
-  MAX_PASSENGER_SEATS_ANY_TYPE,
-} from '@/modules/vehicles/vehicle-rules.js';
+import { BIKE_PASSENGER_SEATS, MAX_PASSENGER_SEATS_ANY_TYPE } from '@/modules/vehicles/index.js';
 import { BookingMode, VEHICLE_TYPE_CODE_PATTERN, type VehicleTypeCode } from '@/types/enums.js';
 import { rideLocationSchema, rideWaypointSchema } from './ride-subschemas.js';
 

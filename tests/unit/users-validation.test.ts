@@ -1,15 +1,15 @@
-import { toProfile } from '../../src/modules/users/profile.service.js';
-import type { UserDocument } from '../../src/modules/users/user.model.js';
 import {
-  assertDobMeetsRoleAge,
-  dobSchema,
   EARLIEST_DOB,
   MIN_DRIVER_AGE,
   MIN_PASSENGER_AGE,
+  assertDobMeetsRoleAge,
+  dobSchema,
   minAgeForRole,
+  toProfile,
   updateLanguageBodySchema,
   updateProfileBodySchema,
-} from '../../src/modules/users/users.validation.js';
+  type UserDocument,
+} from '@/modules/users/index.js';
 import { fixedClock } from '../../src/utils/date.js';
 import { Types } from 'mongoose';
 

@@ -1,12 +1,11 @@
 import { AppError } from '@/errors/app-error.js';
 import type { CityConfigDto } from '@/modules/city-config/city-config.service.js';
-import type { DriverService } from '@/modules/driver/driver.service.js';
+import type { DriverService } from '@/modules/driver/index.js';
 import type {
   ServiceAreaEligibilityService,
   TripEligibilityResult,
 } from '@/modules/service-areas/eligibility.service.js';
-import { BIKE_PASSENGER_SEATS } from '@/modules/vehicles/vehicle-rules.js';
-import type { VehicleService } from '@/modules/vehicles/vehicle.service.js';
+import { BIKE_PASSENGER_SEATS, type VehicleService } from '@/modules/vehicles/index.js';
 import type { ComputedRoute, MapsProvider } from '@/services/maps/maps-provider.js';
 import type { VehicleTypeCode } from '@/types/enums.js';
 import { decodePolyline, pointsToLineString, type LngLat } from '@/utils/route-geometry.js';

@@ -8,10 +8,13 @@ import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.
 import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
 import { runWithActor, systemActor, type Actor } from '../../src/modules/audit/actor.js';
 import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import { DocumentTypeModel, DriverDocumentModel } from '../../src/modules/driver/document.model.js';
-import { seedDocumentTypes } from '../../src/modules/driver/document.seed.js';
-import { MAX_DOCUMENT_BYTES } from '../../src/modules/driver/document.service.js';
-import { createDriverService } from '../../src/modules/driver/driver.service.js';
+import {
+  DocumentTypeModel,
+  DriverDocumentModel,
+  MAX_DOCUMENT_BYTES,
+  createDriverService,
+  seedDocumentTypes,
+} from '@/modules/driver/index.js';
 import type { MalwareScanner, ScanVerdict } from '../../src/services/malware-scan.js';
 import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
 import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';

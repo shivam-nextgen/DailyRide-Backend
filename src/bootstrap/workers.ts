@@ -2,7 +2,7 @@ import type { Logger } from 'pino';
 import { QUEUE_NAMES, unrecoverableJobError, type WorkerManager } from '@/jobs/index.js';
 import { createBookingApprovalService, createSettlementService } from '@/modules/bookings/index.js';
 import { createCapacityService } from '@/modules/capacity/index.js';
-import { DocumentTypeModel, DriverDocumentModel } from '@/modules/driver/document.model.js';
+import { DocumentTypeModel, DriverDocumentModel } from '@/modules/driver/index.js';
 import {
   createFakeEmailProvider,
   createFakePushProvider,

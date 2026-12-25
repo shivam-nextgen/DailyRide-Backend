@@ -1,13 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import {
+  DEFAULT_DRIVER_DOCUMENT_TYPES,
+  MAX_EXPIRY_YEARS,
   documentNumberSchema,
   expiryDateSchema,
-  MAX_EXPIRY_YEARS,
   uploadDocumentFieldsSchema,
-} from '../../src/modules/driver/document.validation.js';
+} from '@/modules/driver/index.js';
 import { fixedClock } from '../../src/utils/date.js';
 import { decryptField, encryptField, parseDataKey } from '../../src/utils/field-encryption.js';
-import { DEFAULT_DRIVER_DOCUMENT_TYPES } from '../../src/modules/driver/document.seed.js';
 import {
   ALLOWED_DOCUMENT_TYPES,
   ALLOWED_IMAGE_TYPES,

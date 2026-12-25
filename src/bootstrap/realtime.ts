@@ -2,8 +2,7 @@ import type { Server } from 'node:http';
 import type { Logger } from 'pino';
 import type { Env } from '@/config/env.js';
 import { getRedis } from '@/config/redis.js';
-import { createAccessTokenService } from '@/modules/auth/access-token.js';
-import { RedisSessionRevocations } from '@/modules/auth/session-revocations.js';
+import { createAccessTokenService, RedisSessionRevocations } from '@/modules/auth/index.js';
 import {
   createLocationIngestionService,
   createRedisLocationStore,

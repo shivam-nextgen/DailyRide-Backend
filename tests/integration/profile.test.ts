@@ -5,7 +5,7 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
 import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
-import { createAccessTokenService } from '../../src/modules/auth/access-token.js';
+import { createAccessTokenService } from '@/modules/auth/index.js';
 import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
 import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
 import type { UserRole } from '../../src/types/enums.js';

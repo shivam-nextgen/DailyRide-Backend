@@ -1,4 +1,4 @@
-import { UserModel } from '../../src/modules/users/user.model.js';
+import { UserModel } from '@/modules/users/index.js';
 
 const valid = { role: 'passenger', countryCode: '+91', mobile: '+919876543210' };
 async function errorsFor(input: Record<string, unknown>): Promise<string[]> {

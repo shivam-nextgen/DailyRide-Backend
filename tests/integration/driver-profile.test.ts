@@ -8,9 +8,12 @@ import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.
 import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
 import { runWithActor, systemActor, type Actor } from '../../src/modules/audit/actor.js';
 import { AuditLogModel } from '../../src/modules/audit/audit.model.js';
-import { DriverProfileModel } from '../../src/modules/driver/driver.model.js';
-import { createDriverService } from '../../src/modules/driver/driver.service.js';
-import { canTransition, KYC_TRANSITIONS } from '../../src/modules/driver/kyc-status.js';
+import {
+  DriverProfileModel,
+  KYC_TRANSITIONS,
+  canTransition,
+  createDriverService,
+} from '@/modules/driver/index.js';
 import { RedisRateLimiter } from '../../src/services/rate-limiter.js';
 import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
 import { KycStatus, type UserRole } from '../../src/types/enums.js';

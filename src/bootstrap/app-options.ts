@@ -1,9 +1,7 @@
 import type { Logger } from 'pino';
 import type { Env } from '@/config/env.js';
 import type { AdminConfigService, AdminOpsService } from '@/modules/admin/index.js';
-import type { AuthService } from '@/modules/auth/auth.service.js';
-import type { LoginService } from '@/modules/auth/login.service.js';
-import type { SessionRevocations } from '@/modules/auth/session-revocations.js';
+import type { AuthService, LoginService, SessionRevocations } from '@/modules/auth/index.js';
 import type {
   BookingApprovalService,
   BookingCompletionService,
@@ -13,8 +11,7 @@ import type {
   PassengerCancellationService,
   PickupVerificationService,
 } from '@/modules/bookings/index.js';
-import type { DocumentService } from '@/modules/driver/document.service.js';
-import type { DriverService } from '@/modules/driver/driver.service.js';
+import type { DocumentService, DriverService } from '@/modules/driver/index.js';
 import type { MapsCache } from '@/modules/maps/maps-cache.js';
 import type { MapsService } from '@/modules/maps/maps.service.js';
 import type { TopupService, WebhookService } from '@/modules/payments/index.js';
@@ -28,8 +25,8 @@ import type {
 import type { SosService } from '@/modules/sos/sos.service.js';
 import type { SupportTicketService } from '@/modules/support/support-ticket.service.js';
 import type { TrackingAuthService } from '@/modules/tracking/tracking-auth.service.js';
-import type { ProfileService } from '@/modules/users/profile.service.js';
-import type { VehicleService } from '@/modules/vehicles/vehicle.service.js';
+import type { ProfileService } from '@/modules/users/index.js';
+import type { VehicleService } from '@/modules/vehicles/index.js';
 import type { MalwareScanner } from '@/services/malware-scan.js';
 import type { MapsProvider } from '@/services/maps/index.js';
 import type { PaymentGateway } from '@/services/payments/index.js';

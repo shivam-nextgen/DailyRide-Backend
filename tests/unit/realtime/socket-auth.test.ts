@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
-import { createAccessTokenService } from '../../../src/modules/auth/access-token.js';
+import { createAccessTokenService } from '@/modules/auth/index.js';
 import {
   extractHandshakeToken,
   isSocketOriginAllowed,

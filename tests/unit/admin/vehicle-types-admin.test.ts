@@ -9,19 +9,17 @@ import {
   cityConfigPatchSchema,
   cityConfigValuesSchema,
 } from '../../../src/modules/city-config/city-config.validation.js';
-import { DocumentTypeModel } from '../../../src/modules/driver/document.model.js';
+import { DocumentTypeModel } from '@/modules/driver/index.js';
 import {
+  DEFAULT_VEHICLE_TYPES,
+  VehicleTypeModel,
   createVehicleType,
   createVehicleTypeSchema,
-  DEFAULT_VEHICLE_TYPES,
   updateVehicleTypeConfig,
   updateVehicleTypeConfigSchema,
   vehicleTypeCodeParamsSchema,
-} from '../../../src/modules/vehicles/vehicle-type.service.js';
-import {
-  VehicleTypeModel,
   type VehicleTypeDocument,
-} from '../../../src/modules/vehicles/vehicle.model.js';
+} from '@/modules/vehicles/index.js';
 import { asId } from '../../../src/types/ids.js';
 
 const ADMIN_ACTOR = { type: 'admin' as const, id: new Types.ObjectId().toHexString() };

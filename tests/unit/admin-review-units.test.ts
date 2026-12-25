@@ -5,14 +5,14 @@ import {
   ADMIN_TOKEN_ISSUER,
   createAdminTokenService,
 } from '@/modules/admin/index.js';
-import { createAccessTokenService } from '../../src/modules/auth/access-token.js';
-import { MAX_REASON_LENGTH } from '../../src/modules/driver/kyc-status.js';
+import { createAccessTokenService } from '@/modules/auth/index.js';
 import {
   MAX_NOTE_LENGTH,
+  MAX_REASON_LENGTH,
   REASON_TEXT,
   reasonText,
   rejectBodySchema,
-} from '../../src/modules/driver/review-reasons.js';
+} from '@/modules/driver/index.js';
 import { ReviewReasonCode } from '../../src/types/enums.js';
 import { fixedClock } from '../../src/utils/date.js';
 import { fakeObjectId } from '../support/fixtures.js';

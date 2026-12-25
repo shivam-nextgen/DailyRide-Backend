@@ -12,14 +12,13 @@ import {
   type Permission,
 } from '@/modules/admin/index.js';
 import { BookingModel } from '@/modules/bookings/index.js';
-import { DocumentTypeModel } from '../../../src/modules/driver/document.model.js';
-import { DriverProfileModel } from '../../../src/modules/driver/driver.model.js';
+import { DocumentTypeModel, DriverProfileModel } from '@/modules/driver/index.js';
 import type { ReviewService } from '@/modules/reviews/index.js';
 import { RideModel } from '@/modules/rides/index.js';
 import { SosAlertModel } from '../../../src/modules/sos/sos.model.js';
 import { SupportTicketModel } from '../../../src/modules/support/support-ticket.model.js';
 import type { SupportTicketService } from '../../../src/modules/support/support-ticket.service.js';
-import { VehicleModel, VehicleTypeModel } from '../../../src/modules/vehicles/vehicle.model.js';
+import { VehicleModel, VehicleTypeModel } from '@/modules/vehicles/index.js';
 import { asId } from '../../../src/types/ids.js';
 
 function mockCount(value: number) {

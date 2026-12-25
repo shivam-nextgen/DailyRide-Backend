@@ -3,15 +3,15 @@ import express from 'express';
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { errorHandler } from '../../src/middlewares/error-handler.js';
-import { DriverProfileModel } from '../../src/modules/driver/driver.model.js';
-import { createDriverRouter } from '../../src/modules/driver/driver.routes.js';
-import type { DriverService } from '../../src/modules/driver/driver.service.js';
 import {
-  allowedPredecessors,
-  canTransition,
+  DriverProfileModel,
   KYC_TRANSITIONS,
   REASON_REQUIRED,
-} from '../../src/modules/driver/kyc-status.js';
+  allowedPredecessors,
+  canTransition,
+  createDriverRouter,
+  type DriverService,
+} from '@/modules/driver/index.js';
 import type { Principal } from '../../src/types/auth.js';
 import { KycStatus } from '../../src/types/enums.js';
 import { fullYearsBetween } from '../../src/utils/date.js';

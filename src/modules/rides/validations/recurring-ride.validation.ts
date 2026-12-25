@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isTimeZone } from '@/modules/city-config/city-config.validation.js';
-import { MAX_PASSENGER_SEATS_ANY_TYPE } from '@/modules/vehicles/vehicle-rules.js';
+import { MAX_PASSENGER_SEATS_ANY_TYPE } from '@/modules/vehicles/index.js';
 import { BookingMode } from '@/types/enums.js';
 import { idSchema } from '@/types/ids.js';
 import {

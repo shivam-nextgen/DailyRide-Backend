@@ -4,7 +4,7 @@ import { Types } from 'mongoose';
 import { io as createClient, type Socket as ClientSocket } from 'socket.io-client';
 import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
 import { createLogger } from '../../src/config/logger.js';
-import { createAccessTokenService } from '../../src/modules/auth/access-token.js';
+import { createAccessTokenService } from '@/modules/auth/index.js';
 import { RIDES_NAMESPACE, userRoom } from '../../src/realtime/rooms.js';
 import { createRealtimeServer, type RealtimeServer } from '../../src/realtime/socket-server.js';
 import { buildTestEnv } from '../support/database.js';

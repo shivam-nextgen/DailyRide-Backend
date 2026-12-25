@@ -5,9 +5,13 @@ import { errorHandler } from '../../src/middlewares/error-handler.js';
 import { createRouteLimit } from '../../src/middlewares/rate-limit.js';
 import { validate } from '../../src/middlewares/validate.js';
 import { AppError } from '../../src/errors/app-error.js';
-import { createAuthRouter, inertAuthDependencies } from '../../src/modules/auth/auth.routes.js';
-import { sendOtpBodySchema, verifyOtpBodySchema } from '../../src/modules/auth/auth.validation.js';
-import type { AuthService } from '../../src/modules/auth/auth.service.js';
+import {
+  createAuthRouter,
+  inertAuthDependencies,
+  sendOtpBodySchema,
+  verifyOtpBodySchema,
+  type AuthService,
+} from '@/modules/auth/index.js';
 import { InMemoryRateLimiter, type RateLimiter } from '../../src/services/rate-limiter.js';
 
 describe('InMemoryRateLimiter', () => {

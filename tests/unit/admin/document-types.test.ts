@@ -2,7 +2,7 @@ import {
   createDocumentTypeSchema,
   listAdminDocumentTypesQuerySchema,
   updateDocumentTypeSchema,
-} from '../../../src/modules/driver/document-type.service.js';
+} from '@/modules/driver/index.js';
 
 describe('admin document type validation schemas', () => {
   describe('listAdminDocumentTypesQuerySchema', () => {

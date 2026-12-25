@@ -11,7 +11,7 @@ import {
   seedVehicleTypes,
   setVehicleTypeActive,
   setVehicleTypeMaxSeats,
-} from '../src/modules/vehicles/vehicle-type.service.js';
+} from '../src/modules/vehicles/index.js';
 import { VehicleTypeCode } from '../src/types/enums.js';
 
 const USAGE = `Usage:

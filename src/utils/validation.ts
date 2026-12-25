@@ -29,6 +29,11 @@ export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.ou
   return result.data;
 }
 
+/** Escapes regex metacharacters so user-supplied search terms never trigger ReDoS or pattern injection. */
+export function escapeRegex(input: string): string {
+  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /** Validates and trims an idempotency key within `[minLength, 128]` characters. */
 export function assertIdempotencyKey(raw: string, minLength = 1): string {
   const key = raw.trim();

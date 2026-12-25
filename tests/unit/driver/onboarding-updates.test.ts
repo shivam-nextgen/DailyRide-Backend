@@ -2,16 +2,18 @@ import { randomBytes } from 'node:crypto';
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import { AuditLogModel } from '../../../src/modules/audit/audit.model.js';
-import { DEFAULT_DRIVER_DOCUMENT_TYPES } from '../../../src/modules/driver/document.seed.js';
-import { uploadDocumentFieldsSchema } from '../../../src/modules/driver/document.validation.js';
+import {
+  DEFAULT_DRIVER_DOCUMENT_TYPES,
+  uploadDocumentFieldsSchema,
+} from '@/modules/driver/index.js';
 import {
   createPayoutAccountService,
   DriverPayoutAccountModel,
   upsertPayoutAccountSchema,
   type DriverPayoutAccountDocument,
 } from '@/modules/payouts/index.js';
-import { updateProfileFieldsSchema } from '../../../src/modules/users/users.validation.js';
-import { createVehicleBodySchema } from '../../../src/modules/vehicles/vehicle.validation.js';
+import { updateProfileFieldsSchema } from '@/modules/users/index.js';
+import { createVehicleBodySchema } from '@/modules/vehicles/index.js';
 import { fixedClock } from '../../../src/utils/date.js';
 
 describe('KYC onboarding enhancements (DRIVER_SELFIE, B1-B5)', () => {

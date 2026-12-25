@@ -1,22 +1,18 @@
 import { Types } from 'mongoose';
 import {
-  mayWidenBikeSeats,
+  BIKE_PASSENGER_SEATS,
+  MAX_PASSENGER_SEATS_ANY_TYPE,
+  VEHICLE_TRANSITIONS,
   VehicleModel,
   VehicleTypeModel,
-} from '../../src/modules/vehicles/vehicle.model.js';
-import {
-  BIKE_PASSENGER_SEATS,
   canTransitionVehicle,
-  MAX_PASSENGER_SEATS_ANY_TYPE,
-  maxPassengerSeats,
-  normalizePlateNumber,
-  VEHICLE_TRANSITIONS,
-  vehiclePredecessors,
-} from '../../src/modules/vehicles/vehicle-rules.js';
-import {
   createVehicleBodySchema,
+  maxPassengerSeats,
+  mayWidenBikeSeats,
+  normalizePlateNumber,
   updateVehicleBodySchema,
-} from '../../src/modules/vehicles/vehicle.validation.js';
+  vehiclePredecessors,
+} from '@/modules/vehicles/index.js';
 import { VehicleStatus } from '../../src/types/enums.js';
 import { fixedClock } from '../../src/utils/date.js';
 

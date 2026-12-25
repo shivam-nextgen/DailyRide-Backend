@@ -2,15 +2,13 @@ import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import { AppError } from '../../../src/errors/app-error.js';
 import {
-  createProfileService,
   MAX_PROFILE_PHOTO_BYTES,
-} from '../../../src/modules/users/profile.service.js';
-import { UserModel, type UserDocument } from '../../../src/modules/users/user.model.js';
+  UserModel,
+  createProfileService,
+  type UserDocument,
+} from '@/modules/users/index.js';
 import type { MalwareScanner } from '../../../src/services/malware-scan.js';
-import {
-  buildUserStorageFolder,
-  FakeObjectStorage,
-} from '../../../src/services/storage/index.js';
+import { buildUserStorageFolder, FakeObjectStorage } from '../../../src/services/storage/index.js';
 import { fixedClock } from '../../../src/utils/date.js';
 
 const PNG_BYTES = Buffer.from([

@@ -5,10 +5,7 @@ import type {
   listCitiesQuerySchema,
   UpdateCityInput,
 } from '@/modules/catalog/catalog.validation.js';
-import type {
-  CreateDocumentTypeInput,
-  UpdateDocumentTypeInput,
-} from '@/modules/driver/document-type.service.js';
+import type { CreateDocumentTypeInput, UpdateDocumentTypeInput } from '@/modules/driver/index.js';
 import type {
   CreateServiceAreaInput,
   listServiceAreasSchema,
@@ -16,7 +13,7 @@ import type {
 import type {
   CreateVehicleTypeInput,
   UpdateVehicleTypeConfigInput,
-} from '@/modules/vehicles/vehicle-type.service.js';
+} from '@/modules/vehicles/index.js';
 import type { VehicleTypeCode } from '@/types/enums.js';
 import { successBody } from '@/utils/response.js';
 import type { AdminConfigService } from '../interfaces/admin-config.interface.js';

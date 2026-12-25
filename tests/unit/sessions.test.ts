@@ -9,17 +9,13 @@ import { errorHandler } from '../../src/middlewares/error-handler.js';
 import {
   ACCESS_TOKEN_AUDIENCE,
   ACCESS_TOKEN_ISSUER,
+  InMemorySessionRevocations,
+  REFRESH_TOKEN_PATTERN,
   createAccessTokenService,
-} from '../../src/modules/auth/access-token.js';
-import {
   generateRefreshToken,
   hashRefreshToken,
-  REFRESH_TOKEN_PATTERN,
-} from '../../src/modules/auth/refresh-token.js';
-import {
-  InMemorySessionRevocations,
   type SessionRevocations,
-} from '../../src/modules/auth/session-revocations.js';
+} from '@/modules/auth/index.js';
 import { fixedClock } from '../../src/utils/date.js';
 import { durationToSeconds } from '../../src/utils/duration.js';
 import { fakeObjectId } from '../support/fixtures.js';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_PASSENGER_SEATS_ANY_TYPE } from '@/modules/vehicles/vehicle-rules.js';
+import { MAX_PASSENGER_SEATS_ANY_TYPE } from '@/modules/vehicles/index.js';
 import { BookingMode, RideStatus, VehicleTypeCode } from '@/types/enums.js';
 import { idSchema } from '@/types/ids.js';
 import { systemClock, type Clock } from '@/utils/date.js';

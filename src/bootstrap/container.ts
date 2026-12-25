@@ -9,11 +9,13 @@ import {
   createDefaultAdminConfigService,
   createDefaultAdminOpsService,
 } from '@/modules/admin/index.js';
-import { createAccessTokenService } from '@/modules/auth/access-token.js';
-import { createAuthService } from '@/modules/auth/auth.service.js';
-import { createLoginService } from '@/modules/auth/login.service.js';
-import { RedisSessionRevocations } from '@/modules/auth/session-revocations.js';
-import { createSessionService } from '@/modules/auth/session.service.js';
+import {
+  RedisSessionRevocations,
+  createAccessTokenService,
+  createAuthService,
+  createLoginService,
+  createSessionService,
+} from '@/modules/auth/index.js';
 import {
   createBookingApprovalService,
   createBookingCompletionService,
@@ -25,10 +27,12 @@ import {
 } from '@/modules/bookings/index.js';
 import { createCapacityService } from '@/modules/capacity/index.js';
 import { getActiveCityConfig } from '@/modules/city-config/city-config.service.js';
-import { createDocumentService } from '@/modules/driver/document.service.js';
-import { createDriverService } from '@/modules/driver/driver.service.js';
-import { createOnboardingSummaryService } from '@/modules/driver/onboarding-summary.service.js';
-import { createReviewService } from '@/modules/driver/review.service.js';
+import {
+  createDocumentService,
+  createDriverService,
+  createOnboardingSummaryService,
+  createReviewService,
+} from '@/modules/driver/index.js';
 import type { RouteRegistryDependencies } from '@/modules/index.js';
 import { RedisMapsCache } from '@/modules/maps/maps-cache.js';
 import { createMapsService } from '@/modules/maps/maps.service.js';
@@ -46,8 +50,8 @@ import { createSosService } from '@/modules/sos/sos.service.js';
 import { createSupportTicketService } from '@/modules/support/support-ticket.service.js';
 import { createRedisLocationStore } from '@/modules/tracking/location-ingestion.service.js';
 import { createTrackingAuthService } from '@/modules/tracking/tracking-auth.service.js';
-import { createProfileService } from '@/modules/users/profile.service.js';
-import { createVehicleService } from '@/modules/vehicles/vehicle.service.js';
+import { createProfileService } from '@/modules/users/index.js';
+import { createVehicleService } from '@/modules/vehicles/index.js';
 import { createWalletHoldService, createWalletService } from '@/modules/wallet/index.js';
 import { NoopMalwareScanner } from '@/services/malware-scan.js';
 import {

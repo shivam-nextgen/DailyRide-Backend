@@ -2,7 +2,7 @@ import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import { AppError } from '../../../src/errors/app-error.js';
 import type { CityConfigDto } from '../../../src/modules/city-config/city-config.service.js';
-import type { DriverService } from '../../../src/modules/driver/driver.service.js';
+import type { DriverService } from '@/modules/driver/index.js';
 import {
   createRecurringRideBodySchema,
   createRecurringRideService,
@@ -10,7 +10,7 @@ import {
   type RecurringRideStore,
 } from '@/modules/rides/index.js';
 import type { ServiceAreaEligibilityService } from '../../../src/modules/service-areas/eligibility.service.js';
-import type { VehicleService } from '../../../src/modules/vehicles/vehicle.service.js';
+import type { VehicleService } from '@/modules/vehicles/index.js';
 import type { MapsProvider } from '../../../src/services/maps/maps-provider.js';
 import { fixedClock } from '../../../src/utils/date.js';
 import { encodePolyline } from '../../../src/utils/route-geometry.js';

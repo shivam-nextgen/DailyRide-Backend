@@ -4,7 +4,7 @@ import { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 import { getEnv } from '../src/config/env.js';
 import { loadDotEnv } from '../src/config/load-env.js';
 import { verifyIndexes } from '../src/database/indexes/manager.js';
-import { seedDocumentTypes } from '../src/modules/driver/document.seed.js';
+import { seedDocumentTypes } from '../src/modules/driver/index.js';
 
 /**
  * Creates the driver document types (driving licence, government ID) that are missing. Existing types are never

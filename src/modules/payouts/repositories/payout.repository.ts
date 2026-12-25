@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { insertOutboxEventIdempotent, runInTransaction } from '@/database/index.js';
 import { AppError } from '@/errors/app-error.js';
-import { DriverProfileModel } from '@/modules/driver/driver.model.js';
+import { DriverProfileModel } from '@/modules/driver/index.js';
 import { OutboxEventModel } from '@/modules/payments/index.js';
 import type { KycStatus } from '@/types/enums.js';
 import type { PayoutStore } from '../interfaces/payouts.interface.js';

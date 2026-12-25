@@ -12,7 +12,7 @@ import type {
   CreateDocumentTypeInput,
   ListAdminDocumentTypesQuery,
   UpdateDocumentTypeInput,
-} from '@/modules/driver/document-type.service.js';
+} from '@/modules/driver/index.js';
 import type {
   ServiceAreaDetail,
   ServiceAreaSummary,
@@ -25,7 +25,7 @@ import type {
   AdminVehicleTypeDto,
   CreateVehicleTypeInput,
   UpdateVehicleTypeConfigInput,
-} from '@/modules/vehicles/vehicle-type.service.js';
+} from '@/modules/vehicles/index.js';
 import type { BookingSettings, BookingSettingsPatch } from './booking-settings.interface.js';
 
 /** Admin configuration facade aggregating catalog, zones, city configs, booking settings, and master types. */

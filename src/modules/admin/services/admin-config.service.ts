@@ -13,7 +13,7 @@ import {
   createDocumentType,
   listAdminDocumentTypes,
   updateDocumentType,
-} from '@/modules/driver/document-type.service.js';
+} from '@/modules/driver/index.js';
 import {
   activateServiceArea,
   createServiceAreaDraft,
@@ -24,7 +24,7 @@ import {
   createVehicleType,
   listAdminVehicleTypes,
   updateVehicleTypeConfig,
-} from '@/modules/vehicles/vehicle-type.service.js';
+} from '@/modules/vehicles/index.js';
 import type { AdminConfigService } from '../interfaces/admin-config.interface.js';
 import { createBookingSettingsService } from './booking-settings.service.js';
 

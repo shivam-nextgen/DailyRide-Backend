@@ -2,8 +2,11 @@ import type { Server as HttpServer } from 'node:http';
 import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import { Server as SocketIOServer, type Namespace, type Socket } from 'socket.io';
-import type { AccessTokenClaims, AccessTokenService } from '../modules/auth/access-token.js';
-import type { SessionRevocations } from '../modules/auth/session-revocations.js';
+import type {
+  AccessTokenClaims,
+  AccessTokenService,
+  SessionRevocations,
+} from '@/modules/auth/index.js';
 import { attachRedisAdapter, type RedisAdapterHandle } from './redis-adapter.js';
 import {
   extractHandshakeToken,

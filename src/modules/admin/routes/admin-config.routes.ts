@@ -12,13 +12,13 @@ import {
   createDocumentTypeSchema,
   listAdminDocumentTypesQuerySchema,
   updateDocumentTypeSchema,
-} from '@/modules/driver/document-type.service.js';
+} from '@/modules/driver/index.js';
 import { listServiceAreasSchema } from '@/modules/service-areas/service-area.validation.js';
 import {
   createVehicleTypeSchema,
   updateVehicleTypeConfigSchema,
   vehicleTypeCodeParamsSchema,
-} from '@/modules/vehicles/vehicle-type.service.js';
+} from '@/modules/vehicles/index.js';
 import type { Permission } from '@/types/permissions.js';
 import { createAdminConfigController } from '../controllers/admin-config.controller.js';
 import type { AdminConfigService } from '../interfaces/admin-config.interface.js';

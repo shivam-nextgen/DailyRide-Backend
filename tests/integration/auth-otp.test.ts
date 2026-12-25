@@ -6,12 +6,12 @@ import request from 'supertest';
 import { connectRedis, disconnectRedis, getRedis } from '../../src/config/redis.js';
 import { applyIndexMigrations } from '../../src/database/indexes/manager.js';
 import { AppError } from '../../src/errors/app-error.js';
-import { OtpVerificationModel } from '../../src/modules/auth/auth.model.js';
 import {
+  OtpVerificationModel,
   createAuthService,
   type AuthConfig,
   type AuthService,
-} from '../../src/modules/auth/auth.service.js';
+} from '@/modules/auth/index.js';
 import { RedisRateLimiter, type RateLimiter } from '../../src/services/rate-limiter.js';
 import { FakeSmsProvider } from '../../src/services/sms/fake-sms-provider.js';
 import type { SmsProvider } from '../../src/services/sms/sms-provider.js';

@@ -9,15 +9,17 @@ import {
   normalizePrefix,
   type RegisteredRouter,
 } from '../../src/modules/index.js';
-import { inertAuthDependencies } from '../../src/modules/auth/auth.routes.js';
+import { inertAuthDependencies } from '@/modules/auth/index.js';
 import {
   inertAdminAuthDependencies,
   inertAdminConfigDependencies,
   inertAdminOpsDependencies,
 } from '@/modules/admin/index.js';
-import { inertDriverReviewDependencies } from '../../src/modules/driver/review.routes.js';
-import { inertDriverDocumentsDependencies } from '../../src/modules/driver/document.routes.js';
-import { inertDriverDependencies } from '../../src/modules/driver/driver.routes.js';
+import {
+  inertDriverDependencies,
+  inertDriverDocumentsDependencies,
+  inertDriverReviewDependencies,
+} from '@/modules/driver/index.js';
 import { inertBookingsDependencies } from '@/modules/bookings/index.js';
 import { inertMapsDependencies } from '../../src/modules/maps/maps.routes.js';
 import { inertPaymentsDependencies } from '@/modules/payments/index.js';
@@ -26,8 +28,8 @@ import { inertReviewsDependencies } from '@/modules/reviews/index.js';
 import { inertSupportDependencies } from '../../src/modules/support/support.routes.js';
 import { inertSosDependencies } from '../../src/modules/sos/sos.routes.js';
 import { inertRideDependencies } from '@/modules/rides/index.js';
-import { inertVehicleDependencies } from '../../src/modules/vehicles/vehicle.routes.js';
-import { inertUsersDependencies } from '../../src/modules/users/users.routes.js';
+import { inertUsersDependencies } from '@/modules/users/index.js';
+import { inertVehicleDependencies } from '@/modules/vehicles/index.js';
 import { listRoutes, toOpenApiPath } from '../../src/modules/route-inventory.js';
 import { createTestApp } from '../support/fixtures.js';
 

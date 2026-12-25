@@ -1,10 +1,9 @@
 import { jest } from '@jest/globals';
 import { Types } from 'mongoose';
 import { runWithActor } from '../../../src/modules/audit/actor.js';
-import type { DriverService } from '../../../src/modules/driver/driver.service.js';
-import { createReviewService } from '../../../src/modules/driver/review.service.js';
-import { escapeSearchRegex } from '../../../src/modules/users/user.service.js';
-import type { VehicleService } from '../../../src/modules/vehicles/vehicle.service.js';
+import { createReviewService, type DriverService } from '@/modules/driver/index.js';
+import { escapeSearchRegex } from '@/modules/users/index.js';
+import type { VehicleService } from '@/modules/vehicles/index.js';
 import { FakeObjectStorage } from '../../../src/services/storage/index.js';
 
 const ADMIN_ACTOR = { type: 'admin' as const, id: new Types.ObjectId().toHexString() };
